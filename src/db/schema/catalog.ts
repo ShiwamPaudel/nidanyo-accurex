@@ -104,7 +104,7 @@ export const tests = sqliteTable(
     description: text("description"),
     // Single-value reference handling
     resultType: text("result_type", {
-      enum: ["numeric", "text", "select", "pos_neg", "multi"],
+      enum: ["numeric", "text", "select", "pos_neg", "multi", "culture", "histopathology"],
     })
       .notNull()
       .default("numeric"),

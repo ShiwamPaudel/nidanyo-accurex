@@ -4,6 +4,7 @@ import { PERMISSIONS } from "@/lib/rbac/permissions";
 import { getOrderableCatalog, getPaymentModes } from "@/lib/queries/catalog";
 import { getPatient } from "@/lib/queries/patients";
 import { getLab } from "@/lib/queries/lab";
+import { clientOptions } from "@/lib/queries/clients";
 import { db } from "@/db/client";
 import { referringDoctors } from "@/db/schema";
 import { PageHeader } from "@/components/ui/page";
@@ -14,11 +15,12 @@ export const metadata = { title: "New visit" };
 export default async function NewVisitPage({ searchParams }: { searchParams: Promise<{ patient?: string }> }) {
   const user = await requirePermission(PERMISSIONS.VISIT_CREATE);
   const sp = await searchParams;
-  const [catalog, modes, { settings }, doctors] = await Promise.all([
+  const [catalog, modes, { settings }, doctors, clientList] = await Promise.all([
     getOrderableCatalog(user.labId),
     getPaymentModes(user.labId),
     getLab(user.labId),
     db.select().from(referringDoctors).where(and(eq(referringDoctors.labId, user.labId), eq(referringDoctors.isActive, true))).orderBy(asc(referringDoctors.name)),
+    clientOptions(user.labId),
   ]);
   const preselected = sp.patient ? await getPatient(user.labId, sp.patient) : null;
 
@@ -29,6 +31,7 @@ export default async function NewVisitPage({ searchParams }: { searchParams: Pro
         catalog={catalog}
         modes={modes.map((m) => ({ id: m.id, name: m.name }))}
         doctors={doctors.map((d) => ({ id: d.id, name: d.name }))}
+        clients={clientList.map((c) => ({ id: c.id, name: c.name, discountPercent: c.discountPercent, priceListName: c.priceListName }))}
         currency={settings?.currency ?? "NPR"}
         taxPercent={settings?.taxEnabled ? settings.taxPercent : 0}
         preselectedPatient={

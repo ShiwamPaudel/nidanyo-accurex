@@ -10,6 +10,8 @@ import { ActionResult, ok, fail, run } from "@/lib/action";
 import { audit, activity } from "@/lib/audit";
 import { activateReportLinkIfReady } from "@/lib/report-engine";
 import { MAX_REPORT_SIGNATORIES } from "@/lib/report-signatories";
+import { consumeForTests } from "@/lib/inventory";
+import { signOutHistoCases } from "@/lib/histo";
 
 /**
  * Approve all submitted results for a visit under the signatures the approver
@@ -87,6 +89,10 @@ export async function approveVisit(input: {
       });
     }
 
+    // Reagent use: each approved test draws its share of the linked stock item.
+    await consumeForTests({ id: user.id, name: user.name, labId: user.labId }, submitted.map((e) => e.testId), visit.code);
+    await signOutHistoCases(submitted.map((e) => e.id));
+
     // The report's signature row — latest approval wins (see the note above).
     await db.update(visits).set({ reportSignatoryIds: signatoryIds }).where(eq(visits.id, input.visitId));
 
@@ -117,7 +123,7 @@ export async function approveVisit(input: {
       ? remaining.length === 0
         ? "Approved — report released and SMS sent"
         : `Approved — these tests are live on the patient's report link (${remaining.length} still pending)`
-      : bill && bill.dueAmount > 0
+      : bill && bill.dueAmount > 0 && !bill.clientId
         ? "Approved — report will release once payment is cleared"
         : "Results approved";
     return ok({ released }, message);

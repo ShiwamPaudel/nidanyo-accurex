@@ -194,7 +194,7 @@ function TestFormModal({ departments, sampleTypes, initial, onClose }: { departm
           <div className="rounded-lg border border-border bg-surface p-3">
             <p className="mb-2 text-xs font-semibold uppercase text-muted-foreground">Single-value reference (used when no parameters added)</p>
             <div className="grid gap-3 sm:grid-cols-3">
-              <Field label="Result type"><Select value={form.resultType} onChange={(e) => set("resultType", e.target.value as TestInput["resultType"])}><option value="numeric">Numeric</option><option value="text">Text</option><option value="select">Dropdown</option><option value="pos_neg">Positive/Negative</option></Select></Field>
+              <Field label="Result type"><Select value={form.resultType} onChange={(e) => set("resultType", e.target.value as TestInput["resultType"])}><option value="numeric">Numeric</option><option value="text">Text</option><option value="select">Dropdown</option><option value="pos_neg">Positive/Negative</option><option value="culture">Culture &amp; sensitivity</option><option value="histopathology">Histopathology report</option></Select></Field>
               {form.resultType === "select" && (
                 <Field label="Choices" hint="Separate with commas — this is the dropdown the technician picks from">
                   <Input value={optionsToText(form.selectOptions)} onChange={(e) => set("selectOptions", textToOptions(e.target.value))} placeholder="e.g. Reactive, Non-reactive" />

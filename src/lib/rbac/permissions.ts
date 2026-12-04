@@ -59,6 +59,37 @@ export const PERMISSIONS = {
 
   // SMS
   SMS_SEND: "sms.send",
+
+  // Client accounts
+  CLIENT_VIEW: "client.view",
+  CLIENT_MANAGE: "client.manage",
+
+  // Sample receiving
+  SAMPLE_RECEIVE: "sample.receive",
+
+  // Worklists & analyzers
+  WORKLIST_VIEW: "worklist.view",
+  ANALYZER_MANAGE: "analyzer.manage",
+
+  // Send-outs
+  SENDOUT_VIEW: "sendout.view",
+  SENDOUT_MANAGE: "sendout.manage",
+
+  // Quality control
+  QC_VIEW: "qc.view",
+  QC_ENTER: "qc.enter",
+  QC_MANAGE: "qc.manage",
+
+  // TAT & critical values
+  TAT_VIEW: "tat.view",
+  CRITICAL_LOG: "critical.log",
+
+  // Inventory
+  INVENTORY_VIEW: "inventory.view",
+  INVENTORY_MANAGE: "inventory.manage",
+
+  // Histopathology
+  HISTO_VIEW: "histo.view",
 } as const;
 
 export type PermissionKey = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
@@ -139,6 +170,36 @@ export const PERMISSION_GROUPS: { label: string; items: { key: PermissionKey; la
     items: [
       { key: PERMISSIONS.CATALOG_VIEW, label: "View tests & groups" },
       { key: PERMISSIONS.CATALOG_MANAGE, label: "Manage tests & groups" },
+    ],
+  },
+  {
+    label: "Client Accounts",
+    items: [
+      { key: PERMISSIONS.CLIENT_VIEW, label: "View client accounts" },
+      { key: PERMISSIONS.CLIENT_MANAGE, label: "Manage clients, invoices & payments" },
+    ],
+  },
+  {
+    label: "Receiving, Worklists & Send-outs",
+    items: [
+      { key: PERMISSIONS.SAMPLE_RECEIVE, label: "Receive samples & manifests" },
+      { key: PERMISSIONS.WORKLIST_VIEW, label: "View worklists" },
+      { key: PERMISSIONS.ANALYZER_MANAGE, label: "Send to analyzers / import results" },
+      { key: PERMISSIONS.SENDOUT_VIEW, label: "View send-outs" },
+      { key: PERMISSIONS.SENDOUT_MANAGE, label: "Manage send-outs" },
+      { key: PERMISSIONS.HISTO_VIEW, label: "Histopathology cases" },
+    ],
+  },
+  {
+    label: "Quality & Stock",
+    items: [
+      { key: PERMISSIONS.QC_VIEW, label: "View quality control" },
+      { key: PERMISSIONS.QC_ENTER, label: "Enter QC runs" },
+      { key: PERMISSIONS.QC_MANAGE, label: "Manage QC materials & corrective action" },
+      { key: PERMISSIONS.TAT_VIEW, label: "View TAT & critical values" },
+      { key: PERMISSIONS.CRITICAL_LOG, label: "Log critical-value calls" },
+      { key: PERMISSIONS.INVENTORY_VIEW, label: "View inventory" },
+      { key: PERMISSIONS.INVENTORY_MANAGE, label: "Receive / issue stock" },
     ],
   },
   {

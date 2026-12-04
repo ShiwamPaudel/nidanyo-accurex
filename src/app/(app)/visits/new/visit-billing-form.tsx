@@ -27,10 +27,12 @@ export function VisitBillingForm({
   catalog,
   modes,
   doctors,
+  clients = [],
   currency,
   taxPercent,
   preselectedPatient,
 }: {
+  clients?: { id: string; name: string; discountPercent: number; priceListName: string | null }[];
   catalog: { tests: CatTest[]; groups: CatGroup[] };
   modes: Mode[];
   doctors: Doctor[];
@@ -55,6 +57,24 @@ export function VisitBillingForm({
   const [payModeId, setPayModeId] = useState(modes[0]?.id ?? "");
   const [payRef, setPayRef] = useState("");
   const [remarks, setRemarks] = useState("");
+  const [clientId, setClientId] = useState("");
+  const client = clients.find((c) => c.id === clientId) ?? null;
+
+  // Billing to a client account applies its price list and puts the bill on credit.
+  function chooseClient(id: string) {
+    setClientId(id);
+    const c = clients.find((x) => x.id === id);
+    if (c) {
+      setDiscountType("percent");
+      setDiscountValue(c.discountPercent);
+      setDiscountReason(`${c.priceListName ?? "Client"} price list`);
+      setPayAmount(0);
+    } else {
+      setDiscountType("amount");
+      setDiscountValue(0);
+      setDiscountReason("");
+    }
+  }
 
   const testById = useMemo(() => new Map(catalog.tests.map((t) => [t.id, t])), [catalog.tests]);
   const groupPrice = (g: CatGroup) => (g.pricingMode === "sum" ? g.testIds.reduce((s, id) => s + (testById.get(id)?.price ?? 0), 0) : g.price);
@@ -97,6 +117,7 @@ export function VisitBillingForm({
         patientId: patient?.id ?? null,
         newPatient: !patient && newPatient ? { ...newPatient, email: newPatient.email || null, phone: newPatient.phone || null, address: newPatient.address || null } : null,
         referredBy: referredBy || null,
+        clientId: clientId || null,
         items: selected.map((s) => ({ kind: s.kind, refId: s.refId, priceOverride: s.price })),
         discountAmount: Math.round(disc * 100) / 100,
         discountReason: discountReason || null,
@@ -168,6 +189,14 @@ export function VisitBillingForm({
         <Card className="lg:sticky lg:top-20">
           <CardHeader className="flex-row items-center gap-2"><Receipt className="size-4 text-brand-700" /><CardTitle>Bill summary</CardTitle></CardHeader>
           <CardContent className="space-y-4">
+            {clients.length > 0 && (
+              <Field label="Bill to">
+                <Select value={clientId} onChange={(e) => chooseClient(e.target.value)}>
+                  <option value="">Patient (walk-in / self-pay)</option>
+                  {clients.map((c) => <option key={c.id} value={c.id}>{c.name}{c.discountPercent > 0 ? ` (–${c.discountPercent}%)` : ""}</option>)}
+                </Select>
+              </Field>
+            )}
             <Field label="Referred by">
               {doctors.length > 0 ? (
                 <Select value={referredBy} onChange={(e) => setReferredBy(e.target.value)}>
@@ -226,6 +255,11 @@ export function VisitBillingForm({
               <div className="flex items-center justify-between border-t border-border pt-2 text-base font-semibold"><span>Grand total</span><span className="tabular">{money(grand)}</span></div>
             </div>
 
+            {client ? (
+              <div className="rounded-lg border border-info/30 bg-info-50 px-3 py-2 text-sm text-info">
+                Billed on credit to <span className="font-semibold">{client.name}</span> — collected through the client&apos;s monthly invoice. The report is released as soon as it is approved.
+              </div>
+            ) : (
             <div className="space-y-2 border-t border-border pt-3">
               <div className="grid grid-cols-2 gap-2">
                 <Field label="Paying now"><Input type="number" min={0} value={payAmount || ""} onChange={(e) => setPayAmount(Number(e.target.value))} placeholder="0" /></Field>
@@ -235,6 +269,7 @@ export function VisitBillingForm({
               <div className="flex items-center justify-between rounded-lg bg-surface px-3 py-2 text-sm"><span className="text-muted-foreground">Due after payment</span><span className={cn("font-semibold tabular", due > 0 ? "text-destructive" : "text-brand-700")}>{money(due)}</span></div>
               <button onClick={() => setPayAmount(grand)} className="text-xs font-medium text-info hover:underline" type="button">Mark full payment ({currency} {money(grand)})</button>
             </div>
+            )}
 
             <Textarea value={remarks} onChange={(e) => setRemarks(e.target.value)} placeholder="Remarks (optional)" className="min-h-[56px] text-sm" />
             <Button className="w-full" size="lg" onClick={submit} loading={pending} disabled={!hasPatient || selected.length === 0}><Plus className="size-4" /> Create visit & bill</Button>

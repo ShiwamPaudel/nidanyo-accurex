@@ -19,6 +19,8 @@ export const visits = sqliteTable(
       .notNull()
       .references(() => patients.id),
     referredBy: text("referred_by"),
+    /** Client account billed for this visit (null = walk-in / self-pay). */
+    clientId: text("client_id"),
     priority: text("priority", { enum: ["normal", "urgent"] })
       .notNull()
       .default("normal"),
@@ -124,6 +126,8 @@ export const bills = sqliteTable(
     patientId: text("patient_id")
       .notNull()
       .references(() => patients.id),
+    /** Client account the bill is charged to (credit); null for self-pay. */
+    clientId: text("client_id"),
     subtotal: real("subtotal").notNull().default(0),
     discountAmount: real("discount_amount").notNull().default(0),
     discountReason: text("discount_reason"),

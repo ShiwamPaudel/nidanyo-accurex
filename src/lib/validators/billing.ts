@@ -17,6 +17,8 @@ export const newVisitSchema = z
     newPatient: inlinePatientSchema.optional().nullable(),
     referredBy: z.string().trim().max(120).optional().nullable(),
     referringDoctorId: z.string().optional().nullable(),
+    /** Client account to bill on credit (null = walk-in / self-pay). */
+    clientId: z.string().optional().nullable(),
     priority: z.enum(["normal", "urgent"]).optional(),
     items: z
       .array(

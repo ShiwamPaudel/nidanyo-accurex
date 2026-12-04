@@ -37,6 +37,12 @@ export const samples = sqliteTable(
     collectedAt: integer("collected_at", { mode: "timestamp" }),
     collectedBy: text("collected_by"),
     collectedByName: text("collected_by_name"),
+    // Receiving at the main lab (from a collection centre or the draw room).
+    manifestId: text("manifest_id"),
+    receivedAt: integer("received_at", { mode: "timestamp" }),
+    receivedBy: text("received_by"),
+    receivedByName: text("received_by_name"),
+    receiveCondition: text("receive_condition"),
     ...timestamps,
     ...actorColumns,
   },
@@ -115,6 +121,10 @@ export const resultEntries = sqliteTable(
     approvedAt: integer("approved_at", { mode: "timestamp" }),
     signatureAssetId: text("signature_asset_id"),
     version: integer("version").notNull().default(1),
+    // Worklist / analyzer interface
+    analyzerId: text("analyzer_id"),
+    sentToAnalyzerAt: integer("sent_to_analyzer_at", { mode: "timestamp" }),
+    resultSource: text("result_source", { enum: ["manual", "analyzer", "sendout"] }),
     ...timestamps,
     ...actorColumns,
   },

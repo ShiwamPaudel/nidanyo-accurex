@@ -11,6 +11,10 @@ import { EmptyState } from "@/components/ui/feedback";
 import { ageLabel } from "@/lib/utils";
 import { refRangeText } from "@/lib/result-flags";
 import { ResultEntryForm, type EntryDef, type RowDef } from "./result-entry-form";
+import { db } from "@/db/client";
+import { histoCases, histoTemplates, sampleTypes } from "@/db/schema";
+import { and, asc, eq, inArray } from "drizzle-orm";
+import { isSpecialKind, valuesToCulture, valuesToHisto } from "@/lib/special-results";
 
 export const metadata = { title: "Enter results" };
 
@@ -21,8 +25,39 @@ export default async function ResultEntryPage({ params }: { params: Promise<{ vi
   if (!data) notFound();
   const { visit, patient, entries } = data;
 
+  // Culture and histopathology entries get their own editors.
+  const specialIds = entries.filter((x) => isSpecialKind(x.test?.resultType)).map((x) => x.entry.id);
+  const stIds = [...new Set(entries.map((x) => x.sample?.sampleTypeId).filter(Boolean))] as string[];
+  const [stRows, cases, templates] = await Promise.all([
+    stIds.length ? db.select({ id: sampleTypes.id, name: sampleTypes.name }).from(sampleTypes).where(inArray(sampleTypes.id, stIds)) : [],
+    specialIds.length ? db.select().from(histoCases).where(inArray(histoCases.resultEntryId, specialIds)) : [],
+    specialIds.length
+      ? db.select({ id: histoTemplates.id, name: histoTemplates.name, gross: histoTemplates.gross, microscopic: histoTemplates.microscopic, diagnosis: histoTemplates.diagnosis }).from(histoTemplates).where(and(eq(histoTemplates.labId, user.labId), eq(histoTemplates.isActive, true))).orderBy(asc(histoTemplates.name))
+      : [],
+  ]);
+  const stName = new Map(stRows.map((r) => [r.id, r.name]));
+
   const formEntries: EntryDef[] = entries.map(({ entry, test, department, params: paramRows, values, sample }) => {
     const locked = entry.status === "approved" || entry.status === "dispatched";
+    if (isSpecialKind(test?.resultType)) {
+      const hc = cases.find((c) => c.resultEntryId === entry.id);
+      const specimen = hc?.specimen ?? (sample?.sampleTypeId ? stName.get(sample.sampleTypeId) ?? "" : "");
+      const stored = values.map((v) => ({ label: v.label, valueText: v.valueText, unit: v.unit, refText: v.refText }));
+      return {
+        entryId: entry.id,
+        testName: entry.testName,
+        department,
+        status: entry.status,
+        locked,
+        correctionNote: entry.correctionNote ?? null,
+        technicianRemarks: entry.technicianRemarks ?? "",
+        rows: [],
+        special:
+          test!.resultType === "culture"
+            ? { kind: "culture", culture: valuesToCulture(stored, specimen) }
+            : { kind: "histopathology", histo: { ...valuesToHisto(stored, specimen), clinicalHistory: valuesToHisto(stored).clinicalHistory || hc?.clinicalHistory || "" }, caseNo: hc?.caseNo ?? null },
+      };
+    }
     const valueByKey = new Map(values.map((v) => [v.parameterId ?? "single", v.valueText ?? ""]));
 
     let rows: RowDef[];
@@ -99,7 +134,7 @@ export default async function ResultEntryPage({ params }: { params: Promise<{ vi
       ) : sampleNotCollected ? (
         <EmptyState title="Samples not collected yet" description="Collect the samples before entering results." />
       ) : (
-        <ResultEntryForm visitId={visitId} initialEntries={formEntries} />
+        <ResultEntryForm visitId={visitId} initialEntries={formEntries} histoTemplates={templates} />
       )}
     </>
   );

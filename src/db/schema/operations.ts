@@ -1,0 +1,318 @@
+import { sqliteTable, text, integer, real, index } from "drizzle-orm/sqlite-core";
+import { idCol, timestamps, actorColumns } from "./_shared";
+import { labs } from "./lab";
+
+/*
+ * Reference-lab operations: client accounts, sample receiving, analyzers and
+ * worklists, send-outs, quality control, critical-value calls, inventory and
+ * histopathology case tracking.
+ */
+
+// ── Client accounts ────────────────────────────────────────────────────────
+
+/** clients — hospitals, clinics, collection centres and corporates billed on credit. */
+export const clients = sqliteTable(
+  "clients",
+  {
+    id: idCol(),
+    labId: text("lab_id").notNull().references(() => labs.id),
+    code: text("code").notNull(), // CL-0001
+    name: text("name").notNull(),
+    type: text("type", { enum: ["hospital", "clinic", "collection_centre", "corporate", "insurance"] })
+      .notNull()
+      .default("clinic"),
+    contactPerson: text("contact_person"),
+    phone: text("phone"),
+    email: text("email"),
+    address: text("address"),
+    /** Price list: flat discount on catalogue rates for this client's bills. */
+    priceListName: text("price_list_name"),
+    discountPercent: real("discount_percent").notNull().default(0),
+    creditLimit: real("credit_limit").notNull().default(0),
+    paymentTermsDays: integer("payment_terms_days").notNull().default(30),
+    portalStatus: text("portal_status", { enum: ["none", "invited", "active"] }).notNull().default("none"),
+    isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
+    ...timestamps,
+    ...actorColumns,
+  },
+  (t) => ({ labIdx: index("clients_lab_idx").on(t.labId) }),
+);
+
+/** client_invoices — monthly (or any period) statements of a client's bills. */
+export const clientInvoices = sqliteTable(
+  "client_invoices",
+  {
+    id: idCol(),
+    labId: text("lab_id").notNull().references(() => labs.id),
+    code: text("code").notNull(), // INV-2612-001
+    clientId: text("client_id").notNull().references(() => clients.id),
+    periodStart: integer("period_start", { mode: "timestamp" }).notNull(),
+    periodEnd: integer("period_end", { mode: "timestamp" }).notNull(),
+    billIds: text("bill_ids", { mode: "json" }).$type<string[]>().notNull(),
+    billCount: integer("bill_count").notNull().default(0),
+    amount: real("amount").notNull().default(0),
+    dueDate: integer("due_date", { mode: "timestamp" }).notNull(),
+    notes: text("notes"),
+    ...timestamps,
+    ...actorColumns,
+  },
+  (t) => ({ clientIdx: index("client_invoices_client_idx").on(t.clientId) }),
+);
+
+/** client_payments — lump-sum payments from a client, allocated to its oldest dues. */
+export const clientPayments = sqliteTable(
+  "client_payments",
+  {
+    id: idCol(),
+    labId: text("lab_id").notNull().references(() => labs.id),
+    clientId: text("client_id").notNull().references(() => clients.id),
+    invoiceId: text("invoice_id"),
+    amount: real("amount").notNull(),
+    allocated: real("allocated").notNull().default(0),
+    mode: text("mode").notNull().default("Bank"),
+    reference: text("reference"),
+    receivedBy: text("received_by"),
+    receivedByName: text("received_by_name"),
+    paidAt: integer("paid_at", { mode: "timestamp" }).notNull().$defaultFn(() => new Date()),
+    ...timestamps,
+  },
+  (t) => ({ clientIdx: index("client_payments_client_idx").on(t.clientId) }),
+);
+
+// ── Sample receiving ───────────────────────────────────────────────────────
+
+/** sample_manifests — a courier box of samples from a collection centre / client. */
+export const sampleManifests = sqliteTable(
+  "sample_manifests",
+  {
+    id: idCol(),
+    labId: text("lab_id").notNull().references(() => labs.id),
+    code: text("code").notNull(), // MF-261204-03
+    clientId: text("client_id"),
+    courierName: text("courier_name"),
+    packedAt: integer("packed_at", { mode: "timestamp" }),
+    receivedAt: integer("received_at", { mode: "timestamp" }),
+    receivedBy: text("received_by"),
+    receivedByName: text("received_by_name"),
+    temperatureC: real("temperature_c"),
+    status: text("status", { enum: ["in_transit", "receiving", "received"] }).notNull().default("in_transit"),
+    notes: text("notes"),
+    ...timestamps,
+    ...actorColumns,
+  },
+  (t) => ({ labStatusIdx: index("sample_manifests_lab_status_idx").on(t.labId, t.status) }),
+);
+
+// ── Analyzers & worklists ──────────────────────────────────────────────────
+
+/** analyzers — instruments the lab interfaces with, per bench/department. */
+export const analyzers = sqliteTable("analyzers", {
+  id: idCol(),
+  labId: text("lab_id").notNull().references(() => labs.id),
+  name: text("name").notNull(), // Mindray BS-240
+  departmentId: text("department_id"),
+  protocol: text("protocol", { enum: ["astm", "hl7", "file"] }).notNull().default("astm"),
+  connection: text("connection", { enum: ["connected", "idle", "offline"] }).notNull().default("idle"),
+  lastResultAt: integer("last_result_at", { mode: "timestamp" }),
+  notes: text("notes"),
+  isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
+  ...timestamps,
+});
+
+// ── Send-outs ──────────────────────────────────────────────────────────────
+
+/** partner_labs — reference labs this lab sends tests out to. */
+export const partnerLabs = sqliteTable("partner_labs", {
+  id: idCol(),
+  labId: text("lab_id").notNull().references(() => labs.id),
+  name: text("name").notNull(),
+  contact: text("contact"),
+  phone: text("phone"),
+  turnaroundDays: integer("turnaround_days").notNull().default(3),
+  isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
+  ...timestamps,
+});
+
+/** sendouts — a test referred to a partner lab, tracked until its result returns. */
+export const sendouts = sqliteTable(
+  "sendouts",
+  {
+    id: idCol(),
+    labId: text("lab_id").notNull().references(() => labs.id),
+    code: text("code").notNull(), // SO-000123
+    visitId: text("visit_id").notNull(),
+    resultEntryId: text("result_entry_id").notNull(),
+    testName: text("test_name").notNull(),
+    partnerLabId: text("partner_lab_id").notNull(),
+    partnerLabName: text("partner_lab_name").notNull(),
+    status: text("status", { enum: ["to_send", "sent", "received", "cancelled"] }).notNull().default("to_send"),
+    trackingNo: text("tracking_no"),
+    cost: real("cost").notNull().default(0),
+    sentAt: integer("sent_at", { mode: "timestamp" }),
+    expectedAt: integer("expected_at", { mode: "timestamp" }),
+    receivedAt: integer("received_at", { mode: "timestamp" }),
+    notes: text("notes"),
+    ...timestamps,
+    ...actorColumns,
+  },
+  (t) => ({ labStatusIdx: index("sendouts_lab_status_idx").on(t.labId, t.status) }),
+);
+
+// ── Quality control ────────────────────────────────────────────────────────
+
+/** qc_materials — one control level of one analyte on one analyzer, with its target. */
+export const qcMaterials = sqliteTable("qc_materials", {
+  id: idCol(),
+  labId: text("lab_id").notNull().references(() => labs.id),
+  analyte: text("analyte").notNull(), // Glucose
+  testId: text("test_id"), // patient test this control guards
+  analyzerId: text("analyzer_id"),
+  level: integer("level").notNull().default(1),
+  lotNo: text("lot_no").notNull(),
+  unit: text("unit"),
+  mean: real("mean").notNull(),
+  sd: real("sd").notNull(),
+  expiryDate: integer("expiry_date", { mode: "timestamp" }),
+  isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
+  ...timestamps,
+});
+
+/** qc_runs — a control measurement, evaluated against Westgard rules. */
+export const qcRuns = sqliteTable(
+  "qc_runs",
+  {
+    id: idCol(),
+    labId: text("lab_id").notNull().references(() => labs.id),
+    materialId: text("material_id").notNull().references(() => qcMaterials.id),
+    value: real("value").notNull(),
+    zScore: real("z_score").notNull(),
+    status: text("status", { enum: ["accepted", "warning", "rejected"] }).notNull(),
+    violations: text("violations", { mode: "json" }).$type<string[]>().notNull(),
+    correctiveAction: text("corrective_action"),
+    reviewedByName: text("reviewed_by_name"),
+    enteredBy: text("entered_by"),
+    enteredByName: text("entered_by_name"),
+    runAt: integer("run_at", { mode: "timestamp" }).notNull().$defaultFn(() => new Date()),
+    ...timestamps,
+  },
+  (t) => ({ materialRunIdx: index("qc_runs_material_run_idx").on(t.materialId, t.runAt) }),
+);
+
+// ── Critical values ────────────────────────────────────────────────────────
+
+/** critical_calls — record of a critical result phoned to the clinician. */
+export const criticalCalls = sqliteTable(
+  "critical_calls",
+  {
+    id: idCol(),
+    labId: text("lab_id").notNull().references(() => labs.id),
+    resultEntryId: text("result_entry_id").notNull(),
+    visitId: text("visit_id").notNull(),
+    analyte: text("analyte").notNull(),
+    value: text("value").notNull(),
+    flag: text("flag").notNull(),
+    calledTo: text("called_to").notNull(),
+    readBack: integer("read_back", { mode: "boolean" }).notNull().default(true),
+    notes: text("notes"),
+    calledBy: text("called_by"),
+    calledByName: text("called_by_name"),
+    calledAt: integer("called_at", { mode: "timestamp" }).notNull().$defaultFn(() => new Date()),
+    ...timestamps,
+  },
+  (t) => ({ entryIdx: index("critical_calls_entry_idx").on(t.resultEntryId), labIdx: index("critical_calls_lab_idx").on(t.labId, t.calledAt) }),
+);
+
+// ── Inventory ──────────────────────────────────────────────────────────────
+
+/** inventory_items — reagents, kits and consumables. */
+export const inventoryItems = sqliteTable("inventory_items", {
+  id: idCol(),
+  labId: text("lab_id").notNull().references(() => labs.id),
+  name: text("name").notNull(),
+  category: text("category", { enum: ["reagent", "kit", "consumable", "media", "control", "other"] }).notNull().default("reagent"),
+  unit: text("unit").notNull().default("unit"), // kit, box, can, pack
+  reorderLevel: real("reorder_level").notNull().default(0),
+  unitCost: real("unit_cost").notNull().default(0),
+  supplier: text("supplier"),
+  /** Optional link: each approved result of this test uses 1/testsPerUnit of a unit. */
+  testId: text("test_id"),
+  testsPerUnit: real("tests_per_unit"),
+  isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
+  ...timestamps,
+});
+
+/** inventory_lots — stock by lot and expiry (issued first-expiry-first-out). */
+export const inventoryLots = sqliteTable(
+  "inventory_lots",
+  {
+    id: idCol(),
+    labId: text("lab_id").notNull().references(() => labs.id),
+    itemId: text("item_id").notNull().references(() => inventoryItems.id),
+    lotNo: text("lot_no").notNull(),
+    expiryDate: integer("expiry_date", { mode: "timestamp" }),
+    qtyReceived: real("qty_received").notNull(),
+    qtyRemaining: real("qty_remaining").notNull(),
+    unitCost: real("unit_cost").notNull().default(0),
+    receivedAt: integer("received_at", { mode: "timestamp" }).notNull().$defaultFn(() => new Date()),
+    ...timestamps,
+  },
+  (t) => ({ itemIdx: index("inventory_lots_item_idx").on(t.itemId) }),
+);
+
+/** inventory_txns — every stock movement. qty is positive in, negative out. */
+export const inventoryTxns = sqliteTable(
+  "inventory_txns",
+  {
+    id: idCol(),
+    labId: text("lab_id").notNull().references(() => labs.id),
+    itemId: text("item_id").notNull(),
+    lotId: text("lot_id"),
+    type: text("type", { enum: ["receive", "issue", "usage", "adjust", "expire"] }).notNull(),
+    qty: real("qty").notNull(),
+    note: text("note"),
+    actorId: text("actor_id"),
+    actorName: text("actor_name"),
+    at: integer("at", { mode: "timestamp" }).notNull().$defaultFn(() => new Date()),
+  },
+  (t) => ({ itemAtIdx: index("inventory_txns_item_at_idx").on(t.itemId, t.at) }),
+);
+
+// ── Histopathology ─────────────────────────────────────────────────────────
+
+export const HISTO_STAGES = ["received", "grossed", "processed", "slides_ready", "reporting", "signed_out"] as const;
+export type HistoStage = (typeof HISTO_STAGES)[number];
+
+/** histo_cases — a histopathology / cytology specimen tracked through the bench. */
+export const histoCases = sqliteTable(
+  "histo_cases",
+  {
+    id: idCol(),
+    labId: text("lab_id").notNull().references(() => labs.id),
+    caseNo: text("case_no").notNull(), // HP-26-0412
+    resultEntryId: text("result_entry_id").notNull(),
+    visitId: text("visit_id").notNull(),
+    specimen: text("specimen"),
+    clinicalHistory: text("clinical_history"),
+    blocks: integer("blocks").notNull().default(0),
+    slides: integer("slides").notNull().default(0),
+    stain: text("stain").default("H&E"),
+    stage: text("stage", { enum: HISTO_STAGES }).notNull().default("received"),
+    stageTimes: text("stage_times", { mode: "json" }).$type<Partial<Record<HistoStage, number>>>().notNull(),
+    templateId: text("template_id"),
+    ...timestamps,
+    ...actorColumns,
+  },
+  (t) => ({ entryIdx: index("histo_cases_entry_idx").on(t.resultEntryId), labStageIdx: index("histo_cases_lab_stage_idx").on(t.labId, t.stage) }),
+);
+
+/** histo_templates — reusable gross / microscopy / diagnosis text. */
+export const histoTemplates = sqliteTable("histo_templates", {
+  id: idCol(),
+  labId: text("lab_id").notNull().references(() => labs.id),
+  name: text("name").notNull(),
+  gross: text("gross"),
+  microscopic: text("microscopic"),
+  diagnosis: text("diagnosis"),
+  isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
+  ...timestamps,
+});

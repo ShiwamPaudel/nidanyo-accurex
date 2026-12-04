@@ -35,7 +35,8 @@ export default async function ReportPrintPage({
   // manager). Other staff — lab technicians, reception, dispatch — are blocked
   // until the bill is cleared. Enforced here so every print entry point (Reports
   // list, Dispatch, direct URL) is covered.
-  const dueAmount = data.bill?.dueAmount ?? 0;
+  // A client-account (credit) bill is invoiced to the client — never blocks printing.
+  const dueAmount = data.bill?.clientId ? 0 : (data.bill?.dueAmount ?? 0);
   const isAdmin = hasPermission(user, PERMISSIONS.SETTINGS_MANAGE);
   if (data.settings?.restrictDuePrint && dueAmount > 0 && !isAdmin) {
     return (

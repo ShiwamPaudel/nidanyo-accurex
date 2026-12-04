@@ -45,7 +45,7 @@ export default async function VisitDetailPage({ params }: { params: Promise<{ id
   const progress = await getApprovalProgress(id);
   const linkLive =
     !!reportLink?.isActive ||
-    (progress.hasApproved && !cancelled && !!bill && bill.status === "active" && bill.dueAmount <= 0);
+    (progress.hasApproved && !cancelled && !!bill && bill.status === "active" && (bill.dueAmount <= 0 || !!bill.clientId));
   // Only offer the range sync when this visit actually has values missing a
   // range the catalog can now fill — otherwise the button never appears.
   const syncableRanges = hasPermission(user, PERMISSIONS.APPROVAL_ACT) && !cancelled ? await countSyncableRanges(user.labId, id) : 0;

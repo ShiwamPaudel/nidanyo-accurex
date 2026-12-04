@@ -4,7 +4,7 @@ import { counters, labSettings } from "@/db/schema";
 import { and, eq, sql } from "drizzle-orm";
 import { formatCode } from "@/lib/utils";
 
-type Entity = "patient" | "visit" | "bill" | "sample" | "payment";
+type Entity = "patient" | "visit" | "bill" | "sample" | "payment" | "client" | "manifest" | "sendout" | "invoice" | "histo";
 
 const PREFIX_FALLBACK: Record<Entity, string> = {
   patient: "P",
@@ -12,7 +12,15 @@ const PREFIX_FALLBACK: Record<Entity, string> = {
   bill: "B",
   sample: "S",
   payment: "R",
+  client: "CL",
+  manifest: "MF",
+  sendout: "SO",
+  invoice: "INV",
+  histo: "HP",
 };
+
+/** Digits per entity (reference-lab records use shorter numbers). */
+const WIDTH: Partial<Record<Entity, number>> = { client: 4, manifest: 5, sendout: 5, invoice: 5, histo: 4 };
 
 /**
  * Atomically increment the per-lab counter for an entity and return the next
@@ -47,5 +55,10 @@ export async function nextCode(labId: string, entity: Entity): Promise<string> {
             ? settings?.samplePrefix
             : PREFIX_FALLBACK[entity];
 
-  return formatCode(prefix || PREFIX_FALLBACK[entity], value);
+  if (entity === "histo") {
+    // Histopathology case numbers carry the year: HP-26-0412.
+    const yy = String(new Date().getFullYear()).slice(-2);
+    return formatCode(`HP-${yy}`, value, WIDTH.histo);
+  }
+  return formatCode(prefix || PREFIX_FALLBACK[entity], value, WIDTH[entity]);
 }

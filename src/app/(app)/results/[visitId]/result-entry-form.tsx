@@ -11,6 +11,8 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { computeFlag, flagSymbol, type ResultFlag } from "@/lib/result-flags";
 import { saveResults, type ResultEntryInput } from "@/lib/actions/result-actions";
+import { cultureToValues, histoToValues, type CultureData, type HistoData } from "@/lib/special-results";
+import { CultureEditor, HistoEditor, type HistoTemplate } from "./special-editors";
 
 export interface RowDef {
   parameterId: string | null;
@@ -35,6 +37,8 @@ export interface EntryDef {
   correctionNote: string | null;
   technicianRemarks: string;
   rows: RowDef[];
+  /** Microbiology culture / histopathology: a structured editor instead of rows. */
+  special?: { kind: "culture"; culture: CultureData } | { kind: "histopathology"; histo: HistoData; caseNo: string | null };
 }
 
 // Result-entry status → dot colour + hover label. Replaces the old text chip:
@@ -54,7 +58,7 @@ function StatusDot({ status }: { status: string }) {
   return <span title={s.label} aria-label={s.label} className={cn("inline-block size-2 shrink-0 rounded-full", s.color)} />;
 }
 
-export function ResultEntryForm({ visitId, initialEntries }: { visitId: string; initialEntries: EntryDef[] }) {
+export function ResultEntryForm({ visitId, initialEntries, histoTemplates = [] }: { visitId: string; initialEntries: EntryDef[]; histoTemplates?: HistoTemplate[] }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [entries, setEntries] = useState<EntryDef[]>(initialEntries);
@@ -159,7 +163,9 @@ export function ResultEntryForm({ visitId, initialEntries }: { visitId: string; 
         .map((e) => ({
           entryId: e.entryId,
           technicianRemarks: e.technicianRemarks || null,
-          values: e.rows.map((r) => ({ parameterId: r.parameterId, label: r.label, value: r.value })),
+          values: e.special
+            ? e.special.kind === "culture" ? cultureToValues(e.special.culture) : histoToValues(e.special.histo)
+            : e.rows.map((r) => ({ parameterId: r.parameterId, label: r.label, value: r.value })),
         })),
     };
   }
@@ -168,7 +174,13 @@ export function ResultEntryForm({ visitId, initialEntries }: { visitId: string; 
     if (mode === "submit") {
       // Only the tests that have a value are submitted; the rest stay draft. So
       // we just need at least one test filled in overall — not every test.
-      const anyFilled = entries.some((e) => !e.locked && e.rows.some((r) => r.value.trim()));
+      const anyFilled = entries.some(
+        (e) =>
+          !e.locked &&
+          (e.special
+            ? e.special.kind === "culture" ? !!e.special.culture.result : !!e.special.histo.diagnosis.trim()
+            : e.rows.some((r) => r.value.trim())),
+      );
       if (!anyFilled) return toast.error("Enter values for at least one test before submitting.");
     }
     start(async () => {
@@ -186,6 +198,16 @@ export function ResultEntryForm({ visitId, initialEntries }: { visitId: string; 
   // Group for display only — each entry keeps its index into `entries`, because
   // setValue addresses rows by position. Reordering the state array here would
   // write values into the wrong test.
+  function setSpecial(ei: number, patch: CultureData | HistoData) {
+    setEntries((prev) => {
+      const next = structuredClone(prev);
+      const sp = next[ei].special;
+      if (sp?.kind === "culture") sp.culture = patch as CultureData;
+      else if (sp?.kind === "histopathology") sp.histo = patch as HistoData;
+      return next;
+    });
+  }
+
   const byDept: { dept: string; items: { entry: EntryDef; ei: number }[] }[] = [];
   entries.forEach((entry, ei) => {
     const dept = entry.department ?? "Other";
@@ -200,8 +222,24 @@ export function ResultEntryForm({ visitId, initialEntries }: { visitId: string; 
       {byDept.map(({ dept, items }) => (
         <div key={dept} className="space-y-2">
           <p className="rounded bg-[#F1F5F2] px-2 py-1 text-[13px] font-extrabold uppercase tracking-wide text-brand-700">{dept}</p>
+          {items.filter(({ entry }) => entry.special).map(({ entry, ei }) => (
+            <Card key={entry.entryId}>
+              <CardContent className="space-y-3 p-5">
+                <p className="inline-flex items-center gap-2 font-semibold"><StatusDot status={entry.status} />{entry.testName}</p>
+                {entry.correctionNote && (
+                  <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+                    <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+                    <span><span className="font-medium">Correction requested:</span> {entry.correctionNote}</span>
+                  </div>
+                )}
+                {entry.special?.kind === "culture" && <CultureEditor value={entry.special.culture} onChange={(v) => setSpecial(ei, v)} disabled={entry.locked} />}
+                {entry.special?.kind === "histopathology" && <HistoEditor value={entry.special.histo} onChange={(v) => setSpecial(ei, v)} disabled={entry.locked} templates={histoTemplates} caseNo={entry.special.caseNo} />}
+              </CardContent>
+            </Card>
+          ))}
           {/* One table per department — the column headings are printed once at
               the top of the department, not repeated for every test. */}
+          {items.some(({ entry }) => !entry.special) && (
           <Card>
             <CardContent className="overflow-x-auto p-5">
               <table className="w-full text-sm">
@@ -215,7 +253,7 @@ export function ResultEntryForm({ visitId, initialEntries }: { visitId: string; 
                   </tr>
                 </thead>
                 <tbody>
-                  {items.map(({ entry, ei }) => {
+                  {items.filter(({ entry }) => !entry.special).map(({ entry, ei }) => {
                     // A "one-liner" test (single value named after the test itself)
                     // is one row: the status dot + name sit beside its result box.
                     // A multi-parameter test gets a name row (dot + name) above its
@@ -273,6 +311,7 @@ export function ResultEntryForm({ visitId, initialEntries }: { visitId: string; 
               </table>
             </CardContent>
           </Card>
+          )}
         </div>
       ))}
 

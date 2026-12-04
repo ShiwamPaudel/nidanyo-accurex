@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/db/client";
+import { registerHistoCases } from "@/lib/histo";
 import { newId } from "@/db/schema/_shared";
 import {
   visits,
@@ -21,6 +22,7 @@ import {
   labSettings,
   departments,
   reportLinks,
+  clients,
 } from "@/db/schema";
 import { authorize } from "@/lib/auth/guard";
 import { PERMISSIONS } from "@/lib/rbac/permissions";
@@ -130,6 +132,12 @@ export async function createVisitWithBill(input: NewVisitInput): Promise<ActionR
 
     if (lines.length === 0) return fail("Add at least one test or profile.");
 
+    // Client account (credit): price-list discount applies and nothing is paid now.
+    const client = d.clientId
+      ? (await db.select().from(clients).where(and(eq(clients.id, d.clientId), eq(clients.labId, user.labId), eq(clients.isActive, true)))).at(0)
+      : undefined;
+    if (d.clientId && !client) return fail("That client account is not active.");
+
     // A visit made up purely of billing-only lines (consultation, dental…) has
     // nothing to collect, process or report.
     const hasReportable = [...seenTests].some((id) => {
@@ -138,7 +146,8 @@ export async function createVisitWithBill(input: NewVisitInput): Promise<ActionR
     });
 
     const subtotal = round2(lines.reduce((s, l) => s + l.lineTotal, 0));
-    const discount = round2(Math.min(d.discountAmount ?? 0, subtotal));
+    const clientDiscount = client ? round2((subtotal * client.discountPercent) / 100) : 0;
+    const discount = round2(Math.min(Math.max(d.discountAmount ?? 0, clientDiscount), subtotal));
     const taxPercent = settings?.taxEnabled ? settings.taxPercent : 0;
     const taxable = round2(subtotal - discount);
     const taxAmount = round2((taxable * taxPercent) / 100);
@@ -157,6 +166,7 @@ export async function createVisitWithBill(input: NewVisitInput): Promise<ActionR
         patientId: patient.id,
         referredBy: d.referredBy ?? patient.referredBy ?? null,
         priority: d.priority ?? "normal",
+        clientId: client?.id ?? null,
         status: hasReportable ? "sample_pending" : "registered",
         createdBy: user.id,
       })
@@ -235,6 +245,7 @@ export async function createVisitWithBill(input: NewVisitInput): Promise<ActionR
         ...(resultEntryRows.length > 0 ? [db.insert(resultEntries).values(resultEntryRows)] : []),
       ]);
     }
+    if (resultEntryRows.length > 0) await registerHistoCases(user.labId, visit.id, user.id);
 
     // Insert bill
     const [bill] = await db
@@ -245,8 +256,9 @@ export async function createVisitWithBill(input: NewVisitInput): Promise<ActionR
         visitId: visit.id,
         patientId: patient.id,
         subtotal,
+        clientId: client?.id ?? null,
         discountAmount: discount,
-        discountReason: d.discountReason ?? null,
+        discountReason: d.discountReason || (client && discount > 0 ? `${client.priceListName ?? "Client"} price list (${client.name})` : null),
         taxPercent,
         taxAmount,
         grandTotal,
@@ -271,7 +283,7 @@ export async function createVisitWithBill(input: NewVisitInput): Promise<ActionR
     );
 
     // Optional initial payment
-    if ((d.paymentAmount ?? 0) > 0) {
+    if (!client && (d.paymentAmount ?? 0) > 0) {
       const mode = d.paymentModeId
         ? (await db.select().from(paymentModes).where(eq(paymentModes.id, d.paymentModeId))).at(0)
         : undefined;
@@ -525,6 +537,8 @@ export async function addTestsToVisit(input: { visitId: string; testIds: string[
       }
       added++;
     }
+
+    await registerHistoCases(user.labId, visit.id, user.id);
 
     // Reopen the visit: there is unfinished work on it again.
     const newStatus = newSampleNeeded ? "sample_pending" : "result_pending";

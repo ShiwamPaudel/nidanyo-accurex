@@ -89,11 +89,11 @@ export default async function ApprovalReviewPage({ params }: { params: Promise<{
                       return (
                         <tr key={v.id} className="border-b border-border/60">
                           <td className="py-2 pr-3 font-medium">{v.label}</td>
-                          <td className={cn("py-2 pr-3 font-semibold tabular", critical ? "text-destructive" : abnormal ? "text-amber-700" : "")}>
+                          <td className={cn("whitespace-pre-line py-2 pr-3 font-semibold tabular", critical ? "text-destructive" : abnormal ? "text-amber-700" : "")}>
                             {v.valueText ?? "—"} {abnormal && <span className="ml-1 text-xs">{flagSymbol(flag)}</span>}
                           </td>
-                          <td className="py-2 pr-3 text-muted-foreground">{v.unit ?? "—"}</td>
-                          <td className="py-2 pr-3 text-muted-foreground">{v.refText ?? "—"}</td>
+                          <td className="py-2 pr-3 text-muted-foreground">{v.refText === "sensitivity" ? (v.unit ? `zone ${v.unit} mm` : "—") : v.unit ?? "—"}</td>
+                          <td className="py-2 pr-3 text-muted-foreground">{v.refText === "sensitivity" ? "Antibiotic sensitivity" : v.refText ?? "—"}</td>
                         </tr>
                       );
                     })}

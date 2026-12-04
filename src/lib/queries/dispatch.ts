@@ -47,7 +47,8 @@ export async function listReports(labId: string, opts: { q?: string; status?: st
       patientCode: patients.code,
       patientPhone: patients.phone,
       patientEmail: patients.email,
-      dueAmount: bills.dueAmount,
+      // Credit (client-account) bills count as cleared for release.
+      dueAmount: sql<number>`case when ${bills.clientId} is not null then 0 else ${bills.dueAmount} end`,
       billStatus: bills.status,
       linkActive: reportLinks.isActive,
       // Same rule the public page derives from, so this column tells the truth

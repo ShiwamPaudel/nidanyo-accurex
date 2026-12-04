@@ -75,6 +75,9 @@ export async function isDueCleared(visitId: string) {
   const bill = (await db.select().from(bills).where(eq(bills.visitId, visitId))).at(0);
   if (!bill) return false;
   if (bill.status === "cancelled") return false;
+  // Client-account (credit) bills are settled by the client's invoice, not by
+  // the patient, so they never hold a report back.
+  if (bill.clientId) return true;
   return (bill.dueAmount ?? 0) <= 0;
 }
 

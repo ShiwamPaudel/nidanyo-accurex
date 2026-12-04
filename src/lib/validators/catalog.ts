@@ -39,7 +39,7 @@ export const testSchema = z.object({
   method: z.string().trim().optional().nullable(),
   unit: z.string().trim().optional().nullable(),
   description: z.string().trim().max(5000).optional().nullable(),
-  resultType: z.enum(["numeric", "text", "select", "pos_neg", "multi"]).default("numeric"),
+  resultType: z.enum(["numeric", "text", "select", "pos_neg", "multi", "culture", "histopathology"]).default("numeric"),
   selectOptions: selectOptionsOpt,
   refLow: numOpt,
   refHigh: numOpt,

@@ -13,6 +13,14 @@ import {
   Beaker,
   Layers,
   Settings,
+  Building2,
+  ScanBarcode,
+  ListChecks,
+  Truck,
+  Activity,
+  Timer,
+  Package,
+  Microscope,
   type LucideIcon,
 } from "lucide-react";
 import { PERMISSIONS, type PermissionKey } from "@/lib/rbac/permissions";
@@ -49,16 +57,29 @@ export const NAV: NavSection[] = [
       { label: "Patients", href: "/patients", icon: Users, permissions: [PERMISSIONS.PATIENT_VIEW] },
       { label: "Visits & Billing", href: "/billing", icon: ReceiptText, permissions: [PERMISSIONS.BILL_VIEW, PERMISSIONS.VISIT_VIEW] },
       { label: "Due Collection", href: "/dues", icon: Wallet, permissions: [PERMISSIONS.DUE_VIEW], badgeKey: "dues" },
+      { label: "Client Accounts", href: "/clients", icon: Building2, permissions: [PERMISSIONS.CLIENT_VIEW] },
     ],
   },
   {
     title: "Laboratory",
     items: [
       { label: "Sample Collection", href: "/sample-collection", icon: TestTube, permissions: [PERMISSIONS.SAMPLE_VIEW], badgeKey: "samples" },
+      { label: "Sample Receiving", href: "/receiving", icon: ScanBarcode, permissions: [PERMISSIONS.SAMPLE_RECEIVE], badgeKey: "receiving" },
+      { label: "Worklists", href: "/worklists", icon: ListChecks, permissions: [PERMISSIONS.WORKLIST_VIEW] },
       { label: "Result Entry", href: "/results", icon: FlaskConical, permissions: [PERMISSIONS.RESULT_VIEW], badgeKey: "results" },
       { label: "Approval", href: "/approval", icon: CheckCircle2, permissions: [PERMISSIONS.APPROVAL_VIEW], badgeKey: "approval" },
       { label: "Reports", href: "/reports", icon: FileText, permissions: [PERMISSIONS.REPORT_VIEW] },
+      { label: "Histopathology", href: "/histopathology", icon: Microscope, permissions: [PERMISSIONS.HISTO_VIEW], badgeKey: "histo" },
       { label: "Dispatch", href: "/dispatch", icon: Send, permissions: [PERMISSIONS.DISPATCH_VIEW], badgeKey: "dispatch" },
+      { label: "Send-outs", href: "/sendouts", icon: Truck, permissions: [PERMISSIONS.SENDOUT_VIEW], badgeKey: "sendouts" },
+    ],
+  },
+  {
+    title: "Quality & Stock",
+    items: [
+      { label: "Quality Control", href: "/qc", icon: Activity, permissions: [PERMISSIONS.QC_VIEW], badgeKey: "qc" },
+      { label: "TAT & Criticals", href: "/tat", icon: Timer, permissions: [PERMISSIONS.TAT_VIEW], badgeKey: "criticals" },
+      { label: "Inventory", href: "/inventory", icon: Package, permissions: [PERMISSIONS.INVENTORY_VIEW], badgeKey: "inventory" },
     ],
   },
   {

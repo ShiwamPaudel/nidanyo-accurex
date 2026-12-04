@@ -3,6 +3,7 @@ import { PrintHeader, PrintFooter, type LabInfo } from "./letterhead";
 import { flagSymbol, type ResultFlag } from "@/lib/result-flags";
 import { ageLabel } from "@/lib/utils";
 import { fmtDateTime, type CalendarSystem } from "@/lib/datetime";
+import { splitCultureRows } from "@/lib/special-results";
 
 export interface ReportValue {
   id: string;
@@ -36,6 +37,8 @@ export interface ReportEntry {
    */
   showUnit?: boolean;
   showRefRange?: boolean;
+  /** Microbiology culture / histopathology — printed as a narrative block, not value rows. */
+  kind?: "culture" | "histopathology" | null;
 }
 
 /** Admin-managed signatory shown at the end of the report. */
@@ -250,7 +253,7 @@ export function ReportBody({ cal, patient, visit, entries, idBarcodeUrl, qrDataU
         <div key={dept} className="mt-3">
           <p className="mb-1 break-after-avoid bg-[#F1F5F2] px-2 py-1 text-[14px] font-extrabold uppercase tracking-wide text-brand-700">{dept}</p>
           <table className="w-full border-collapse text-[12px]">
-            <thead>
+            <thead className={list.every((e) => e.kind) ? "hidden" : undefined}>
               <tr className="border-b border-[#0E1B14]/15 text-left text-[#647067]">
                 <th className="py-1" style={{ width: w.name }}>Investigation</th>
                 <th className="py-1" style={{ width: w.result }}>Result</th>
@@ -276,6 +279,15 @@ export function ReportBody({ cal, patient, visit, entries, idBarcodeUrl, qrDataU
                     const oneLiner =
                       only != null && only.label.trim().toLowerCase() === e.entry.testName.trim().toLowerCase();
 
+                    if (e.kind) {
+                      return (
+                        <tr key={e.entry.id}>
+                          <td colSpan={cols} className="pb-2 pt-1">
+                            <SpecialBlock entry={e} />
+                          </td>
+                        </tr>
+                      );
+                    }
                     return (
                       <Fragment key={e.entry.id}>
                         {oneLiner ? (
@@ -500,5 +512,57 @@ function Line({ label, value, bold, align }: { label: string; value?: string | n
       <span className="text-[#647067]">{label}: </span>
       <span className={bold ? "font-semibold" : ""}>{value || "—"}</span>
     </p>
+  );
+}
+
+/** Culture & sensitivity, or a histopathology report, printed as one block. */
+function SpecialBlock({ entry: e }: { entry: ReportEntry }) {
+  if (e.kind === "culture") {
+    const { fields, sensitivity } = splitCultureRows(e.values);
+    return (
+      <div className="break-inside-avoid">
+        <p className="text-[12px] font-semibold underline">{e.entry.testName}</p>
+        <table className="mt-0.5 w-full border-collapse text-[12px]">
+          <tbody>
+            {fields.map((v) => (
+              <tr key={v.id}>
+                <td className="w-[38%] py-0.5 pl-3 text-[#3d4a42]">{v.label}</td>
+                <td className={`py-0.5 ${v.label === "Organism isolated" ? "font-bold italic" : v.flag === "abnormal" ? "font-semibold" : ""}`}>{v.valueText ?? "—"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {sensitivity.length > 0 && (
+          <>
+            <p className="mt-1.5 pl-3 text-[12px] font-semibold">Antibiotic sensitivity (Kirby-Bauer disc diffusion)</p>
+            <table className="ml-3 mt-0.5 w-[calc(100%-0.75rem)] border-collapse text-[12px]">
+              <thead><tr className="border-b border-[#0E1B14]/15 text-left text-[#647067]"><th className="py-0.5">Antibiotic</th><th className="py-0.5">Zone (mm)</th><th className="py-0.5">Interpretation</th></tr></thead>
+              <tbody>
+                {sensitivity.map((v) => (
+                  <tr key={v.id} className="border-b border-[#F0F2F0]">
+                    <td className="py-0.5">{v.label}</td>
+                    <td className="py-0.5">{v.unit ?? "—"}</td>
+                    <td className={`py-0.5 ${v.valueText === "Resistant" ? "font-bold" : ""}`}>{v.valueText}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="mt-0.5 pl-3 text-[10px] italic text-[#647067]">S Sensitive · I Intermediate · R Resistant — interpreted per CLSI breakpoints.</p>
+          </>
+        )}
+        {e.method && <p className="pl-3 text-[10.5px] italic text-[#647067]">Method: {e.method}</p>}
+      </div>
+    );
+  }
+  return (
+    <div>
+      <p className="text-[12px] font-semibold underline">{e.entry.testName}</p>
+      {e.values.map((v) => (
+        <div key={v.id} className="mt-1 break-inside-avoid pl-3 text-[12px]">
+          <p className="text-[11px] font-bold uppercase tracking-wide text-brand-700">{v.label}</p>
+          <p className={`whitespace-pre-line leading-snug ${v.label === "Diagnosis" ? "font-bold" : ""}`}>{v.valueText ?? "—"}</p>
+        </div>
+      ))}
+    </div>
   );
 }

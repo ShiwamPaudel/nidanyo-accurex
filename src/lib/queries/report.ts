@@ -142,6 +142,11 @@ export async function getReportData(labId: string, visitId: string, onlyEntryIds
       // Profile/panel this test was ordered under (snapshot on the visit test),
       // so the report can print "Complete Blood Count (CBC)" above its tests.
       groupName: vtById.get(e.visitTestId)?.groupName ?? null,
+      // Culture / histopathology print in their own layout.
+      kind: (() => {
+        const rt = testById.get(e.testId)?.resultType;
+        return rt === "culture" || rt === "histopathology" ? rt : null;
+      })(),
     })),
   };
 }
