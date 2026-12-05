@@ -52,6 +52,8 @@ export const labSettings = sqliteTable("lab_settings", {
   restrictDuePrint: integer("restrict_due_print", { mode: "boolean" })
     .notNull()
     .default(false),
+  /** Sample-label layout and printing (see src/lib/labels.ts for defaults). */
+  labelConfig: text("label_config", { mode: "json" }).$type<Record<string, unknown>>(),
   ...timestamps,
   ...actorColumns,
 });

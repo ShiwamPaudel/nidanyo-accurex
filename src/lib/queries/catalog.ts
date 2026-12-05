@@ -1,49 +1,33 @@
 import "server-only";
 import { db } from "@/db/client";
-import { tests, testGroups, testGroupItems, departments, sampleTypes, paymentModes, testParameters } from "@/db/schema";
+import { tests, departments, sampleTypes, paymentModes, testParameters } from "@/db/schema";
+import { loadCatalogCtx, catalogGroupPrice, groupMembers } from "@/lib/catalog-expand";
 import { and, asc, eq } from "drizzle-orm";
 
-/** Orderable items (active tests + groups) for the billing selector. */
+/**
+ * Orderable items for the billing selector: active tests, profiles and
+ * packages. Group prices are the catalogue (walk-in) price, and `testIds` is
+ * every test the group orders (a package's profiles included).
+ */
 export async function getOrderableCatalog(labId: string) {
-  const [testRows, groupRows, groupItems] = await Promise.all([
-    db
-      .select({
-        id: tests.id,
-        name: tests.name,
-        shortCode: tests.shortCode,
-        price: tests.price,
-        departmentId: tests.departmentId,
-        sampleTypeId: tests.sampleTypeId,
-      })
-      .from(tests)
-      .where(and(eq(tests.labId, labId), eq(tests.isActive, true)))
-      .orderBy(asc(tests.name)),
-    db
-      .select()
-      .from(testGroups)
-      .where(and(eq(testGroups.labId, labId), eq(testGroups.isActive, true)))
-      .orderBy(asc(testGroups.name)),
-    db.select().from(testGroupItems),
-  ]);
-
-  const itemsByGroup = new Map<string, string[]>();
-  for (const it of groupItems) {
-    const arr = itemsByGroup.get(it.groupId) ?? [];
-    arr.push(it.testId);
-    itemsByGroup.set(it.groupId, arr);
-  }
-
-  return {
-    tests: testRows,
-    groups: groupRows.map((g) => ({
+  const ctx = await loadCatalogCtx(labId);
+  const testRows = [...ctx.testById.values()]
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((t) => ({ id: t.id, name: t.name, shortCode: t.shortCode, price: t.price, departmentId: t.departmentId, sampleTypeId: t.sampleTypeId }));
+  const groups = [...ctx.groupById.values()]
+    .filter((g) => g.isActive)
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((g) => ({
       id: g.id,
       name: g.name,
-      price: g.groupPrice,
+      kind: g.kind,
+      price: catalogGroupPrice(ctx, g),
       pricingMode: g.pricingMode,
       departmentId: g.departmentId,
-      testIds: itemsByGroup.get(g.id) ?? [],
-    })),
-  };
+      testIds: groupMembers(ctx, g).map((m) => m.testId),
+      childGroupIds: g.childGroupIds ?? [],
+    }));
+  return { tests: testRows, groups };
 }
 
 export async function getPaymentModes(labId: string) {

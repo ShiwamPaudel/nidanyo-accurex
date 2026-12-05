@@ -8,7 +8,8 @@ export type RoleKey =
   | "lab_technician"
   | "pathologist"
   | "accounts"
-  | "dispatch";
+  | "dispatch"
+  | "field_collector";
 
 export interface RoleSeed {
   key: RoleKey;
@@ -57,6 +58,8 @@ export const DEFAULT_ROLES: RoleSeed[] = [
       P.CATALOG_VIEW,
       P.REPORT_VIEW,
       P.CLIENT_VIEW,
+      P.HOME_COLLECTION_MANAGE,
+      P.LABEL_PRINT,
     ],
   },
   {
@@ -72,6 +75,8 @@ export const DEFAULT_ROLES: RoleSeed[] = [
       P.SAMPLE_MANAGE,
       P.SAMPLE_RECEIVE,
       P.SENDOUT_VIEW,
+      P.LABEL_PRINT,
+      P.HOME_COLLECTION_MANAGE,
     ],
   },
   {
@@ -98,6 +103,7 @@ export const DEFAULT_ROLES: RoleSeed[] = [
       P.INVENTORY_MANAGE,
       P.HISTO_VIEW,
       P.SAMPLE_RECEIVE,
+      P.LABEL_PRINT,
     ],
   },
   {
@@ -159,6 +165,13 @@ export const DEFAULT_ROLES: RoleSeed[] = [
       P.SENDOUT_VIEW,
       P.TAT_VIEW,
     ],
+  },
+  {
+    key: "field_collector",
+    name: "Field Collector",
+    description: "Home / collection-point sample collection on the mobile app. Cannot bill — can only suggest add-on tests for the front desk to approve.",
+    isSystem: true,
+    permissions: [P.FIELD_COLLECT],
   },
 ];
 

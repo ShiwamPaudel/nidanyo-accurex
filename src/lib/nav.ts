@@ -21,6 +21,8 @@ import {
   Timer,
   Package,
   Microscope,
+  Bike,
+  Cpu,
   type LucideIcon,
 } from "lucide-react";
 import { PERMISSIONS, type PermissionKey } from "@/lib/rbac/permissions";
@@ -57,6 +59,7 @@ export const NAV: NavSection[] = [
       { label: "Patients", href: "/patients", icon: Users, permissions: [PERMISSIONS.PATIENT_VIEW] },
       { label: "Visits & Billing", href: "/billing", icon: ReceiptText, permissions: [PERMISSIONS.BILL_VIEW, PERMISSIONS.VISIT_VIEW] },
       { label: "Due Collection", href: "/dues", icon: Wallet, permissions: [PERMISSIONS.DUE_VIEW], badgeKey: "dues" },
+      { label: "Home Collection", href: "/home-collection", icon: Bike, permissions: [PERMISSIONS.HOME_COLLECTION_MANAGE], badgeKey: "homeCollection" },
       { label: "Client Accounts", href: "/clients", icon: Building2, permissions: [PERMISSIONS.CLIENT_VIEW] },
     ],
   },
@@ -66,6 +69,7 @@ export const NAV: NavSection[] = [
       { label: "Sample Collection", href: "/sample-collection", icon: TestTube, permissions: [PERMISSIONS.SAMPLE_VIEW], badgeKey: "samples" },
       { label: "Sample Receiving", href: "/receiving", icon: ScanBarcode, permissions: [PERMISSIONS.SAMPLE_RECEIVE], badgeKey: "receiving" },
       { label: "Worklists", href: "/worklists", icon: ListChecks, permissions: [PERMISSIONS.WORKLIST_VIEW] },
+      { label: "Analyzers & Interface", href: "/analyzers", icon: Cpu, permissions: [PERMISSIONS.ANALYZER_MANAGE] },
       { label: "Result Entry", href: "/results", icon: FlaskConical, permissions: [PERMISSIONS.RESULT_VIEW], badgeKey: "results" },
       { label: "Approval", href: "/approval", icon: CheckCircle2, permissions: [PERMISSIONS.APPROVAL_VIEW], badgeKey: "approval" },
       { label: "Reports", href: "/reports", icon: FileText, permissions: [PERMISSIONS.REPORT_VIEW] },
@@ -93,7 +97,7 @@ export const NAV: NavSection[] = [
     title: "Catalog",
     items: [
       { label: "Tests", href: "/tests", icon: Beaker, permissions: [PERMISSIONS.CATALOG_VIEW] },
-      { label: "Test Groups", href: "/test-groups", icon: Layers, permissions: [PERMISSIONS.CATALOG_VIEW] },
+      { label: "Profiles & Packages", href: "/test-groups", icon: Layers, permissions: [PERMISSIONS.CATALOG_VIEW] },
     ],
   },
   {

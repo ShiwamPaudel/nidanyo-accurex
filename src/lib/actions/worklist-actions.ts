@@ -4,12 +4,12 @@ import { revalidatePath } from "next/cache";
 import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
-import { analyzers, resultEntries, resultValues, samples, tests, testParameters } from "@/db/schema";
+import { analyzers, analyzerTestMaps, resultEntries, samples, tests, testParameters } from "@/db/schema";
 import { authorize } from "@/lib/auth/guard";
 import { PERMISSIONS } from "@/lib/rbac/permissions";
 import { ActionResult, ok, fail, run } from "@/lib/action";
 import { audit, activity } from "@/lib/audit";
-import { saveResults, type ResultEntryInput } from "@/lib/actions/result-actions";
+import { applyResults, type ResultItem } from "@/lib/interface/apply";
 import { getWorklist } from "@/lib/queries/worklists";
 
 /** Send the queued tubes of a bench to an analyzer (orders go down the interface). */
@@ -22,13 +22,19 @@ export async function sendToAnalyzer(input: { departmentId: string; analyzerId: 
     const wl = await getWorklist(user.labId, input.departmentId);
     const ids = wl.filter((w) => w.status === "queued").flatMap((w) => w.entryIds);
     if (ids.length === 0) return fail("Nothing queued on this bench.");
+    const viaBridge = !!an.bridgeId && an.protocol !== "file" && an.direction === "bi";
+    // Through a bridge the tubes are only assigned here: the bridge marks them
+    // sent once the analyzer has accepted the order (batch), or the analyzer
+    // asks for them when it reads the barcode (host query).
     await db
       .update(resultEntries)
-      .set({ analyzerId: an.id, sentToAnalyzerAt: new Date() })
+      .set(viaBridge ? { analyzerId: an.id, sentToAnalyzerAt: null } : { analyzerId: an.id, sentToAnalyzerAt: new Date() })
       .where(and(inArray(resultEntries.id, ids), eq(resultEntries.status, "pending")));
-    await audit(user, "analyzer.send", { entity: "analyzer", entityId: an.id, summary: `Sent ${ids.length} test orders to ${an.name}` });
+    await audit(user, "analyzer.send", { entity: "analyzer", entityId: an.id, summary: `${viaBridge ? "Queued" : "Sent"} ${ids.length} test orders ${viaBridge ? "for" : "to"} ${an.name}` });
     revalidatePath("/worklists");
-    return ok({ n: ids.length }, `${ids.length} test${ids.length === 1 ? "" : "s"} sent to ${an.name}`);
+    const n = `${ids.length} test${ids.length === 1 ? "" : "s"}`;
+    if (!viaBridge) return ok({ n: ids.length }, `${n} sent to ${an.name}`);
+    return ok({ n: ids.length }, an.orderMode === "batch" ? `${n} queued — the bridge sends them to ${an.name} within 20 seconds` : `${n} assigned — ${an.name} receives them when it reads each tube barcode`);
   });
 }
 
@@ -77,100 +83,67 @@ export async function importAnalyzerResults(input: { analyzerId: string; text: s
     const iT = col("testcode", "test");
     const iP = col("parameter", "param", "analyte");
     const iV = col("value", "result");
+    const iF = col("flag", "flags");
     if (iS < 0 || iT < 0 || iV < 0) return fail("The file needs sample_code, test_code and value columns.");
 
-    type Row = { sample: string; test: string; param: string; value: string };
+    type Row = { sample: string; test: string; param: string; value: string; flag: string };
     const rows: Row[] = body
       .map((l) => splitCsv(l))
-      .map((c) => ({ sample: (c[iS] ?? "").toUpperCase(), test: (c[iT] ?? "").toLowerCase(), param: iP >= 0 ? (c[iP] ?? "").toLowerCase() : "", value: c[iV] ?? "" }))
+      .map((c) => ({ sample: (c[iS] ?? "").toUpperCase(), test: (c[iT] ?? "").toLowerCase(), param: iP >= 0 ? (c[iP] ?? "").toLowerCase() : "", value: c[iV] ?? "", flag: iF >= 0 ? (c[iF] ?? "") : "" }))
       .filter((r) => r.sample && r.test && r.value !== "");
     if (rows.length === 0) return fail("No result values found in the file.");
 
+    // Resolve each line to an LIS test + parameter: the analyzer's channel map
+    // first, then the test short code / name, then the parameter name.
     const sampleRows = await db.select().from(samples).where(and(eq(samples.labId, user.labId), inArray(samples.code, [...new Set(rows.map((r) => r.sample))])));
     const sampleByCode = new Map(sampleRows.map((s) => [s.code.toUpperCase(), s]));
     const entries = sampleRows.length
       ? await db
-          .select({ entry: resultEntries, shortCode: tests.shortCode, testName: tests.name })
+          .select({ sampleId: resultEntries.sampleId, testId: resultEntries.testId, shortCode: tests.shortCode, testName: tests.name })
           .from(resultEntries)
           .innerJoin(tests, eq(resultEntries.testId, tests.id))
           .where(inArray(resultEntries.sampleId, sampleRows.map((s) => s.id)))
       : [];
-    const testIds = [...new Set(entries.map((e) => e.entry.testId))];
+    const testIds = [...new Set(entries.map((e) => e.testId))];
     const params = testIds.length ? await db.select().from(testParameters).where(inArray(testParameters.testId, testIds)) : [];
-    const existing = entries.length ? await db.select().from(resultValues).where(inArray(resultValues.resultEntryId, entries.map((e) => e.entry.id))) : [];
+    const maps = await db.select().from(analyzerTestMaps).where(and(eq(analyzerTestMaps.analyzerId, an.id), eq(analyzerTestMaps.isActive, true)));
 
-    // entryId -> label/parameterId -> value
-    const updates = new Map<string, Map<string, string>>();
+    const items: ResultItem[] = [];
     const skipped: string[] = [];
-    let valueCount = 0;
     for (const r of rows) {
       const s = sampleByCode.get(r.sample);
       if (!s) { skipped.push(`${r.sample}: unknown sample`); continue; }
-      const e = entries.find((x) => x.entry.sampleId === s.id && ((x.shortCode ?? "").toLowerCase() === r.test || x.testName.toLowerCase() === r.test));
+      const onTube = entries.filter((x) => x.sampleId === s.id);
+      const viaMap = maps.filter((m) => m.analyzerCode.toLowerCase() === r.test && onTube.some((x) => x.testId === m.testId));
+      if (viaMap.length) {
+        for (const m of viaMap) items.push({ sampleCode: r.sample, testId: m.testId, parameterId: m.parameterId, value: r.value, instrumentFlag: r.flag || null });
+        continue;
+      }
+      const e = onTube.find((x) => (x.shortCode ?? "").toLowerCase() === r.test || x.testName.toLowerCase() === r.test);
       if (!e) { skipped.push(`${r.sample} ${r.test}: test not ordered`); continue; }
-      if (["submitted", "approved", "dispatched"].includes(e.entry.status)) { skipped.push(`${r.sample} ${r.test}: already submitted`); continue; }
-      const tp = params.filter((p) => p.testId === e.entry.testId);
-      let key = "single";
-      if (tp.length) {
+      const tp = params.filter((p) => p.testId === e.testId);
+      let parameterId: string | null = null;
+      if (tp.length > 1 || (tp.length === 1 && r.param)) {
         const p = tp.find((x) => x.name.toLowerCase() === r.param) ?? tp.find((x) => r.param && x.name.toLowerCase().startsWith(r.param));
         if (!p) { skipped.push(`${r.sample} ${r.test} ${r.param}: unknown parameter`); continue; }
-        key = p.id;
+        parameterId = p.id;
       }
-      const m = updates.get(e.entry.id) ?? new Map<string, string>();
-      m.set(key, r.value);
-      updates.set(e.entry.id, m);
-      valueCount++;
+      items.push({ sampleCode: r.sample, testId: e.testId, parameterId, value: r.value, instrumentFlag: r.flag || null });
     }
-    if (updates.size === 0) return fail(`Nothing could be matched. ${skipped.slice(0, 3).join("; ")}`);
+    if (items.length === 0) return fail(`Nothing could be matched. ${skipped.slice(0, 3).join("; ")}`);
 
-    // Build complete value lists per visit (imported values over existing ones).
-    const byVisit = new Map<string, ResultEntryInput[]>();
-    const complete = new Set<string>();
-    for (const [entryId, vals] of updates) {
-      const e = entries.find((x) => x.entry.id === entryId)!;
-      const tp = params.filter((p) => p.testId === e.entry.testId && p.isActive).sort((a, b) => a.displayOrder - b.displayOrder);
-      const prev = existing.filter((v) => v.resultEntryId === entryId);
-      const values = tp.length
-        ? tp.map((p) => ({ parameterId: p.id, label: p.name, value: vals.get(p.id) ?? prev.find((v) => v.parameterId === p.id)?.valueText ?? "" }))
-        : [{ parameterId: null, label: e.testName, value: vals.get("single") ?? prev.find((v) => !v.parameterId)?.valueText ?? "" }];
-      if (values.every((v) => v.value.trim() !== "")) complete.add(entryId);
-      const list = byVisit.get(e.entry.visitId) ?? [];
-      list.push({ entryId, technicianRemarks: e.entry.technicianRemarks, values });
-      byVisit.set(e.entry.visitId, list);
-    }
+    const res = await applyResults(user, an, items, { autoVerify: input.autoVerify });
+    skipped.push(...res.skipped);
+    if (res.tests === 0) return fail(`Nothing could be saved. ${skipped.slice(0, 3).join("; ")}`);
 
-    for (const [visitId, list] of byVisit) {
-      const res = await saveResults({ visitId, entries: list, mode: "draft" });
-      if (!res.ok) skipped.push(`${visitId}: ${res.error}`);
-    }
-    const ids = [...updates.keys()];
-    await db.update(resultEntries).set({ resultSource: "analyzer", analyzerId: an.id }).where(inArray(resultEntries.id, ids));
-    await db.update(analyzers).set({ lastResultAt: new Date(), connection: "connected" }).where(eq(analyzers.id, an.id));
-
-    // Auto-verification: complete tests with every value in range go to approval.
-    let autoVerified = 0;
-    if (input.autoVerify) {
-      const fresh = await db.select().from(resultEntries).where(inArray(resultEntries.id, [...complete]));
-      const ready = fresh.filter((e) => !e.hasAbnormal && !e.hasCritical && e.status === "draft");
-      const readyByVisit = new Map<string, ResultEntryInput[]>();
-      for (const e of ready) {
-        const l = byVisit.get(e.visitId)?.find((x) => x.entryId === e.id);
-        if (l) readyByVisit.set(e.visitId, [...(readyByVisit.get(e.visitId) ?? []), l]);
-      }
-      for (const [visitId, list] of readyByVisit) {
-        const res = await saveResults({ visitId, entries: list, mode: "submit" });
-        if (res.ok) autoVerified += res.data.submitted;
-      }
-    }
-
-    await audit(user, "analyzer.import", { entity: "analyzer", entityId: an.id, summary: `Imported ${valueCount} values for ${updates.size} tests from ${an.name}`, meta: { autoVerified, skipped: skipped.length } });
-    await activity(user, "analyzer_import", `${an.name}: ${updates.size} test result${updates.size === 1 ? "" : "s"} received`);
+    await audit(user, "analyzer.import", { entity: "analyzer", entityId: an.id, summary: `Imported ${res.values} values for ${res.tests} tests from ${an.name}`, meta: { autoVerified: res.autoVerified, skipped: skipped.length } });
+    await activity(user, "analyzer_import", `${an.name}: ${res.tests} test result${res.tests === 1 ? "" : "s"} received`);
     revalidatePath("/worklists");
     revalidatePath("/results");
     revalidatePath("/approval");
     return ok(
-      { tests: updates.size, values: valueCount, autoVerified, skipped },
-      `${updates.size} test${updates.size === 1 ? "" : "s"} received${autoVerified ? ` · ${autoVerified} auto-verified` : ""}${skipped.length ? ` · ${skipped.length} line${skipped.length === 1 ? "" : "s"} skipped` : ""}`,
+      { tests: res.tests, values: res.values, autoVerified: res.autoVerified, skipped },
+      `${res.tests} test${res.tests === 1 ? "" : "s"} received${res.autoVerified ? ` · ${res.autoVerified} auto-verified` : ""}${skipped.length ? ` · ${skipped.length} line${skipped.length === 1 ? "" : "s"} skipped` : ""}`,
     );
   });
 }

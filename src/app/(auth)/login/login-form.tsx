@@ -23,7 +23,7 @@ export function LoginForm() {
       const res = await loginAction({ email, password });
       if (res.ok) {
         toast.success("Welcome back!");
-        router.replace("/dashboard");
+        router.replace("/");
         router.refresh();
       } else {
         if (res.fieldErrors) setErrors(res.fieldErrors);

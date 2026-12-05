@@ -14,20 +14,22 @@ import type { GroupInput } from "@/lib/validators/catalog";
 
 type Option = { id: string; name: string };
 type TestOption = { id: string; name: string; price: number; shortCode: string };
+type ProfileOption = { id: string; name: string; price: number; testCount: number };
 
-const blank = (): GroupInput & { id?: string } => ({ name: "", shortCode: null, departmentId: null, pricingMode: "fixed", groupPrice: 0, testIds: [] });
+const blank = (kind: "profile" | "package"): GroupInput & { id?: string } => ({ name: "", shortCode: null, departmentId: null, pricingMode: kind === "package" ? "fixed" : "fixed", groupPrice: 0, kind, childGroupIds: [], testIds: [] });
 
-export function NewGroupButton({ departments, tests }: { departments: Option[]; tests: TestOption[] }) {
-  const [open, setOpen] = useState(false);
+export function NewGroupButton({ departments, tests, profiles = [] }: { departments: Option[]; tests: TestOption[]; profiles?: ProfileOption[] }) {
+  const [open, setOpen] = useState<null | "profile" | "package">(null);
   return (
     <>
-      <Button onClick={() => setOpen(true)}><Plus className="size-4" /> Add profile</Button>
-      {open && <GroupFormModal departments={departments} tests={tests} initial={blank()} onClose={() => setOpen(false)} />}
+      <Button variant="outline" onClick={() => setOpen("package")}><Plus className="size-4" /> Add package</Button>
+      <Button onClick={() => setOpen("profile")}><Plus className="size-4" /> Add profile</Button>
+      {open && <GroupFormModal departments={departments} tests={tests} profiles={profiles} initial={blank(open)} onClose={() => setOpen(null)} />}
     </>
   );
 }
 
-export function EditGroupButton({ groupId, departments, tests }: { groupId: string; departments: Option[]; tests: TestOption[] }) {
+export function EditGroupButton({ groupId, departments, tests, profiles = [] }: { groupId: string; departments: Option[]; tests: TestOption[]; profiles?: ProfileOption[] }) {
   const [open, setOpen] = useState(false);
   const [initial, setInitial] = useState<(GroupInput & { id?: string }) | null>(null);
   const [loading, setLoading] = useState(false);
@@ -40,7 +42,7 @@ export function EditGroupButton({ groupId, departments, tests }: { groupId: stri
   return (
     <>
       <Button variant="ghost" size="icon-sm" onClick={openEdit} loading={loading} aria-label="Edit"><Pencil className="size-4" /></Button>
-      {open && initial && <GroupFormModal departments={departments} tests={tests} initial={initial} onClose={() => setOpen(false)} />}
+      {open && initial && <GroupFormModal departments={departments} tests={tests} profiles={profiles} initial={initial} onClose={() => setOpen(false)} />}
     </>
   );
 }
@@ -51,7 +53,7 @@ export function ToggleGroupButton({ groupId, active }: { groupId: string; active
   return <Button variant="ghost" size="sm" loading={pending} onClick={() => start(async () => { const r = await setGroupActive(groupId, !active); r.ok ? toast.success(r.message ?? "") : toast.error(r.error); if (r.ok) router.refresh(); })}>{active ? "Deactivate" : "Activate"}</Button>;
 }
 
-function GroupFormModal({ departments, tests, initial, onClose }: { departments: Option[]; tests: TestOption[]; initial: GroupInput & { id?: string }; onClose: () => void }) {
+function GroupFormModal({ departments, tests, profiles, initial, onClose }: { departments: Option[]; tests: TestOption[]; profiles: ProfileOption[]; initial: GroupInput & { id?: string }; onClose: () => void }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [form, setForm] = useState(initial);
@@ -63,7 +65,13 @@ function GroupFormModal({ departments, tests, initial, onClose }: { departments:
     const ql = search.trim().toLowerCase();
     return tests.filter((t) => !ql || t.name.toLowerCase().includes(ql) || t.shortCode.toLowerCase().includes(ql));
   }, [search, tests]);
-  const sumPrice = tests.filter((t) => selected.has(t.id)).reduce((s, t) => s + t.price, 0);
+  const isPackage = form.kind === "package";
+  const pickedProfiles = new Set(form.childGroupIds);
+  const sumPrice = tests.filter((t) => selected.has(t.id)).reduce((s, t) => s + t.price, 0) + (isPackage ? profiles.filter((p) => pickedProfiles.has(p.id)).reduce((s, p) => s + p.price, 0) : 0);
+  const noun = isPackage ? "package" : "profile";
+  function toggleProfile(id: string) {
+    set("childGroupIds", pickedProfiles.has(id) ? form.childGroupIds.filter((x) => x !== id) : [...form.childGroupIds, id]);
+  }
 
   const testById = useMemo(() => new Map(tests.map((t) => [t.id, t])), [tests]);
 
@@ -88,24 +96,41 @@ function GroupFormModal({ departments, tests, initial, onClose }: { departments:
   }
 
   return (
-    <Modal open onClose={onClose} title={form.id ? "Edit profile" : "Add profile"} description="Bundle tests into a profile with its own pricing." size="lg"
-      footer={<><Button variant="outline" onClick={onClose} disabled={pending}>Cancel</Button><Button onClick={submit} loading={pending}>Save profile</Button></>}>
+    <Modal open onClose={onClose} title={`${form.id ? "Edit" : "Add"} ${noun}`} description={isPackage ? "A health package bundles whole profiles and extra tests at one price. On the report each profile keeps its own heading." : "Bundle tests into a profile with its own pricing."} size="lg"
+      footer={<><Button variant="outline" onClick={onClose} disabled={pending}>Cancel</Button><Button onClick={submit} loading={pending}>Save {noun}</Button></>}>
       <div className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Profile name" required><Input value={form.name} onChange={(e) => set("name", e.target.value)} autoFocus /></Field>
+          <Field label={isPackage ? "Package name" : "Profile name"} required><Input value={form.name} onChange={(e) => set("name", e.target.value)} autoFocus placeholder={isPackage ? "e.g. Full Body Checkup" : undefined} /></Field>
           <Field label="Short code"><Input value={form.shortCode ?? ""} onChange={(e) => set("shortCode", e.target.value || null)} /></Field>
         </div>
         <div className="grid gap-3 sm:grid-cols-3">
           <Field label="Department"><Select value={form.departmentId ?? ""} onChange={(e) => set("departmentId", e.target.value || null)}><option value="">—</option>{departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</Select></Field>
-          <Field label="Pricing"><Select value={form.pricingMode} onChange={(e) => set("pricingMode", e.target.value as "fixed" | "sum")}><option value="fixed">Fixed group price</option><option value="sum">Sum of tests</option></Select></Field>
-          <Field label="Group price" hint={form.pricingMode === "sum" ? `Auto: ${money(sumPrice)}` : undefined}>
+          <Field label="Pricing"><Select value={form.pricingMode} onChange={(e) => set("pricingMode", e.target.value as "fixed" | "sum")}><option value="fixed">Fixed {noun} price</option><option value="sum">Sum of {isPackage ? "contents" : "tests"}</option></Select></Field>
+          <Field label={isPackage ? "Package price" : "Group price"} hint={form.pricingMode === "sum" ? `Auto: ${money(sumPrice)}` : sumPrice > 0 ? `Contents worth ${money(sumPrice)}` : undefined}>
             <Input type="number" min={0} value={form.groupPrice} onChange={(e) => set("groupPrice", Number(e.target.value))} disabled={form.pricingMode === "sum"} />
           </Field>
         </div>
 
+        {isPackage && (
+          <div>
+            <p className="mb-2 text-sm font-semibold">Included profiles <Badge tone="neutral">{form.childGroupIds.length}</Badge></p>
+            <div className="scroll-thin grid max-h-44 grid-cols-1 gap-1.5 overflow-y-auto sm:grid-cols-2">
+              {profiles.filter((p) => p.id !== form.id).map((p) => {
+                const active = pickedProfiles.has(p.id);
+                return (
+                  <button key={p.id} type="button" onClick={() => toggleProfile(p.id)} className={cn("flex items-center justify-between rounded-lg border p-2 text-left text-sm transition-colors", active ? "border-brand-600 bg-brand-50" : "border-border hover:bg-surface")}>
+                    <span className="truncate">{p.name} <span className="text-xs text-muted-foreground">· {p.testCount} tests</span></span>
+                    <span className="ml-2 flex items-center gap-2"><span className="text-xs tabular text-muted-foreground">{money(p.price)}</span><span className={cn("text-[10px] font-medium", active ? "text-brand-700" : "text-info")}>{active ? "✓" : "+"}</span></span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         <div>
           <div className="mb-2 flex items-center justify-between">
-            <p className="text-sm font-semibold">Included tests <Badge tone="neutral">{form.testIds.length}</Badge></p>
+            <p className="text-sm font-semibold">{isPackage ? "Extra individual tests" : "Included tests"} <Badge tone="neutral">{form.testIds.length}</Badge></p>
           </div>
 
           {/* Print order. This list's order IS the order the tests appear in on

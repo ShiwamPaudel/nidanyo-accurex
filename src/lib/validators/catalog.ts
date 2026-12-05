@@ -57,6 +57,10 @@ export const groupSchema = z.object({
   departmentId: z.string().optional().nullable(),
   pricingMode: z.enum(["fixed", "sum"]).default("fixed"),
   groupPrice: z.coerce.number().min(0).default(0),
-  testIds: z.array(z.string()).min(1, "Select at least one test"),
-});
+  /** profile = panel of tests; package = health checkup of profiles + tests. */
+  kind: z.enum(["profile", "package"]).default("profile"),
+  /** Package only: the profiles it includes. */
+  childGroupIds: z.array(z.string()).default([]),
+  testIds: z.array(z.string()).default([]),
+}).refine((g) => g.testIds.length > 0 || (g.kind === "package" && g.childGroupIds.length > 0), { message: "Select at least one test", path: ["testIds"] });
 export type GroupInput = z.infer<typeof groupSchema>;

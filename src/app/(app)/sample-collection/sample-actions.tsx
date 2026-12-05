@@ -3,13 +3,14 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { CheckCircle2, XCircle, RotateCcw, Printer } from "lucide-react";
+import { CheckCircle2, XCircle, RotateCcw } from "lucide-react";
+import { PrintLabelsButton } from "@/components/labels/print-labels-button";
 import { Button } from "@/components/ui/button";
 import { Textarea, Field } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import { collectSample, rejectSample, resetSample } from "@/lib/actions/sample-actions";
 
-export function SampleRowActions({ sampleId, status }: { sampleId: string; status: string }) {
+export function SampleRowActions({ sampleId, status, labelMode = "browser" }: { sampleId: string; status: string; labelMode?: "browser" | "bridge" }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [rejectOpen, setRejectOpen] = useState(false);
@@ -45,9 +46,7 @@ export function SampleRowActions({ sampleId, status }: { sampleId: string; statu
 
   return (
     <div className="flex items-center justify-end gap-1">
-      <a href={`/print/label/${sampleId}`} target="_blank" rel="noreferrer" className="inline-flex size-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted" aria-label="Print label">
-        <Printer className="size-4" />
-      </a>
+      <PrintLabelsButton sampleIds={[sampleId]} mode={labelMode} variant="ghost" iconOnly />
       {status === "waiting" && (
         <>
           <Button size="sm" onClick={doCollect} loading={pending}><CheckCircle2 className="size-4" /> Collect</Button>

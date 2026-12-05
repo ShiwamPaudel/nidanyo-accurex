@@ -11,7 +11,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/feedback";
 import { fmtRelative } from "@/lib/datetime";
 import { cn } from "@/lib/utils";
-import { SendToAnalyzerButton, ImportResultsButton, AnalyzerFormButton } from "./worklist-ui";
+import { SendToAnalyzerButton, ImportResultsButton } from "./worklist-ui";
 
 export const metadata = { title: "Worklists" };
 
@@ -81,13 +81,13 @@ export default async function WorklistsPage({ searchParams }: { searchParams: Pr
                 </p>
                 {m.notes && <p className="truncate text-xs text-muted-foreground">{m.notes}</p>}
               </div>
-              {canRun && <AnalyzerFormButton departments={depts} analyzer={{ id: m.id, name: m.name, departmentId: m.departmentId, protocol: m.protocol, connection: m.connection, notes: m.notes }} />}
+              {canRun && <Link href={`/analyzers/${m.id}`} className={buttonVariants({ variant: "ghost", size: "sm" })}>Interface</Link>}
             </CardContent>
           </Card>
         ))}
         {canRun && dept && (
           <Card className="border-dashed">
-            <CardContent className="flex h-full items-center justify-center pt-5"><AnalyzerFormButton departments={depts} defaultDepartmentId={dept.id} /></CardContent>
+            <CardContent className="flex h-full items-center justify-center pt-5"><Link href="/analyzers" className={buttonVariants({ variant: "outline" })}><Cpu className="size-4" /> Analyzers & interface</Link></CardContent>
           </Card>
         )}
       </div>

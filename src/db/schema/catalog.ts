@@ -172,7 +172,13 @@ export const testParameters = sqliteTable(
   }),
 );
 
-/** test_groups — profiles/panels (CBC, LFT, Lipid Profile...). */
+/**
+ * test_groups — profiles/panels (CBC, LFT, Lipid Profile...) and packages.
+ * A package (health checkup) bundles whole profiles plus individual tests:
+ * its profiles live in `childGroupIds`, its loose tests in test_group_items.
+ * On a visit, a package's profile tests keep their own profile heading on the
+ * report, while the bill shows one package line.
+ */
 export const testGroups = sqliteTable("test_groups", {
   id: idCol(),
   labId: text("lab_id")
@@ -180,6 +186,8 @@ export const testGroups = sqliteTable("test_groups", {
     .references(() => labs.id),
   name: text("name").notNull(),
   shortCode: text("short_code"),
+  kind: text("kind", { enum: ["profile", "package"] }).notNull().default("profile"),
+  childGroupIds: text("child_group_ids", { mode: "json" }).$type<string[]>(),
   departmentId: text("department_id").references(() => departments.id),
   // pricing: "fixed" uses groupPrice, "sum" uses sum of included tests
   pricingMode: text("pricing_mode", { enum: ["fixed", "sum"] })

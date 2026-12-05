@@ -79,6 +79,95 @@ export const clientPayments = sqliteTable(
   (t) => ({ clientIdx: index("client_payments_client_idx").on(t.clientId) }),
 );
 
+/**
+ * client_rates — a client's agreed rate for one test, profile or package.
+ * Anything without a row here is billed at the catalogue rate less the
+ * client's flat discount (clients.discountPercent).
+ */
+export const clientRates = sqliteTable(
+  "client_rates",
+  {
+    id: idCol(),
+    labId: text("lab_id").notNull().references(() => labs.id),
+    clientId: text("client_id").notNull().references(() => clients.id),
+    kind: text("kind", { enum: ["test", "group"] }).notNull(),
+    refId: text("ref_id").notNull(),
+    rate: real("rate").notNull(),
+    ...timestamps,
+    ...actorColumns,
+  },
+  (t) => ({ clientIdx: index("client_rates_client_idx").on(t.clientId, t.kind, t.refId) }),
+);
+
+// ── Home / field collection ───────────────────────────────────────────────
+
+export const JOB_STATUSES = ["assigned", "en_route", "arrived", "collected", "delivered", "cancelled"] as const;
+export type JobStatus = (typeof JOB_STATUSES)[number];
+
+/**
+ * collection_jobs — a home or collection-point visit by a field collector.
+ * The bill is made at the front desk first; the job tells the collector who
+ * to visit, where, and which tubes to draw.
+ */
+export const collectionJobs = sqliteTable(
+  "collection_jobs",
+  {
+    id: idCol(),
+    labId: text("lab_id").notNull().references(() => labs.id),
+    code: text("code").notNull(), // HC-00012
+    visitId: text("visit_id").notNull(),
+    collectorId: text("collector_id"),
+    collectorName: text("collector_name"),
+    scheduledAt: integer("scheduled_at", { mode: "timestamp" }).notNull(),
+    address: text("address"),
+    landmark: text("landmark"),
+    contactPhone: text("contact_phone"),
+    instructions: text("instructions"), // e.g. fasting, 2nd floor
+    status: text("status", { enum: JOB_STATUSES }).notNull().default("assigned"),
+    statusTimes: text("status_times", { mode: "json" }).$type<Partial<Record<JobStatus, number>>>().notNull(),
+    latitude: real("latitude"),
+    longitude: real("longitude"),
+    manifestId: text("manifest_id"),
+    cancelReason: text("cancel_reason"),
+    ...timestamps,
+    ...actorColumns,
+  },
+  (t) => ({
+    collectorDayIdx: index("collection_jobs_collector_day_idx").on(t.collectorId, t.scheduledAt),
+    labDayIdx: index("collection_jobs_lab_day_idx").on(t.labId, t.scheduledAt),
+    visitIdx: index("collection_jobs_visit_idx").on(t.visitId),
+  }),
+);
+
+export type AddonItem = { kind: "test" | "group"; refId: string; name: string; price: number };
+
+/**
+ * addon_requests — extra tests the patient asked the collector for. The
+ * collector cannot bill: the request waits at the front desk, and on approval
+ * the tests are added to the visit and its bill.
+ */
+export const addonRequests = sqliteTable(
+  "addon_requests",
+  {
+    id: idCol(),
+    labId: text("lab_id").notNull().references(() => labs.id),
+    jobId: text("job_id"),
+    visitId: text("visit_id").notNull(),
+    items: text("items", { mode: "json" }).$type<AddonItem[]>().notNull(),
+    note: text("note"),
+    status: text("status", { enum: ["pending", "approved", "rejected"] }).notNull().default("pending"),
+    requestedBy: text("requested_by"),
+    requestedByName: text("requested_by_name"),
+    decidedBy: text("decided_by"),
+    decidedByName: text("decided_by_name"),
+    decidedAt: integer("decided_at", { mode: "timestamp" }),
+    decisionNote: text("decision_note"),
+    amountAdded: real("amount_added"),
+    ...timestamps,
+  },
+  (t) => ({ labStatusIdx: index("addon_requests_lab_status_idx").on(t.labId, t.status), visitIdx: index("addon_requests_visit_idx").on(t.visitId) }),
+);
+
 // ── Sample receiving ───────────────────────────────────────────────────────
 
 /** sample_manifests — a courier box of samples from a collection centre / client. */
@@ -105,6 +194,25 @@ export const sampleManifests = sqliteTable(
 
 // ── Analyzers & worklists ──────────────────────────────────────────────────
 
+/**
+ * interface_bridges — the Nidanyo Bridge program running on a PC inside the
+ * lab. It holds the serial/TCP links to the analyzers and the label printers,
+ * and talks to this server over HTTPS with its own API key (stored hashed).
+ */
+export const interfaceBridges = sqliteTable("interface_bridges", {
+  id: idCol(),
+  labId: text("lab_id").notNull().references(() => labs.id),
+  name: text("name").notNull(), // "Main lab PC"
+  apiKeyHash: text("api_key_hash").notNull(),
+  keyHint: text("key_hint").notNull(), // last 4 characters, for recognition
+  lastSeenAt: integer("last_seen_at", { mode: "timestamp" }),
+  version: text("version"),
+  hostname: text("hostname"),
+  isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
+  ...timestamps,
+  ...actorColumns,
+});
+
 /** analyzers — instruments the lab interfaces with, per bench/department. */
 export const analyzers = sqliteTable("analyzers", {
   id: idCol(),
@@ -116,8 +224,71 @@ export const analyzers = sqliteTable("analyzers", {
   lastResultAt: integer("last_result_at", { mode: "timestamp" }),
   notes: text("notes"),
   isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
+  // ── Interface link (run by the bridge) ──
+  bridgeId: text("bridge_id"),
+  /** uni = results only; bi = the analyzer also receives its orders. */
+  direction: text("direction", { enum: ["uni", "bi"] }).notNull().default("bi"),
+  /** query = the analyzer asks for a tube's tests when it reads the barcode; batch = orders are pushed ahead. */
+  orderMode: text("order_mode", { enum: ["query", "batch"] }).notNull().default("query"),
+  transport: text("transport", { enum: ["tcp_client", "tcp_server", "serial"] }).notNull().default("tcp_client"),
+  host: text("host"),
+  port: integer("port"),
+  serialPort: text("serial_port"),
+  baudRate: integer("baud_rate").default(9600),
+  /** Results with every value in range and no instrument flag go straight to approval. */
+  autoVerify: integer("auto_verify", { mode: "boolean" }).notNull().default(false),
+  /** Sample IDs starting with this prefix are control runs and go to QC. */
+  qcPrefix: text("qc_prefix").default("QC"),
+  /** Protocol quirks for this model (sample id field, separators…), JSON. */
+  driverOptions: text("driver_options", { mode: "json" }).$type<Record<string, unknown>>(),
+  lastSeenAt: integer("last_seen_at", { mode: "timestamp" }),
+  lastError: text("last_error"),
   ...timestamps,
 });
+
+/**
+ * analyzer_test_maps — the analyzer's own channel code for each LIS test or
+ * parameter (BS-240 "GLU" ↔ Glucose (F)). Used both ways: orders go down as
+ * analyzer codes, results come back and land on the mapped parameter.
+ */
+export const analyzerTestMaps = sqliteTable(
+  "analyzer_test_maps",
+  {
+    id: idCol(),
+    labId: text("lab_id").notNull().references(() => labs.id),
+    analyzerId: text("analyzer_id").notNull().references(() => analyzers.id),
+    analyzerCode: text("analyzer_code").notNull(),
+    testId: text("test_id").notNull(),
+    parameterId: text("parameter_id"), // null = single-value test
+    /** Multiply the instrument value (unit conversion), then round. */
+    factor: real("factor").notNull().default(1),
+    decimals: integer("decimals"),
+    /** Send this code in orders (off for calculated / always-reported channels). */
+    sendInOrders: integer("send_in_orders", { mode: "boolean" }).notNull().default(true),
+    isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
+    ...timestamps,
+  },
+  (t) => ({ analyzerCodeIdx: index("analyzer_test_maps_analyzer_code_idx").on(t.analyzerId, t.analyzerCode) }),
+);
+
+/** interface_messages — log of every order, query and result passing the interface. */
+export const interfaceMessages = sqliteTable(
+  "interface_messages",
+  {
+    id: idCol(),
+    labId: text("lab_id").notNull().references(() => labs.id),
+    bridgeId: text("bridge_id"),
+    analyzerId: text("analyzer_id"),
+    direction: text("direction", { enum: ["in", "out"] }).notNull(),
+    kind: text("kind", { enum: ["result", "query", "order", "qc", "status", "error"] }).notNull(),
+    sampleCode: text("sample_code"),
+    status: text("status", { enum: ["ok", "partial", "error", "ignored"] }).notNull().default("ok"),
+    summary: text("summary"),
+    raw: text("raw"),
+    at: integer("at", { mode: "timestamp" }).notNull().$defaultFn(() => new Date()),
+  },
+  (t) => ({ analyzerAtIdx: index("interface_messages_analyzer_at_idx").on(t.analyzerId, t.at), labAtIdx: index("interface_messages_lab_at_idx").on(t.labId, t.at) }),
+);
 
 // ── Send-outs ──────────────────────────────────────────────────────────────
 

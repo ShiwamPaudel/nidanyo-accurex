@@ -70,7 +70,7 @@ export default async function ClientsPage() {
                     <span className="block text-xs text-muted-foreground">{c.code}{c.contactPerson ? ` · ${c.contactPerson}` : ""}</span>
                   </TD>
                   <TD>{CLIENT_TYPE_LABEL[c.type] ?? c.type}</TD>
-                  <TD>{c.priceListName ?? "Standard"}{c.discountPercent > 0 && !(c.priceListName ?? "").includes("%") && <span className="text-muted-foreground"> (–{c.discountPercent}%)</span>}</TD>
+                  <TD><Link href={`/clients/${c.id}/rates`} className="hover:text-brand-700 hover:underline">{c.priceListName ?? "Standard"}{c.discountPercent > 0 && !(c.priceListName ?? "").includes("%") && <span className="text-muted-foreground"> (–{c.discountPercent}%)</span>}</Link></TD>
                   <TD className="text-right tabular">{money(c.creditLimit)}</TD>
                   <TD className="text-right tabular">{money(c.monthBilled)}<span className="block text-xs text-muted-foreground">{c.monthVisits} visits</span></TD>
                   <TD className={`text-right tabular font-semibold ${c.outstanding > 0 ? "text-destructive" : ""}`}>{money(c.outstanding)}</TD>

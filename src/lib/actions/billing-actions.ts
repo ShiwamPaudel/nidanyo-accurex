@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { registerHistoCases } from "@/lib/histo";
 import { newId } from "@/db/schema/_shared";
@@ -12,17 +12,14 @@ import {
   billItems,
   payments,
   patients,
-  tests,
-  testGroups,
-  testGroupItems,
   sampleTypes,
   samples,
   resultEntries,
   paymentModes,
   labSettings,
-  departments,
-  reportLinks,
   clients,
+  users,
+  collectionJobs,
 } from "@/db/schema";
 import { authorize } from "@/lib/auth/guard";
 import { PERMISSIONS } from "@/lib/rbac/permissions";
@@ -31,6 +28,9 @@ import { ActionResult, ok, fail, run } from "@/lib/action";
 import { audit, activity } from "@/lib/audit";
 import { recomputeBill, round2 } from "@/lib/billing-engine";
 import { ensureReportLink, activateReportLinkIfReady } from "@/lib/report-engine";
+import { loadCatalogCtx, expandOrder, isReportable } from "@/lib/catalog-expand";
+import { loadRateCard } from "@/lib/pricing";
+import { appendToVisit } from "@/lib/visit-tests";
 import { newVisitSchema, paymentSchema, cancelVisitSchema, type NewVisitInput, type PaymentInput } from "@/lib/validators/billing";
 
 /** Create a visit with its bill, expanding groups into individual tests + samples + result stubs. */
@@ -75,83 +75,48 @@ export async function createVisitWithBill(input: NewVisitInput): Promise<ActionR
       return fail("Select an existing patient or enter new patient details.");
     }
 
-    // Resolve catalog
-    const [allTests, allGroups, allGroupItems, allSampleTypes, settingsRows, allDepartments] = await Promise.all([
-      db.select().from(tests).where(and(eq(tests.labId, user.labId), eq(tests.isActive, true))),
-      db.select().from(testGroups).where(eq(testGroups.labId, user.labId)),
-      db.select().from(testGroupItems),
-      db.select().from(sampleTypes).where(eq(sampleTypes.labId, user.labId)),
-      db.select().from(labSettings).where(eq(labSettings.labId, user.labId)),
-      db.select().from(departments).where(eq(departments.labId, user.labId)),
-    ]);
-    const settings = settingsRows.at(0);
-    const testById = new Map(allTests.map((t) => [t.id, t]));
-    // Billing-only departments are charged but never reported on: they get no
-    // sample, no result entry, and cannot hold back the visit's report.
-    const billingOnlyDeptIds = new Set(allDepartments.filter((dep) => dep.billingOnly).map((dep) => dep.id));
-    const isReportable = (t: { departmentId: string | null }) => !t.departmentId || !billingOnlyDeptIds.has(t.departmentId);
-    const groupById = new Map(allGroups.map((g) => [g.id, g]));
-    const sampleTypeById = new Map(allSampleTypes.map((s) => [s.id, s]));
-    const itemsByGroup = new Map<string, string[]>();
-    for (const it of allGroupItems) {
-      const arr = itemsByGroup.get(it.groupId) ?? [];
-      arr.push(it.testId);
-      itemsByGroup.set(it.groupId, arr);
-    }
-
-    // Build line items + the flat list of tests to order
-    type Line = { label: string; kind: "test" | "group"; lineTotal: number; testIds: string[]; groupId?: string; groupName?: string };
-    const lines: Line[] = [];
-    const seenTests = new Set<string>();
-    // Per-bill unit price for individual tests (catalog price unless the biller
-    // overrode the rate at billing time). Only used for this visit's snapshots.
-    const unitPriceByTest = new Map<string, number>();
-
-    for (const item of d.items) {
-      if (item.kind === "test") {
-        const t = testById.get(item.refId);
-        if (!t || seenTests.has(t.id)) continue;
-        seenTests.add(t.id);
-        const unit = item.priceOverride != null ? round2(item.priceOverride) : round2(t.price);
-        unitPriceByTest.set(t.id, unit);
-        lines.push({ label: t.name, kind: "test", lineTotal: unit, testIds: [t.id] });
-      } else {
-        const g = groupById.get(item.refId);
-        if (!g) continue;
-        const memberIds = (itemsByGroup.get(g.id) ?? []).filter((id) => testById.has(id));
-        const price =
-          item.priceOverride != null
-            ? round2(item.priceOverride)
-            : g.pricingMode === "sum"
-              ? round2(memberIds.reduce((s, id) => s + (testById.get(id)?.price ?? 0), 0))
-              : round2(g.groupPrice);
-        for (const id of memberIds) seenTests.add(id);
-        lines.push({ label: g.name, kind: "group", lineTotal: price, testIds: memberIds, groupId: g.id, groupName: g.name });
-      }
-    }
-
-    if (lines.length === 0) return fail("Add at least one test or profile.");
-
-    // Client account (credit): price-list discount applies and nothing is paid now.
+    // Resolve catalog and the client's rate card.
+    const ctx = await loadCatalogCtx(user.labId);
+    const settings = (await db.select().from(labSettings).where(eq(labSettings.labId, user.labId))).at(0);
     const client = d.clientId
       ? (await db.select().from(clients).where(and(eq(clients.id, d.clientId), eq(clients.labId, user.labId), eq(clients.isActive, true)))).at(0)
       : undefined;
     if (d.clientId && !client) return fail("That client account is not active.");
+    const card = client ? await loadRateCard(user.labId, client.id) : null;
+
+    // Bill lines + the flat list of tests to order. A line is priced at the
+    // biller's per-bill rate when given, else the client's rate card, else the
+    // catalogue rate. Profiles and packages expand into their tests.
+    const { lines, members } = expandOrder(ctx, d.items, card);
+    if (lines.length === 0) return fail("Add at least one test or profile.");
+    const testById = ctx.testById;
+    const allSampleTypes = await db.select().from(sampleTypes).where(eq(sampleTypes.labId, user.labId));
+    const sampleTypeById = new Map(allSampleTypes.map((s) => [s.id, s]));
+    const unitPriceByTest = new Map<string, number>();
+    for (const l of lines) if (l.kind === "test") unitPriceByTest.set(l.refId, l.lineTotal);
+    const seenTests = new Set(members.map((m) => m.testId));
+    const reportable = (t: { departmentId: string | null }) => isReportable(ctx, t);
 
     // A visit made up purely of billing-only lines (consultation, dental…) has
     // nothing to collect, process or report.
     const hasReportable = [...seenTests].some((id) => {
       const t = testById.get(id);
-      return t ? isReportable(t) : false;
+      return t ? reportable(t) : false;
     });
 
     const subtotal = round2(lines.reduce((s, l) => s + l.lineTotal, 0));
-    const clientDiscount = client ? round2((subtotal * client.discountPercent) / 100) : 0;
-    const discount = round2(Math.min(Math.max(d.discountAmount ?? 0, clientDiscount), subtotal));
+    const discount = round2(Math.min(Math.max(d.discountAmount ?? 0, 0), subtotal));
     const taxPercent = settings?.taxEnabled ? settings.taxPercent : 0;
     const taxable = round2(subtotal - discount);
     const taxAmount = round2((taxable * taxPercent) / 100);
     const grandTotal = round2(taxable + taxAmount);
+
+    // Home collection: the collector must be an active field collector.
+    let collector: { id: string; name: string } | undefined;
+    if (d.homeCollection?.collectorId) {
+      collector = (await db.select({ id: users.id, name: users.name }).from(users).where(and(eq(users.id, d.homeCollection.collectorId), eq(users.labId, user.labId), eq(users.isActive, true)))).at(0);
+      if (!collector) return fail("Choose an active collector for the home collection.");
+    }
 
     // Generate codes
     const visitCode = await nextCode(user.labId, "visit");
@@ -174,7 +139,7 @@ export async function createVisitWithBill(input: NewVisitInput): Promise<ActionR
 
     // Insert visit tests (expanded) + result entry stubs, grouped by sample type for samples
     const orderedTests = [...seenTests].map((id) => testById.get(id)!).filter(Boolean);
-    const reportableTests = orderedTests.filter(isReportable);
+    const reportableTests = orderedTests.filter(reportable);
 
     // Create one sample per distinct sample type — billing-only tests are never
     // collected, so they must not open a sample.
@@ -198,13 +163,9 @@ export async function createVisitWithBill(input: NewVisitInput): Promise<ActionR
       sampleIdByType.set(stId, s.id);
     }
 
-    // group membership lookup for visit_test tagging
+    // group membership lookup for visit_test tagging (a package's profiles keep their own heading)
     const groupOfTest = new Map<string, { groupId: string; groupName: string }>();
-    for (const l of lines) {
-      if (l.kind === "group") {
-        for (const tid of l.testIds) groupOfTest.set(tid, { groupId: l.groupId!, groupName: l.groupName! });
-      }
-    }
+    for (const m of members) if (m.groupId) groupOfTest.set(m.testId, { groupId: m.groupId, groupName: m.groupName! });
 
     // Build every visit-test + result-entry row up front. Because ids are
     // generated in JS, a result entry can reference its visit test without a
@@ -229,7 +190,7 @@ export async function createVisitWithBill(input: NewVisitInput): Promise<ActionR
     // otherwise its stub would sit "pending" forever and block the visit's
     // report from ever being released.
     const resultEntryRows = visitTestRows
-      .filter((vt) => isReportable(vt))
+      .filter((vt) => reportable(vt))
       .map((vt) => ({
         labId: user.labId,
         visitId: visit.id,
@@ -258,7 +219,7 @@ export async function createVisitWithBill(input: NewVisitInput): Promise<ActionR
         subtotal,
         clientId: client?.id ?? null,
         discountAmount: discount,
-        discountReason: d.discountReason || (client && discount > 0 ? `${client.priceListName ?? "Client"} price list (${client.name})` : null),
+        discountReason: d.discountReason || null,
         taxPercent,
         taxAmount,
         grandTotal,
@@ -306,6 +267,27 @@ export async function createVisitWithBill(input: NewVisitInput): Promise<ActionR
 
     // No reportable test ⇒ no report ⇒ no link, and therefore no QR on the bill.
     if (hasReportable) await ensureReportLink(visit.id, user.labId);
+
+    // Home collection job for the field collector.
+    if (d.homeCollection && collector && hasReportable) {
+      const hc = d.homeCollection;
+      await db.insert(collectionJobs).values({
+        labId: user.labId,
+        code: await nextCode(user.labId, "job"),
+        visitId: visit.id,
+        collectorId: collector.id,
+        collectorName: collector.name,
+        scheduledAt: hc.scheduledAt ? new Date(hc.scheduledAt) : new Date(),
+        address: hc.address || patient.address || null,
+        landmark: hc.landmark || null,
+        contactPhone: hc.contactPhone || patient.phone || null,
+        instructions: hc.instructions || null,
+        status: "assigned",
+        statusTimes: { assigned: Math.floor(Date.now() / 1000) },
+        createdBy: user.id,
+      });
+      revalidatePath("/home-collection");
+    }
     await audit(user, "visit.create", { entity: "visit", entityId: visit.id, summary: `Created visit ${visitCode} for ${patient.fullName}`, meta: { grandTotal } });
     await activity(user, "visit_created", `Created visit ${visitCode} for ${patient.fullName} (${lines.length} item${lines.length > 1 ? "s" : ""})`, { entity: "visit", entityId: visit.id });
 
@@ -437,133 +419,26 @@ export { activateReportLinkIfReady };
 export async function addTestsToVisit(input: { visitId: string; testIds: string[] }): Promise<ActionResult<{ added: number; reopened: boolean }>> {
   return run(async () => {
     const user = await authorize(PERMISSIONS.VISIT_CREATE);
-    const visit = (await db.select().from(visits).where(and(eq(visits.id, input.visitId), eq(visits.labId, user.labId)))).at(0);
-    if (!visit) return fail("Visit not found.");
-    if (visit.status === "cancelled") return fail("This visit is cancelled — tests cannot be added to it.");
-
     const wanted = [...new Set((input.testIds ?? []).filter(Boolean))];
     if (wanted.length === 0) return fail("Select at least one test to add.");
-
-    // Never double-add something already ordered here.
-    const existing = await db.select().from(visitTests).where(eq(visitTests.visitId, visit.id));
-    const alreadyHave = new Set(existing.map((e) => e.testId));
-    const toAddIds = wanted.filter((id) => !alreadyHave.has(id));
-    if (toAddIds.length === 0) return fail("Those tests are already on this visit.");
-
-    const testRows = await db
-      .select()
-      .from(tests)
-      .where(and(inArray(tests.id, toAddIds), eq(tests.labId, user.labId), eq(tests.isActive, true)));
-    if (testRows.length === 0) return fail("No matching active tests found.");
-
-    const allDepartments = await db.select().from(departments).where(eq(departments.labId, user.labId));
-    const billingOnlyDeptIds = new Set(allDepartments.filter((dep) => dep.billingOnly).map((dep) => dep.id));
-    const isReportable = (t: { departmentId: string | null }) => !t.departmentId || !billingOnlyDeptIds.has(t.departmentId);
-
-    // If the test belongs to a group this visit already ordered, inherit that
-    // group's tag so it prints under the same heading as its siblings.
-    const orderedGroups = new Map<string, string>();
-    for (const e of existing) if (e.groupId && e.groupName) orderedGroups.set(e.groupId, e.groupName);
-    const groupOfTest = new Map<string, { groupId: string; groupName: string }>();
-    if (orderedGroups.size > 0) {
-      const items = await db.select().from(testGroupItems).where(inArray(testGroupItems.groupId, [...orderedGroups.keys()]));
-      for (const it of items) {
-        const name = orderedGroups.get(it.groupId);
-        if (name) groupOfTest.set(it.testId, { groupId: it.groupId, groupName: name });
-      }
-    }
-
-    // Reuse the specimen already drawn for this visit where the type matches;
-    // only open a new sample when the test needs a type nobody collected yet.
-    const existingSamples = await db.select().from(samples).where(eq(samples.visitId, visit.id));
-    const sampleByType = new Map<string, string>();
-    for (const s of existingSamples) if (s.sampleTypeId) sampleByType.set(s.sampleTypeId, s.id);
-    const allSampleTypes = await db.select().from(sampleTypes).where(eq(sampleTypes.labId, user.labId));
-    const sampleTypeById = new Map(allSampleTypes.map((s) => [s.id, s]));
-
-    let newSampleNeeded = false;
-    let added = 0;
-
-    for (const t of testRows) {
-      const reportable = isReportable(t);
-      let sampleId: string | null = null;
-
-      if (reportable && t.sampleTypeId) {
-        if (!sampleByType.has(t.sampleTypeId)) {
-          const code = await nextCode(user.labId, "sample");
-          const [s] = await db
-            .insert(samples)
-            .values({
-              labId: user.labId,
-              code,
-              visitId: visit.id,
-              sampleTypeId: t.sampleTypeId,
-              sampleTypeName: sampleTypeById.get(t.sampleTypeId)?.name ?? "Sample",
-              status: "waiting",
-              createdBy: user.id,
-            })
-            .returning({ id: samples.id });
-          sampleByType.set(t.sampleTypeId, s.id);
-          newSampleNeeded = true;
-        }
-        sampleId = sampleByType.get(t.sampleTypeId) ?? null;
-      }
-
-      const grp = groupOfTest.get(t.id);
-      const vtId = newId();
-      await db.insert(visitTests).values({
-        id: vtId,
-        visitId: visit.id,
-        testId: t.id,
-        testName: t.name,
-        departmentId: t.departmentId,
-        sampleTypeId: t.sampleTypeId,
-        groupId: grp?.groupId ?? null,
-        groupName: grp?.groupName ?? null,
-        price: 0, // bill is never changed — keep revenue reports honest
-        status: "ordered",
-      });
-
-      if (reportable) {
-        await db.insert(resultEntries).values({
-          labId: user.labId,
-          visitId: visit.id,
-          visitTestId: vtId,
-          testId: t.id,
-          testName: t.name,
-          sampleId,
-          status: "pending",
-        });
-      }
-      added++;
-    }
-
-    await registerHistoCases(user.labId, visit.id, user.id);
-
-    // Reopen the visit: there is unfinished work on it again.
-    const newStatus = newSampleNeeded ? "sample_pending" : "result_pending";
-    await db.update(visits).set({ status: newStatus, updatedBy: user.id }).where(eq(visits.id, visit.id));
-
-    // The issued report is no longer complete — pull the public link until the
-    // new results are approved, at which point the normal flow re-activates it.
-    await db.update(reportLinks).set({ isActive: false }).where(eq(reportLinks.visitId, visit.id));
-
+    const res = await appendToVisit(user, input.visitId, wanted.map((refId) => ({ kind: "test" as const, refId })), { bill: false });
+    if (!res.ok) return fail(res.error);
+    const visit = (await db.select({ code: visits.code }).from(visits).where(eq(visits.id, input.visitId))).at(0);
     await audit(user, "visit.add_tests", {
       entity: "visit",
-      entityId: visit.id,
-      summary: `Added ${added} test${added === 1 ? "" : "s"} to ${visit.code} (bill unchanged)`,
-      meta: { tests: testRows.map((t) => t.name), newStatus },
+      entityId: input.visitId,
+      summary: `Added ${res.added} test${res.added === 1 ? "" : "s"} to ${visit?.code} (bill unchanged)`,
+      meta: { tests: res.testNames, newStatus: res.newStatus },
     });
-    await activity(user, "visit_tests_added", `Added ${added} test${added === 1 ? "" : "s"} to ${visit.code}`, { entity: "visit", entityId: visit.id });
-
-    revalidatePath(`/visits/${visit.id}`);
+    await activity(user, "visit_tests_added", `Added ${res.added} test${res.added === 1 ? "" : "s"} to ${visit?.code}`, { entity: "visit", entityId: input.visitId });
+    revalidatePath(`/visits/${input.visitId}`);
     revalidatePath("/results");
     revalidatePath("/approval");
     revalidatePath("/sample-collection");
     revalidatePath("/dispatch");
     return ok(
-      { added, reopened: true },
-      `${added} test${added === 1 ? "" : "s"} added. The bill is unchanged and the visit is back to ${newSampleNeeded ? "sample collection" : "result entry"}.`,
+      { added: res.added, reopened: true },
+      `${res.added} test${res.added === 1 ? "" : "s"} added. The bill is unchanged and the visit is back to ${res.newStatus === "sample_pending" ? "sample collection" : "result entry"}.`,
     );
   });
 }

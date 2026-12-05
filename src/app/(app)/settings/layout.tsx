@@ -17,6 +17,7 @@ export default async function SettingsLayout({ children }: { children: React.Rea
     hasPermission(user, PERMISSIONS.SETTINGS_MANAGE) && { href: "/settings/report-signatories", label: "Report Signatories" },
     hasPermission(user, PERMISSIONS.SETTINGS_MANAGE) && { href: "/settings/departments", label: "Departments" },
     hasPermission(user, PERMISSIONS.SETTINGS_MANAGE) && { href: "/settings/sample-types", label: "Sample Types" },
+    hasPermission(user, PERMISSIONS.SETTINGS_VIEW) && { href: "/settings/labels", label: "Labels & Printing" },
     hasPermission(user, PERMISSIONS.SETTINGS_MANAGE) && { href: "/settings/doctors", label: "Referring Doctors" },
     hasPermission(user, PERMISSIONS.SETTINGS_MANAGE) && { href: "/settings/payment-modes", label: "Payment Modes" },
     hasPermission(user, PERMISSIONS.SETTINGS_MANAGE) && { href: "/settings/sms", label: "SMS" },

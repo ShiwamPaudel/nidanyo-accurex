@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { db } from "@/db/client";
 import { tests, testParameters, testGroups, testGroupItems } from "@/db/schema";
 import { authorize } from "@/lib/auth/guard";
@@ -121,15 +121,22 @@ export async function saveGroup(input: GroupInput & { id?: string }): Promise<Ac
     const parsed = groupSchema.safeParse(input);
     if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Please check the form.", fieldErrors(parsed.error.issues));
     const d = parsed.data;
+    // A package holds profiles (never other packages); a profile holds tests only.
+    let childIds: string[] | null = null;
+    if (d.kind === "package" && d.childGroupIds.length) {
+      const kids = await db.select({ id: testGroups.id, kind: testGroups.kind }).from(testGroups).where(and(eq(testGroups.labId, user.labId), inArray(testGroups.id, d.childGroupIds)));
+      const ok = new Set(kids.filter((k) => k.kind === "profile" && k.id !== input.id).map((k) => k.id));
+      childIds = d.childGroupIds.filter((id) => ok.has(id));
+    }
 
     let groupId = input.id;
     if (groupId) {
       const existing = (await db.select().from(testGroups).where(and(eq(testGroups.id, groupId), eq(testGroups.labId, user.labId)))).at(0);
       if (!existing) return fail("Group not found.");
-      await db.update(testGroups).set({ name: d.name, shortCode: d.shortCode || null, departmentId: d.departmentId || null, pricingMode: d.pricingMode, groupPrice: d.groupPrice, updatedBy: user.id }).where(eq(testGroups.id, groupId));
+      await db.update(testGroups).set({ name: d.name, shortCode: d.shortCode || null, departmentId: d.departmentId || null, pricingMode: d.pricingMode, groupPrice: d.groupPrice, kind: d.kind, childGroupIds: childIds, updatedBy: user.id }).where(eq(testGroups.id, groupId));
       await db.delete(testGroupItems).where(eq(testGroupItems.groupId, groupId));
     } else {
-      const [row] = await db.insert(testGroups).values({ labId: user.labId, name: d.name, shortCode: d.shortCode || null, departmentId: d.departmentId || null, pricingMode: d.pricingMode, groupPrice: d.groupPrice, createdBy: user.id }).returning({ id: testGroups.id });
+      const [row] = await db.insert(testGroups).values({ labId: user.labId, name: d.name, shortCode: d.shortCode || null, departmentId: d.departmentId || null, pricingMode: d.pricingMode, groupPrice: d.groupPrice, kind: d.kind, childGroupIds: childIds, createdBy: user.id }).returning({ id: testGroups.id });
       groupId = row.id;
     }
     for (let i = 0; i < d.testIds.length; i++) {
@@ -137,7 +144,8 @@ export async function saveGroup(input: GroupInput & { id?: string }): Promise<Ac
     }
     await audit(user, input.id ? "group.update" : "group.create", { entity: "test_group", entityId: groupId, summary: `${input.id ? "Updated" : "Created"} group ${d.name}` });
     revalidatePath("/test-groups");
-    return ok({ id: groupId }, input.id ? "Profile updated" : "Profile created");
+    const noun = d.kind === "package" ? "Package" : "Profile";
+    return ok({ id: groupId }, input.id ? `${noun} updated` : `${noun} created`);
   });
 }
 
@@ -203,6 +211,8 @@ export async function loadGroupForEdit(id: string): Promise<ActionResult<GroupIn
       departmentId: group.departmentId,
       pricingMode: group.pricingMode,
       groupPrice: group.groupPrice,
+      kind: group.kind,
+      childGroupIds: group.childGroupIds ?? [],
       testIds: items.map((i) => i.testId),
     } as GroupInput & { id: string });
   });

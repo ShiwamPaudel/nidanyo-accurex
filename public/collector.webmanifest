@@ -1,0 +1,22 @@
+{
+  "name": "Nidanyo Collector",
+  "short_name": "Collector",
+  "description": "Home and collection-point sample collection for Nidanyo labs.",
+  "id": "/m",
+  "start_url": "/m",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F8FAF8",
+  "theme_color": "#075323",
+  "categories": ["medical", "productivity"],
+  "icons": [
+    { "src": "/favicon.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/favicon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/favicon.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Today's collections", "url": "/m" },
+    { "name": "Hand over at lab", "url": "/m?tab=handover" }
+  ]
+}

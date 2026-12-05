@@ -42,7 +42,7 @@ export async function listGroupsAdmin(labId: string, q?: string) {
   const items = await db.select().from(testGroupItems);
   const itemsByGroup = new Map<string, number>();
   for (const it of items) itemsByGroup.set(it.groupId, (itemsByGroup.get(it.groupId) ?? 0) + 1);
-  return groups.map((g) => ({ ...g, memberCount: itemsByGroup.get(g.id) ?? 0 }));
+  return groups.map((g) => ({ ...g, memberCount: itemsByGroup.get(g.id) ?? 0, profileCount: g.kind === "package" ? (g.childGroupIds ?? []).length : 0 }));
 }
 
 export async function getGroupForEdit(labId: string, id: string) {

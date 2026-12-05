@@ -5,6 +5,8 @@ import { getOrderableCatalog, getPaymentModes } from "@/lib/queries/catalog";
 import { getPatient } from "@/lib/queries/patients";
 import { getLab } from "@/lib/queries/lab";
 import { clientOptions } from "@/lib/queries/clients";
+import { listCollectors } from "@/lib/queries/home-collection";
+import { getLabelConfig } from "@/lib/labels";
 import { db } from "@/db/client";
 import { referringDoctors } from "@/db/schema";
 import { PageHeader } from "@/components/ui/page";
@@ -15,12 +17,14 @@ export const metadata = { title: "New visit" };
 export default async function NewVisitPage({ searchParams }: { searchParams: Promise<{ patient?: string }> }) {
   const user = await requirePermission(PERMISSIONS.VISIT_CREATE);
   const sp = await searchParams;
-  const [catalog, modes, { settings }, doctors, clientList] = await Promise.all([
+  const [catalog, modes, { settings }, doctors, clientList, collectors, labelCfg] = await Promise.all([
     getOrderableCatalog(user.labId),
     getPaymentModes(user.labId),
     getLab(user.labId),
     db.select().from(referringDoctors).where(and(eq(referringDoctors.labId, user.labId), eq(referringDoctors.isActive, true))).orderBy(asc(referringDoctors.name)),
     clientOptions(user.labId),
+    listCollectors(user.labId),
+    getLabelConfig(user.labId),
   ]);
   const preselected = sp.patient ? await getPatient(user.labId, sp.patient) : null;
 
@@ -32,6 +36,8 @@ export default async function NewVisitPage({ searchParams }: { searchParams: Pro
         modes={modes.map((m) => ({ id: m.id, name: m.name }))}
         doctors={doctors.map((d) => ({ id: d.id, name: d.name }))}
         clients={clientList.map((c) => ({ id: c.id, name: c.name, discountPercent: c.discountPercent, priceListName: c.priceListName }))}
+        collectors={collectors.map((c) => ({ id: c.id, name: c.name }))}
+        autoPrintLabels={labelCfg.autoPrintOnBill}
         currency={settings?.currency ?? "NPR"}
         taxPercent={settings?.taxEnabled ? settings.taxPercent : 0}
         preselectedPatient={

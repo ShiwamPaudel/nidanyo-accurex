@@ -326,3 +326,17 @@ export async function sendTestSms(phone: string): Promise<ActionResult> {
 }
 
 export { ne };
+
+/** Save sample-label layout and printing (Settings → Labels & Printing). */
+export async function saveLabelConfig(input: Record<string, unknown>): Promise<ActionResult> {
+  return run(async () => {
+    const user = await authorize(PERMISSIONS.SETTINGS_MANAGE);
+    const { resolveLabelConfig } = await import("@/lib/label-config");
+    const cfg = resolveLabelConfig(input);
+    if (cfg.printMode === "bridge" && !/^https?:\/\/[^\s]+$/.test(cfg.bridgeUrl)) return fail("Enter the bridge address, e.g. http://127.0.0.1:9750");
+    await db.update(labSettings).set({ labelConfig: cfg as unknown as Record<string, unknown> }).where(eq(labSettings.labId, user.labId));
+    await audit(user, "settings.labels", { summary: `Labels: ${cfg.widthMm}×${cfg.heightMm} mm, ${cfg.printMode}${cfg.printMode === "bridge" ? ` (${cfg.language.toUpperCase()})` : ""}` });
+    revalidatePath("/settings/labels");
+    return ok(undefined, "Label settings saved");
+  });
+}

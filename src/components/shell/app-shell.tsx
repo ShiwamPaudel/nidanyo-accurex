@@ -10,7 +10,8 @@ import { cn, initials } from "@/lib/utils";
 import { Logo } from "@/components/brand/logo";
 import { Badge } from "@/components/ui/badge";
 import { visibleNav } from "@/lib/nav";
-import type { PermissionKey } from "@/lib/rbac/permissions";
+import { PERMISSIONS, type PermissionKey } from "@/lib/rbac/permissions";
+import { AddonAlerts } from "./addon-alerts";
 import { logoutAction } from "@/lib/actions/auth-actions";
 
 export interface ShellUser {
@@ -39,6 +40,7 @@ export function AppShell({
       <Suspense fallback={null}>
         <NavigationLoader />
       </Suspense>
+      {user.permissions.includes(PERMISSIONS.HOME_COLLECTION_MANAGE) && <AddonAlerts />}
 
       {/* Desktop sidebar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-border bg-card lg:flex">

@@ -1,13 +1,13 @@
 import "server-only";
 import { db } from "@/db/client";
-import { visits, bills, samples, resultEntries, sampleManifests, histoCases, sendouts } from "@/db/schema";
+import { visits, bills, samples, resultEntries, sampleManifests, histoCases, sendouts, addonRequests } from "@/db/schema";
 import { and, eq, isNull, ne, sql } from "drizzle-orm";
 
 /** Sidebar badge counts for pending work in each queue. */
 export async function getNavBadges(labId: string): Promise<Record<string, number>> {
   // Independent counts sent as a single libSQL batch (one HTTP request)
   // rather than separate round-trips. Runs on every app page (layout).
-  const [dues, samplesWaiting, resultsPending, approvalPending, dispatchReady, receiving, histo, sendoutsOpen, qcFailed, criticalsUncalled, lowStock] = await db.batch([
+  const [dues, samplesWaiting, resultsPending, approvalPending, dispatchReady, receiving, histo, sendoutsOpen, qcFailed, criticalsUncalled, lowStock, addons] = await db.batch([
     db
       .select({ n: sql<number>`count(*)` })
       .from(bills)
@@ -64,6 +64,8 @@ export async function getNavBadges(labId: string): Promise<Record<string, number
       select i.id, i.reorder_level, coalesce((select sum(l.qty_remaining) from inventory_lots l where l.item_id = i.id), 0) as stock
       from inventory_items i where i.lab_id = ${labId} and i.is_active = 1
     ) s`).where(sql`s.stock <= s.reorder_level`),
+    // Add-on tests requested by collectors, waiting at the front desk.
+    db.select({ n: sql<number>`count(*)` }).from(addonRequests).where(and(eq(addonRequests.labId, labId), eq(addonRequests.status, "pending"))),
   ]);
 
   return {
@@ -78,5 +80,6 @@ export async function getNavBadges(labId: string): Promise<Record<string, number
     qc: Number(qcFailed[0]?.n ?? 0),
     criticals: Number(criticalsUncalled[0]?.n ?? 0),
     inventory: Number(lowStock[0]?.n ?? 0),
+    homeCollection: Number(addons[0]?.n ?? 0),
   };
 }

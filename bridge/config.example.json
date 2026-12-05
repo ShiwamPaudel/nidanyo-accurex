@@ -1,0 +1,14 @@
+{
+  "server": "https://your-lab.example.com",
+  "key": "nbk_paste_the_key_shown_once_in_Analyzers_and_Interface",
+
+  "localPort": 9750,
+  "allowedOrigins": [],
+  "dataDir": "data",
+
+  "defaultPrinter": "labels",
+  "printers": {
+    "labels": { "type": "windows", "share": "\\\\localhost\\ZebraLabels" },
+    "labels-network": { "type": "tcp", "host": "192.168.1.60", "port": 9100 }
+  }
+}

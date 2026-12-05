@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db/client";
-import { samples, sampleEvents, visitTests, visits } from "@/db/schema";
+import { samples, sampleEvents } from "@/db/schema";
+import { markCollected, assignBarcode } from "@/lib/sample-core";
 import { authorize } from "@/lib/auth/guard";
 import { PERMISSIONS } from "@/lib/rbac/permissions";
 import { ActionResult, ok, fail, run } from "@/lib/action";
@@ -21,20 +22,7 @@ export async function collectSample(sampleId: string): Promise<ActionResult> {
     if (!sample) return fail("Sample not found.");
     if (sample.status === "collected") return fail("This sample is already collected.");
 
-    await db
-      .update(samples)
-      .set({ status: "collected", collectedAt: new Date(), collectedBy: user.id, collectedByName: user.name, rejectionReason: null })
-      .where(eq(samples.id, sampleId));
-    await recordEvent(sampleId, sample.status, "collected", null, user.id, user.name);
-
-    // Move ordered tests for this sample type into 'sample_collected'.
-    if (sample.sampleTypeId) {
-      await db
-        .update(visitTests)
-        .set({ status: "sample_collected" })
-        .where(and(eq(visitTests.visitId, sample.visitId), eq(visitTests.sampleTypeId, sample.sampleTypeId), eq(visitTests.status, "ordered")));
-    }
-    await maybeAdvanceVisit(sample.visitId);
+    await markCollected(user, sample);
 
     await audit(user, "sample.collect", { entity: "sample", entityId: sampleId, summary: `Collected sample ${sample.code}` });
     await activity(user, "sample_collected", `Collected sample ${sample.code}`, { entity: "sample", entityId: sampleId });
@@ -72,14 +60,16 @@ export async function resetSample(sampleId: string): Promise<ActionResult> {
   });
 }
 
-/** If all samples for a visit are collected, advance the visit to in_progress. */
-async function maybeAdvanceVisit(visitId: string) {
-  const visitSamples = await db.select().from(samples).where(eq(samples.visitId, visitId));
-  const allDone = visitSamples.length > 0 && visitSamples.every((s) => ["collected", "sent_to_lab", "processing", "completed"].includes(s.status));
-  if (allDone) {
-    const v = (await db.select().from(visits).where(eq(visits.id, visitId))).at(0);
-    if (v && v.status === "sample_pending") {
-      await db.update(visits).set({ status: "in_progress" }).where(eq(visits.id, visitId));
-    }
-  }
+/** Stick a pre-printed barcode label on a tube (its number becomes the sample ID). */
+export async function assignSampleBarcode(sampleId: string, barcode: string): Promise<ActionResult<{ code: string }>> {
+  return run(async () => {
+    const user = await authorize(PERMISSIONS.SAMPLE_MANAGE);
+    const sample = (await db.select().from(samples).where(and(eq(samples.id, sampleId), eq(samples.labId, user.labId)))).at(0);
+    if (!sample) return fail("Sample not found.");
+    const r = await assignBarcode(user, sample, barcode);
+    if (!r.ok) return fail(r.error);
+    await audit(user, "sample.barcode", { entity: "sample", entityId: sampleId, summary: `Label ${r.code} assigned to ${sample.code}` });
+    revalidatePath("/sample-collection");
+    return ok({ code: r.code }, `Tube is now ${r.code}`);
+  });
 }

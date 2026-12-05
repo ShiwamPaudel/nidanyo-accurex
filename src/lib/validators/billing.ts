@@ -37,6 +37,18 @@ export const newVisitSchema = z
     paymentModeId: z.string().optional().nullable(),
     paymentReference: z.string().trim().max(120).optional().nullable(),
     remarks: z.string().trim().max(300).optional().nullable(),
+    /** Book a home / collection-point visit for a field collector. */
+    homeCollection: z
+      .object({
+        collectorId: z.string().min(1, "Choose a collector"),
+        scheduledAt: z.string().optional().nullable(), // ISO
+        address: z.string().trim().max(250).optional().nullable(),
+        landmark: z.string().trim().max(160).optional().nullable(),
+        contactPhone: z.string().trim().max(20).optional().nullable(),
+        instructions: z.string().trim().max(300).optional().nullable(),
+      })
+      .optional()
+      .nullable(),
   })
   .refine((d) => !!d.patientId || !!d.newPatient, { message: "Select an existing patient or enter new patient details", path: ["patientId"] });
 export type NewVisitInput = z.infer<typeof newVisitSchema>;

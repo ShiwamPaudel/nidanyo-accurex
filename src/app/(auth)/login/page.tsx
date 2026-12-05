@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { Phone } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth/session";
+import { homeRouteFor } from "@/lib/auth/home-route";
 import { getLoginBranding } from "@/lib/queries/lab";
 import { Logo } from "@/components/brand/logo";
 import { LoginForm } from "./login-form";
@@ -9,7 +10,7 @@ export const metadata = { title: "Sign in" };
 
 export default async function LoginPage() {
   const user = await getCurrentUser();
-  if (user) redirect("/dashboard");
+  if (user) redirect(homeRouteFor(user));
   const { labName, logoUrl } = await getLoginBranding();
 
   return (

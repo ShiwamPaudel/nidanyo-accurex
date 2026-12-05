@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Wallet, ReceiptText, TrendingUp, ShieldCheck, Printer, Phone, Mail, MapPin, User } from "lucide-react";
+import { ArrowLeft, Wallet, ReceiptText, TrendingUp, ShieldCheck, Printer, Phone, Mail, MapPin, User, Tags } from "lucide-react";
 import { requirePermission, hasPermission } from "@/lib/auth/guard";
 import { PERMISSIONS } from "@/lib/rbac/permissions";
 import { getClient, CLIENT_TYPE_LABEL } from "@/lib/queries/clients";
@@ -36,6 +36,7 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
         actions={
           <>
             <Link href="/clients" className={buttonVariants({ variant: "outline" })}><ArrowLeft className="size-4" /> All clients</Link>
+            <Link href={`/clients/${c.id}/rates`} className={buttonVariants({ variant: "outline" })}><Tags className="size-4" /> Rate card</Link>
             {canManage && (
               <>
                 <ClientFormButton

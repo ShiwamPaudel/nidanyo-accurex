@@ -12,6 +12,7 @@ import { StatusChip } from "@/components/ui/status-chip";
 import { Badge } from "@/components/ui/badge";
 import { fmtRelative } from "@/lib/datetime";
 import { SampleRowActions } from "./sample-actions";
+import { getLabelConfig } from "@/lib/labels";
 
 export const metadata = { title: "Sample Collection" };
 
@@ -20,7 +21,7 @@ export default async function SampleCollectionPage({ searchParams }: { searchPar
   const sp = await searchParams;
   const q = typeof sp.q === "string" ? sp.q : undefined;
   const status = typeof sp.status === "string" ? sp.status : "waiting";
-  const rows = await listSamples(user.labId, { q, status });
+  const [rows, labelCfg] = await Promise.all([listSamples(user.labId, { q, status }), getLabelConfig(user.labId)]);
 
   return (
     <>
@@ -95,7 +96,7 @@ export default async function SampleCollectionPage({ searchParams }: { searchPar
                     {s.rejectionReason && <span className="block text-xs text-destructive">{s.rejectionReason}</span>}
                   </TD>
                   <TD className="text-muted-foreground">{s.status === "collected" ? fmtRelative(s.collectedAt) : fmtRelative(s.createdAt)}</TD>
-                  <TD><SampleRowActions sampleId={s.id} status={s.status} /></TD>
+                  <TD><SampleRowActions sampleId={s.id} status={s.status} labelMode={labelCfg.printMode} /></TD>
                 </TR>
               ))}
             </TBody>

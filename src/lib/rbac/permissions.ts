@@ -90,6 +90,13 @@ export const PERMISSIONS = {
 
   // Histopathology
   HISTO_VIEW: "histo.view",
+
+  // Home / field collection
+  HOME_COLLECTION_MANAGE: "homecollection.manage",
+  FIELD_COLLECT: "field.collect",
+
+  // Labels & printing
+  LABEL_PRINT: "label.print",
 } as const;
 
 export type PermissionKey = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
@@ -188,6 +195,14 @@ export const PERMISSION_GROUPS: { label: string; items: { key: PermissionKey; la
       { key: PERMISSIONS.SENDOUT_VIEW, label: "View send-outs" },
       { key: PERMISSIONS.SENDOUT_MANAGE, label: "Manage send-outs" },
       { key: PERMISSIONS.HISTO_VIEW, label: "Histopathology cases" },
+    ],
+  },
+  {
+    label: "Home Collection",
+    items: [
+      { key: PERMISSIONS.HOME_COLLECTION_MANAGE, label: "Book & assign home collections, approve add-on tests" },
+      { key: PERMISSIONS.FIELD_COLLECT, label: "Collector mobile app (own assigned visits only)" },
+      { key: PERMISSIONS.LABEL_PRINT, label: "Print sample barcode labels" },
     ],
   },
   {

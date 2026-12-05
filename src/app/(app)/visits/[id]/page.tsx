@@ -17,16 +17,30 @@ import { TableWrap, Table, THead, TBody, TR, TH, TD } from "@/components/ui/tabl
 import { money, ageLabel } from "@/lib/utils";
 import { fmtDate, fmtDateTime } from "@/lib/datetime";
 import { ReceivePaymentButton, CancelVisitButton, SyncRangesButton, SyncGroupTestsButton, ReopenResultsButton } from "./visit-actions";
+import { PrintLabelsButton, AutoPrintLabels } from "@/components/labels/print-labels-button";
+import { getLabelConfig } from "@/lib/labels";
+import { db } from "@/db/client";
+import { collectionJobs, addonRequests } from "@/db/schema";
+import { desc, eq as eqOp } from "drizzle-orm";
+import { JOB_STATUS } from "@/lib/job-status";
+import { Bike } from "lucide-react";
 
-export default async function VisitDetailPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function VisitDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ labels?: string }> }) {
   const user = await requirePermission(PERMISSIONS.VISIT_VIEW);
   const { id } = await params;
+  const sp = await searchParams;
   const detail = await getVisitDetail(user.labId, id);
   if (!detail) notFound();
   const { visit, patient, bill, items, visitTests, payments, samples, reportLink } = detail;
   const { settings } = await getLab(user.labId);
   const currency = settings?.currency ?? "NPR";
   const modes = await getPaymentModes(user.labId);
+  const [labelCfg, jobs, addons] = await Promise.all([
+    getLabelConfig(user.labId),
+    db.select().from(collectionJobs).where(eqOp(collectionJobs.visitId, id)).orderBy(desc(collectionJobs.createdAt)),
+    db.select().from(addonRequests).where(eqOp(addonRequests.visitId, id)).orderBy(desc(addonRequests.createdAt)),
+  ]);
+  const canLabel = hasPermission(user, PERMISSIONS.LABEL_PRINT) || hasPermission(user, PERMISSIONS.SAMPLE_MANAGE);
 
   const cancelled = visit.status === "cancelled";
   const canPay = hasPermission(user, PERMISSIONS.PAYMENT_RECEIVE) && !cancelled && bill && bill.dueAmount > 0;
@@ -65,6 +79,8 @@ export default async function VisitDetailPage({ params }: { params: Promise<{ id
                 <Printer className="size-4" /> Print bill
               </Link>
             )}
+            {canLabel && samples.length > 0 && !cancelled && <PrintLabelsButton visitId={visit.id} mode={labelCfg.printMode} label="Tube labels" />}
+            {canLabel && sp.labels === "1" && samples.length > 0 && <AutoPrintLabels visitId={visit.id} mode={labelCfg.printMode} />}
             {groupDrift.length > 0 && <SyncGroupTestsButton visitId={visit.id} drift={groupDrift} />}
             {syncableRanges > 0 && <SyncRangesButton visitId={visit.id} />}
             {isAdmin && hasApprovedTests && !cancelled && <ReopenResultsButton visitId={visit.id} />}
@@ -82,6 +98,25 @@ export default async function VisitDetailPage({ params }: { params: Promise<{ id
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">
+          {jobs.length > 0 && (
+            <Card>
+              <CardContent className="flex flex-wrap items-center justify-between gap-3 pt-5 text-sm">
+                <span className="flex items-center gap-2">
+                  <Bike className="size-4 text-brand-700" />
+                  <span className="font-semibold">Home collection {jobs[0].code}</span>
+                  <Badge tone={JOB_STATUS[jobs[0].status]?.tone ?? "neutral"} dot>{JOB_STATUS[jobs[0].status]?.label ?? jobs[0].status}</Badge>
+                </span>
+                <span className="text-muted-foreground">{jobs[0].collectorName ?? "Unassigned"} · {fmtDateTime(jobs[0].scheduledAt)}{jobs[0].address ? ` · ${jobs[0].address}` : ""}</span>
+                {addons.length > 0 && (
+                  <span className="w-full text-xs text-muted-foreground">
+                    Add-on requests: {addons.map((a) => `${a.items.map((i) => i.name).join(", ")} (${a.status})`).join(" · ")}
+                  </span>
+                )}
+                {hasPermission(user, PERMISSIONS.HOME_COLLECTION_MANAGE) && <Link href="/home-collection" className="text-xs font-medium text-info hover:underline">Open Home Collection →</Link>}
+              </CardContent>
+            </Card>
+          )}
+
           {/* Status row */}
           <div className="flex flex-wrap items-center gap-2">
             <StatusChip status={cancelled ? "cancelled" : visit.status} />

@@ -3,7 +3,7 @@
 import { useMemo, useState, useTransition, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Search, Plus, X, Trash2, Receipt, UserRound, UserPlus, Layers, FlaskConical, ArrowLeft } from "lucide-react";
+import { Search, Plus, X, Trash2, Receipt, UserRound, UserPlus, Layers, FlaskConical, ArrowLeft, Gift, Bike, Tags } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, Select, Textarea, Field } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,15 +11,27 @@ import { Badge } from "@/components/ui/badge";
 import { cn, money, ageLabel } from "@/lib/utils";
 import { searchPatientsSuggest } from "@/lib/actions/patient-actions";
 import { createVisitWithBill } from "@/lib/actions/billing-actions";
+import { getRateCardForBilling } from "@/lib/actions/rate-actions";
 
 type CatTest = { id: string; name: string; shortCode: string; price: number };
-type CatGroup = { id: string; name: string; price: number; pricingMode: string; testIds: string[] };
+type CatGroup = { id: string; name: string; kind: "profile" | "package"; price: number; pricingMode: string; testIds: string[] };
+type Card = { discountPercent: number; overrides: Record<string, number> };
+type Collector = { id: string; name: string };
+type HomeCollection = { collectorId: string; scheduledAt: string; address: string; landmark: string; contactPhone: string; instructions: string };
+
+/** Local "YYYY-MM-DDTHH:mm" an hour from now, on the half hour — the default slot. */
+function defaultSlot() {
+  const d = new Date(Date.now() + 60 * 60 * 1000);
+  d.setMinutes(d.getMinutes() < 30 ? 30 : 60, 0, 0);
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+}
 type Mode = { id: string; name: string };
 type Doctor = { id: string; name: string };
 type SelPatient = { id: string; code: string; fullName: string; phone: string | null; gender: string; ageValue: number | null; ageUnit: string | null };
 type NewPatient = { fullName: string; gender: "male" | "female" | "other"; ageValue: number | null; ageUnit: "years" | "months" | "days"; phone: string; email: string; address: string };
 
-type Selected = { key: string; kind: "test" | "group"; refId: string; label: string; price: number };
+type Selected = { key: string; kind: "test" | "group"; refId: string; label: string; price: number; catalogPrice: number; isPackage?: boolean };
 
 const emptyNewPatient = (): NewPatient => ({ fullName: "", gender: "male", ageValue: null, ageUnit: "years", phone: "", email: "", address: "" });
 
@@ -28,11 +40,15 @@ export function VisitBillingForm({
   modes,
   doctors,
   clients = [],
+  collectors = [],
+  autoPrintLabels = false,
   currency,
   taxPercent,
   preselectedPatient,
 }: {
   clients?: { id: string; name: string; discountPercent: number; priceListName: string | null }[];
+  collectors?: Collector[];
+  autoPrintLabels?: boolean;
   catalog: { tests: CatTest[]; groups: CatGroup[] };
   modes: Mode[];
   doctors: Doctor[];
@@ -59,39 +75,50 @@ export function VisitBillingForm({
   const [remarks, setRemarks] = useState("");
   const [clientId, setClientId] = useState("");
   const client = clients.find((c) => c.id === clientId) ?? null;
+  const [card, setCard] = useState<Card | null>(null);
+  const [home, setHome] = useState<HomeCollection | null>(null);
 
-  // Billing to a client account applies its price list and puts the bill on credit.
-  function chooseClient(id: string) {
-    setClientId(id);
-    const c = clients.find((x) => x.id === id);
-    if (c) {
-      setDiscountType("percent");
-      setDiscountValue(c.discountPercent);
-      setDiscountReason(`${c.priceListName ?? "Client"} price list`);
-      setPayAmount(0);
-    } else {
-      setDiscountType("amount");
-      setDiscountValue(0);
-      setDiscountReason("");
-    }
+  /** What this bill charges for an item: the client's agreed rate, else catalogue less their flat discount. */
+  function rateFor(kind: "test" | "group", refId: string, catalog: number, c: Card | null = card) {
+    if (!c) return catalog;
+    const o = c.overrides[`${kind}:${refId}`];
+    return o != null ? o : Math.round(catalog * (100 - c.discountPercent)) / 100;
   }
 
-  const testById = useMemo(() => new Map(catalog.tests.map((t) => [t.id, t])), [catalog.tests]);
-  const groupPrice = (g: CatGroup) => (g.pricingMode === "sum" ? g.testIds.reduce((s, id) => s + (testById.get(id)?.price ?? 0), 0) : g.price);
+  // Billing to a client account prices every line from its rate card and puts the bill on credit.
+  async function chooseClient(id: string) {
+    setClientId(id);
+    setDiscountType("amount");
+    setDiscountValue(0);
+    setDiscountReason("");
+    if (!id) {
+      setCard(null);
+      setSelected((s) => s.map((x) => ({ ...x, price: x.catalogPrice })));
+      return;
+    }
+    setPayAmount(0);
+    const res = await getRateCardForBilling(id);
+    if (!res.ok) return toast.error(res.error);
+    setCard(res.data);
+    setSelected((s) => s.map((x) => ({ ...x, price: rateFor(x.kind, x.refId, x.catalogPrice, res.data) })));
+  }
+
+  const groupPrice = (g: CatGroup) => g.price;
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return {
-      groups: catalog.groups.filter((g) => !q || g.name.toLowerCase().includes(q)),
+      packages: catalog.groups.filter((g) => g.kind === "package" && (!q || g.name.toLowerCase().includes(q))),
+      groups: catalog.groups.filter((g) => g.kind !== "package" && (!q || g.name.toLowerCase().includes(q))),
       tests: catalog.tests.filter((t) => !q || t.name.toLowerCase().includes(q) || t.shortCode.toLowerCase().includes(q)),
     };
   }, [search, catalog]);
 
   const selectedKeys = new Set(selected.map((s) => s.key));
-  function addItem(kind: "test" | "group", refId: string, label: string, price: number) {
+  function addItem(kind: "test" | "group", refId: string, label: string, catalogPrice: number, isPackage = false) {
     const key = `${kind}:${refId}`;
     if (selectedKeys.has(key)) return;
-    setSelected((s) => [...s, { key, kind, refId, label, price }]);
+    setSelected((s) => [...s, { key, kind, refId, label, catalogPrice, price: rateFor(kind, refId, catalogPrice), isPackage }]);
   }
   function removeItem(key: string) { setSelected((s) => s.filter((x) => x.key !== key)); }
   // Per-bill rate edit for an individual test. Affects only this bill's line —
@@ -112,6 +139,7 @@ export function VisitBillingForm({
   function submit() {
     if (!hasPatient) return toast.error("Select an existing patient or enter new patient details");
     if (selected.length === 0) return toast.error("Add at least one test or profile");
+    if (home && !home.collectorId) return toast.error("Choose the collector for the home collection");
     startTransition(async () => {
       const res = await createVisitWithBill({
         patientId: patient?.id ?? null,
@@ -125,10 +153,20 @@ export function VisitBillingForm({
         paymentModeId: payAmount > 0 ? payModeId : null,
         paymentReference: payRef || null,
         remarks: remarks || null,
+        homeCollection: home
+          ? {
+              collectorId: home.collectorId,
+              scheduledAt: new Date(home.scheduledAt).toISOString(),
+              address: home.address || newPatient?.address || null,
+              landmark: home.landmark || null,
+              contactPhone: home.contactPhone || newPatient?.phone || patient?.phone || null,
+              instructions: home.instructions || null,
+            }
+          : null,
       });
       if (res.ok) {
         toast.success(res.message ?? "Saved");
-        router.push(`/visits/${res.data.visitId}`);
+        router.push(`/visits/${res.data.visitId}${autoPrintLabels ? "?labels=1" : ""}`);
         router.refresh();
       } else toast.error(res.error);
     });
@@ -157,6 +195,18 @@ export function VisitBillingForm({
               <Input className="pl-9" placeholder="Search tests or profiles…" value={search} onChange={(e) => setSearch(e.target.value)} />
             </div>
             <div className="scroll-thin max-h-[340px] space-y-4 overflow-y-auto pr-1">
+              {filtered.packages.length > 0 && (
+                <div>
+                  <p className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground"><Gift className="size-3.5" /> Health packages</p>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {filtered.packages.map((g) => {
+                      const key = `group:${g.id}`;
+                      const active = selectedKeys.has(key);
+                      return <CatalogItem key={g.id} active={active} name={g.name} sub={`${g.testIds.length} tests`} price={rateFor("group", g.id, groupPrice(g))} catalogPrice={groupPrice(g)} onClick={() => (active ? removeItem(key) : addItem("group", g.id, g.name, groupPrice(g), true))} />;
+                    })}
+                  </div>
+                </div>
+              )}
               {filtered.groups.length > 0 && (
                 <div>
                   <p className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground"><Layers className="size-3.5" /> Profiles</p>
@@ -164,7 +214,7 @@ export function VisitBillingForm({
                     {filtered.groups.map((g) => {
                       const key = `group:${g.id}`;
                       const active = selectedKeys.has(key);
-                      return <CatalogItem key={g.id} active={active} name={g.name} sub={`${g.testIds.length} tests`} price={groupPrice(g)} onClick={() => (active ? removeItem(key) : addItem("group", g.id, g.name, groupPrice(g)))} />;
+                      return <CatalogItem key={g.id} active={active} name={g.name} sub={`${g.testIds.length} tests`} price={rateFor("group", g.id, groupPrice(g))} catalogPrice={groupPrice(g)} onClick={() => (active ? removeItem(key) : addItem("group", g.id, g.name, groupPrice(g)))} />;
                     })}
                   </div>
                 </div>
@@ -175,13 +225,22 @@ export function VisitBillingForm({
                   {filtered.tests.map((t) => {
                     const key = `test:${t.id}`;
                     const active = selectedKeys.has(key);
-                    return <CatalogItem key={t.id} active={active} name={t.name} sub={t.shortCode} price={t.price} onClick={() => (active ? removeItem(key) : addItem("test", t.id, t.name, t.price))} />;
+                    return <CatalogItem key={t.id} active={active} name={t.name} sub={t.shortCode} price={rateFor("test", t.id, t.price)} catalogPrice={t.price} onClick={() => (active ? removeItem(key) : addItem("test", t.id, t.name, t.price))} />;
                   })}
                 </div>
               </div>
             </div>
           </CardContent>
         </Card>
+
+        {collectors.length > 0 && (
+          <HomeCollectionCard
+            home={home}
+            collectors={collectors}
+            onToggle={(on) => setHome(on ? { collectorId: collectors.length === 1 ? collectors[0].id : "", scheduledAt: defaultSlot(), address: newPatient?.address ?? "", landmark: "", contactPhone: newPatient?.phone || patient?.phone || "", instructions: "" } : null)}
+            onChange={setHome}
+          />
+        )}
       </div>
 
       {/* Bill summary */}
@@ -215,7 +274,7 @@ export function VisitBillingForm({
               <ul className="scroll-thin max-h-40 space-y-1.5 overflow-y-auto">
                 {selected.map((s) => (
                   <li key={s.key} className="flex items-center justify-between gap-2 text-sm">
-                    <span className="flex items-center gap-1.5 truncate">{s.kind === "group" && <Layers className="size-3 shrink-0 text-info" />}<span className="truncate">{s.label}</span></span>
+                    <span className="flex min-w-0 items-center gap-1.5">{s.isPackage ? <Gift className="size-3 shrink-0 text-brand-700" /> : s.kind === "group" && <Layers className="size-3 shrink-0 text-info" />}<span className="truncate">{s.label}</span>{card && s.price !== s.catalogPrice && <span className="shrink-0 text-[10px] text-muted-foreground line-through tabular">{money(s.catalogPrice)}</span>}</span>
                     <span className="flex items-center gap-2">
                       <Input
                         type="number"
@@ -257,6 +316,7 @@ export function VisitBillingForm({
 
             {client ? (
               <div className="rounded-lg border border-info/30 bg-info-50 px-3 py-2 text-sm text-info">
+                <span className="flex items-center gap-1.5 font-medium"><Tags className="size-3.5" /> {client.priceListName ?? "Client rate card"}{card ? ` · ${card.discountPercent}% flat${Object.keys(card.overrides).length ? ` + ${Object.keys(card.overrides).length} agreed rates` : ""}` : ""}</span>
                 Billed on credit to <span className="font-semibold">{client.name}</span> — collected through the client&apos;s monthly invoice. The report is released as soon as it is approved.
               </div>
             ) : (
@@ -280,11 +340,11 @@ export function VisitBillingForm({
   );
 }
 
-function CatalogItem({ active, name, sub, price, onClick }: { active: boolean; name: string; sub: string; price: number; onClick: () => void }) {
+function CatalogItem({ active, name, sub, price, catalogPrice, onClick }: { active: boolean; name: string; sub: string; price: number; catalogPrice?: number; onClick: () => void }) {
   return (
     <button type="button" onClick={onClick} className={cn("flex items-center justify-between gap-2 rounded-lg border p-2.5 text-left transition-colors", active ? "border-brand-600 bg-brand-50" : "border-border hover:border-brand-600 hover:bg-surface")}>
       <span className="min-w-0"><span className="block truncate text-sm font-medium">{name}</span><span className="block truncate text-xs text-muted-foreground">{sub}</span></span>
-      <span className="flex flex-col items-end"><span className="text-sm font-semibold tabular">{money(price)}</span><span className={cn("text-[10px] font-medium", active ? "text-brand-700" : "text-info")}>{active ? "Added" : "Add +"}</span></span>
+      <span className="flex flex-col items-end"><span className="text-sm font-semibold tabular">{catalogPrice != null && catalogPrice !== price && <span className="mr-1 text-[10px] font-normal text-muted-foreground line-through">{money(catalogPrice)}</span>}{money(price)}</span><span className={cn("text-[10px] font-medium", active ? "text-brand-700" : "text-info")}>{active ? "Added" : "Add +"}</span></span>
     </button>
   );
 }
@@ -386,6 +446,43 @@ function PatientSection({
         </div>
         <p className="mt-2 text-xs text-muted-foreground">Existing patient? Search above. New patient? Click <span className="font-medium text-brand-700">New patient</span> to register and bill in one step.</p>
       </CardContent>
+    </Card>
+  );
+}
+
+function HomeCollectionCard({ home, collectors, onToggle, onChange }: { home: HomeCollection | null; collectors: Collector[]; onToggle: (on: boolean) => void; onChange: (h: HomeCollection) => void }) {
+  const set = (k: keyof HomeCollection, v: string) => home && onChange({ ...home, [k]: v });
+  return (
+    <Card>
+      <CardHeader className="flex-row items-center justify-between">
+        <CardTitle className="flex items-center gap-2"><Bike className="size-4 text-brand-700" /> Home / collection-point visit</CardTitle>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={!!home} onChange={(e) => onToggle(e.target.checked)} className="size-4 rounded border-border accent-[#075323]" />
+          Send a collector
+        </label>
+      </CardHeader>
+      {home && (
+        <CardContent className="space-y-3">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Collector" required>
+              <Select value={home.collectorId} onChange={(e) => set("collectorId", e.target.value)}>
+                <option value="">Choose…</option>
+                {collectors.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </Select>
+            </Field>
+            <Field label="Visit time" required><Input type="datetime-local" value={home.scheduledAt} onChange={(e) => set("scheduledAt", e.target.value)} /></Field>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Address" hint="Defaults to the patient's address"><Input value={home.address} onChange={(e) => set("address", e.target.value)} placeholder="Tole, ward, city" /></Field>
+            <Field label="Landmark"><Input value={home.landmark} onChange={(e) => set("landmark", e.target.value)} placeholder="Near ... chowk" /></Field>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Contact phone"><Input value={home.contactPhone} onChange={(e) => set("contactPhone", e.target.value)} placeholder="98XXXXXXXX" /></Field>
+            <Field label="Instructions"><Input value={home.instructions} onChange={(e) => set("instructions", e.target.value)} placeholder="Fasting since 10 pm, 3rd floor…" /></Field>
+          </div>
+          <p className="text-xs text-muted-foreground">The bill is made here. The collector sees the job on their phone and draws the tubes; any extra tests the patient asks for come back to the front desk for approval.</p>
+        </CardContent>
+      )}
     </Card>
   );
 }

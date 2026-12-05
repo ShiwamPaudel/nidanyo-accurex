@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { and, asc, eq, lt } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { qcMaterials, qcRuns } from "@/db/schema";
@@ -9,7 +9,7 @@ import { authorize } from "@/lib/auth/guard";
 import { PERMISSIONS } from "@/lib/rbac/permissions";
 import { ActionResult, ok, fail, run } from "@/lib/action";
 import { audit, activity } from "@/lib/audit";
-import { evaluateWestgard, zScore } from "@/lib/qc";
+import { recordQcRun } from "@/lib/qc-record";
 
 const refresh = () => {
   revalidatePath("/qc");
@@ -26,25 +26,10 @@ export async function enterQcRuns(input: { values: { materialId: string; value: 
     const rejected: string[] = [];
     const warnings: string[] = [];
     for (const e of entries) {
-      const m = (await db.select().from(qcMaterials).where(and(eq(qcMaterials.id, e.materialId), eq(qcMaterials.labId, user.labId)))).at(0);
-      if (!m) continue;
-      const history = (await db.select({ z: qcRuns.zScore }).from(qcRuns).where(and(eq(qcRuns.materialId, m.id), lt(qcRuns.runAt, now))).orderBy(asc(qcRuns.runAt))).map((r) => r.z).slice(-12);
-      const z = zScore(e.value, m.mean, m.sd);
-      const ev = evaluateWestgard(history, z);
-      await db.insert(qcRuns).values({
-        labId: user.labId,
-        materialId: m.id,
-        value: e.value,
-        zScore: Math.round(z * 100) / 100,
-        status: ev.status,
-        violations: ev.violations,
-        enteredBy: user.id,
-        enteredByName: user.name,
-        runAt: now,
-      });
-      const label = `${m.analyte} L${m.level}`;
-      if (ev.status === "rejected") rejected.push(`${label} (${ev.violations.join(", ")})`);
-      if (ev.status === "warning") warnings.push(label);
+      const r = await recordQcRun(user.labId, e.materialId, e.value, { id: user.id, name: user.name }, now);
+      if (!r) continue;
+      if (r.status === "rejected") rejected.push(`${r.label} (${r.violations.join(", ")})`);
+      if (r.status === "warning") warnings.push(r.label);
     }
     await audit(user, "qc.run", { summary: `Entered ${entries.length} QC values${rejected.length ? ` — rejected: ${rejected.join("; ")}` : ""}` });
     if (rejected.length) await activity(user, "qc_rejected", `QC rejected: ${rejected.join("; ")} — patient results held`);
