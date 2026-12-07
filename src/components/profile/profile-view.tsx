@@ -1,7 +1,6 @@
 "use client";
 
 import { useTransition } from "react";
-import { useRouter } from "next/navigation";
 import { LogOut } from "lucide-react";
 import { initials } from "@/lib/utils";
 import { signOutDevice } from "@/lib/push-client";
@@ -9,7 +8,6 @@ import { DeviceSettings } from "./device-settings";
 
 /** Who is signed in, this device's permissions, and sign-out. Shared by the collector app and the main app. */
 export function ProfileView({ user, vapidKey, showLocation }: { user: { name: string; email: string; roleName: string }; vapidKey: string | null; showLocation: boolean }) {
-  const router = useRouter();
   const [pending, start] = useTransition();
 
   return (
@@ -31,8 +29,6 @@ export function ProfileView({ user, vapidKey, showLocation }: { user: { name: st
         onClick={() =>
           start(async () => {
             await signOutDevice();
-            router.replace("/login");
-            router.refresh();
           })
         }
         className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-card text-sm font-semibold text-destructive shadow-card active:bg-danger-50 disabled:opacity-60"

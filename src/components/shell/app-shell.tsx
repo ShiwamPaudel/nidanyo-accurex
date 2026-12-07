@@ -2,10 +2,9 @@
 
 import { useState, Suspense } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { NavigationLoader } from "./navigation-loader";
 import { Menu, X, LogOut, ChevronDown, CircleUser } from "lucide-react";
-import { toast } from "sonner";
 import { cn, initials } from "@/lib/utils";
 import { Logo } from "@/components/brand/logo";
 import { Badge } from "@/components/ui/badge";
@@ -168,14 +167,6 @@ function Topbar({ user, labName, onMenu }: { user: ShellUser; labName: string; o
 
 function UserMenu({ user }: { user: ShellUser }) {
   const [open, setOpen] = useState(false);
-  const router = useRouter();
-
-  async function handleLogout() {
-    await signOutDevice();
-    toast.success("Signed out");
-    router.replace("/login");
-    router.refresh();
-  }
 
   return (
     <div className="relative">
@@ -210,7 +201,7 @@ function UserMenu({ user }: { user: ShellUser }) {
               Profile &amp; notifications
             </Link>
             <button
-              onClick={handleLogout}
+              onClick={() => signOutDevice()}
               className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm text-destructive hover:bg-danger-50"
             >
               <LogOut className="size-4" />

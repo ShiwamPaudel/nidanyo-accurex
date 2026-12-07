@@ -1,12 +1,13 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Eye, EyeOff, LogIn } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, Field } from "@/components/ui/input";
 import { loginAction } from "@/lib/actions/auth-actions";
+import { clearOfflinePages } from "@/lib/offline-pages";
 
 export function LoginForm() {
   const router = useRouter();
@@ -15,6 +16,11 @@ export function LoginForm() {
   const [password, setPassword] = useState("");
   const [showPw, setShowPw] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
+
+  // Covers sessions that ended without a sign-out (expired, account disabled).
+  useEffect(() => {
+    clearOfflinePages();
+  }, []);
 
   function onSubmit(e: React.FormEvent) {
     e.preventDefault();

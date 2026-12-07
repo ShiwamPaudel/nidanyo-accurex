@@ -1,14 +1,15 @@
 /* Nidanyo service worker — app-shell caching for an installable, resilient PWA.
-   Strategy: network-first for navigations & API (always fresh data when online,
-   graceful offline fallback); cache-first for hashed static assets. Never caches
-   authenticated HTML aggressively to avoid leaking stale data. */
-const VERSION = "nidanyo-v1";
+   Static assets are cached. Pages hold patient data, so the only ones kept are
+   the collector's own jobs (/m), for use without signal, and the app deletes
+   those at sign-out and on the sign-in page (src/lib/offline-pages.ts). */
+const VERSION = "nidanyo-v2"; // changing this deletes every older cache
 const STATIC_CACHE = `${VERSION}-static`;
+const PAGE_CACHE = `${VERSION}-pages`;
 
 self.addEventListener("install", (event) => {
   self.skipWaiting();
   event.waitUntil(
-    caches.open(STATIC_CACHE).then((cache) => cache.addAll(["/favicon.png", "/logo.png", "/manifest.webmanifest"]).catch(() => {})),
+    caches.open(STATIC_CACHE).then((cache) => cache.addAll(["/favicon.png", "/manifest.webmanifest"]).catch(() => {})),
   );
 });
 
@@ -39,16 +40,21 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Navigations — network first, fall back to cached shell when offline.
-  if (request.mode === "navigate") {
+  // Collector pages — network first, last loaded copy when offline.
+  if (request.mode === "navigate" && (url.pathname === "/m" || url.pathname.startsWith("/m/"))) {
     event.respondWith(
       fetch(request)
         .then((res) => {
-          const copy = res.clone();
-          caches.open(STATIC_CACHE).then((c) => c.put(request, copy));
+          if (res.ok) {
+            const copy = res.clone();
+            event.waitUntil(caches.open(PAGE_CACHE).then((c) => c.put(request, copy)));
+          }
           return res;
         })
-        .catch(() => caches.match(request).then((cached) => cached || caches.match("/dashboard"))),
+        .catch(async () => {
+          const pages = await caches.open(PAGE_CACHE);
+          return (await pages.match(request)) || (await pages.match("/m")) || Response.error();
+        }),
     );
   }
 });

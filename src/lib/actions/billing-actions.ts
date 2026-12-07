@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/db/client";
 import { registerHistoCases } from "@/lib/histo";
 import { newId } from "@/db/schema/_shared";
@@ -26,7 +26,7 @@ import { PERMISSIONS } from "@/lib/rbac/permissions";
 import { nextCode } from "@/lib/numbering";
 import { ActionResult, ok, fail, run } from "@/lib/action";
 import { audit, activity } from "@/lib/audit";
-import { notifyJobAssigned, notifyUrgentVisit, notifyVisitCancelled } from "@/lib/notify";
+import { notifyJobAssigned, notifyJobRemoved, notifyUrgentVisit } from "@/lib/notify";
 import { recomputeBill, round2 } from "@/lib/billing-engine";
 import { ensureReportLink, activateReportLinkIfReady } from "@/lib/report-engine";
 import { loadCatalogCtx, expandOrder, isReportable } from "@/lib/catalog-expand";
@@ -395,7 +395,30 @@ export async function cancelVisit(input: { visitId: string; reason: string }): P
     await db.update(bills).set({ status: "cancelled", paymentStatus: "cancelled", cancelledReason: parsed.data.reason }).where(eq(bills.visitId, visit.id));
     await db.update(visitTests).set({ status: "cancelled" }).where(eq(visitTests.visitId, visit.id));
 
-    notifyVisitCancelled(visit.id, visit.code);
+    // Call off a home collection that hasn't drawn blood yet. One already
+    // collected stays open: the collector still has to hand those tubes over.
+    const jobs = await db
+      .select()
+      .from(collectionJobs)
+      .where(and(eq(collectionJobs.visitId, visit.id), inArray(collectionJobs.status, ["assigned", "en_route", "arrived"])));
+    for (const job of jobs) {
+      await db
+        .update(collectionJobs)
+        .set({
+          status: "cancelled",
+          cancelReason: `Visit cancelled: ${parsed.data.reason}`,
+          statusTimes: { ...job.statusTimes, cancelled: Math.floor(Date.now() / 1000) },
+          updatedBy: user.id,
+        })
+        .where(eq(collectionJobs.id, job.id));
+      await audit(user, "homecollection.cancel", { entity: "collection_job", entityId: job.id, summary: `Cancelled ${job.code}: visit ${visit.code} cancelled` });
+      notifyJobRemoved(job, job.collectorId, "cancelled");
+    }
+    if (jobs.length > 0) {
+      revalidatePath("/home-collection");
+      revalidatePath("/m");
+    }
+
     await audit(user, "visit.cancel", { entity: "visit", entityId: visit.id, summary: `Cancelled visit ${visit.code}: ${parsed.data.reason}` });
     await activity(user, "visit_cancelled", `Cancelled visit ${visit.code}`, { entity: "visit", entityId: visit.id });
 

@@ -45,17 +45,6 @@ export function notifyJobRemoved(job: Pick<Job, "id" | "code">, collectorId: str
   );
 }
 
-/** Collector: the visit behind an open job was cancelled at the desk. */
-export function notifyVisitCancelled(visitId: string, visitCode: string) {
-  push({ title: `Visit cancelled · ${visitCode}`, body: "You don't need to collect this one.", url: "/m", tag: `visit-cancelled-${visitId}`, urgent: true }, async () => {
-    const jobs = await db
-      .select({ collectorId: collectionJobs.collectorId })
-      .from(collectionJobs)
-      .where(and(eq(collectionJobs.visitId, visitId), inArray(collectionJobs.status, ["assigned", "en_route", "arrived"])));
-    return jobs.map((j) => j.collectorId);
-  });
-}
-
 /** Front desk: the collector is at the patient and needs an answer. */
 export function notifyAddonRequested(labId: string, visitCode: string, requestId: string, items: number, collectorName: string) {
   push(

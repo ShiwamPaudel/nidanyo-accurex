@@ -1,5 +1,6 @@
 import { removePushDevice, savePushDevice } from "@/lib/actions/push-actions";
 import { logoutAction } from "@/lib/actions/auth-actions";
+import { clearOfflinePages } from "@/lib/offline-pages";
 
 /** Browser side of web push. Import from client components only. */
 
@@ -75,9 +76,15 @@ export async function syncPush(vapidKey: string): Promise<boolean> {
 
 export const SYNC_KEY = "nidanyo-push-sync";
 
-/** Sign out, and stop this device receiving the user's notifications. */
+/**
+ * Sign out, stop this device receiving the user's notifications, and leave no
+ * patient data behind. Loads the sign-in page fresh rather than through the
+ * router, which would keep visited pages in memory for the Back button.
+ */
 export async function signOutDevice() {
   const sub = await currentSubscription().catch(() => null);
   sessionStorage.removeItem(SYNC_KEY);
+  await clearOfflinePages();
   await logoutAction(sub?.endpoint);
+  window.location.replace("/login");
 }
