@@ -1,0 +1,71 @@
+# What the system does
+
+## A patient's journey
+
+1. **Register and bill** (`/billing`): new or existing patient, pick tests / profiles / packages, take payment. Creates in one go: visit, bill, ordered tests, one tube per sample type, empty result entries, report link (QR on the bill).
+2. **Collect** (`/sample-collection`, or a field collector on the phone app): tube barcode, mark collected. Collection unlocks the tests.
+3. **Receive** (`/receiving`): scan tubes or a courier box (manifest) into the lab; bad tubes are rejected and go to recollection.
+4. **Test** (`/results`, `/worklists`, analyzers): values typed or sent by the analyzer. Partial submit is allowed: filled tests go to approval, empty ones stay draft. Images can be attached here.
+5. **Approve** (`/approval`): pathologist approves and picks which signatures print, or sends back with a reason.
+6. **Release:** patient opens `/r/<token>` (QR). Each test appears as soon as it is approved, once the bill is paid.
+7. **Print / dispatch** (`/reports`, `/dispatch`): print all or selected tests, record the handover.
+
+### Statuses
+
+- **Visit:** registered → sample_pending → in_progress → result_pending → awaiting_approval → approved → dispatched (or cancelled)
+- **Ordered test:** ordered → sample_collected → result_draft → result_submitted → approved (or correction_required, cancelled)
+- **Tube:** waiting → collected → sent_to_lab → processing → completed (or rejected, recollection)
+- **Result entry:** pending → draft → submitted → approved → dispatched (or correction_required)
+- **Home collection:** assigned → en_route → arrived → collected → delivered (or cancelled)
+- **Histopathology:** received → grossed → processed → slides_ready → reporting → signed_out
+
+## Modules
+
+| Screen | Purpose and main rules |
+|---|---|
+| Dashboard | Today's numbers (live) and charts (refreshed at most every 15 min) |
+| Patients | Search, history |
+| Visits & Billing, Dues | Discounts, part payment, due collection (a discount can be given while collecting). A dispatched visit can't be cancelled |
+| Home Collection | Bill first, then assign a collector. Cancelling a visit cancels a job that hasn't drawn blood |
+| Client Accounts | Hospitals, clinics, collection centres on credit. Own rate card: agreed rate per item, otherwise catalogue price less a flat discount. Monthly invoices; a lump payment settles oldest bills first |
+| Worklists, Analyzers | Bench lists; two-way analyzer link through the **Nidanyo Bridge** (`bridge/`, a small program on the lab PC; see its README) over ASTM / HL7. Never overwrites submitted or approved results. Optional auto-verify for in-range results |
+| Quality Control | Levey-Jennings / Westgard. A failed control **holds that test's results as draft** until a control passes |
+| TAT & Criticals | Turnaround times; log of phone calls for critical results |
+| Inventory | Lots, first-expiry-first-out; approved tests use up linked reagents |
+| Send-outs | Tests sent to partner labs |
+| Microbiology, Histopathology | Structured culture/sensitivity and biopsy reports (result types `culture`, `histopathology`) |
+| Transactions, Financial Reports | Money in, sales, PDF/CSV export. Due shown is the due *now* |
+| Tests, Profiles & Packages | Catalogue. A profile groups tests; a package groups profiles and tests under one price |
+| Settings | Lab profile, letterhead, signatures, labels, departments, sample types, doctors, payment modes, users, roles, audit log |
+
+## Collector phone app (`/m`)
+
+Installable (PWA). Field collectors land here and see only their own jobs: directions, tubes to draw, hand over at the lab. They **cannot bill**; they *request* extra tests, the desk approves, and the tests are added to the visit and bill.
+
+## Notifications
+
+Web push, all defined in `src/lib/notify.ts`: new/changed/cancelled collection, extra-test request and answer, samples arriving, recollection, urgent visit, approval needed, critical result, sent back, report ready, QC failed, low stock. Each user turns them on per device in Profile. iPhones need the app added to the home screen first.
+
+## Graph images on reports (added 7 Dec 2026)
+
+- Card **"Report images"** below the result entry form, on the approval page, and on the visit page for approvers.
+- Choose the test (nothing preselected when there are several; a profile counts as one), add JPG/PNG/WebP and other formats the browser can open. The browser shrinks to 2000 px, so usually well under 500 KB. Up to 10 per visit.
+- Print starts on a **new page after the last report page**, with patient name, ID and visit code by each image. Same on the patient's QR link.
+- An image appears only once its test is approved.
+- Bench staff can add/remove until approval; after that only approvers.
+- HEIC (iPhone photos) works only in browsers that can open it; otherwise the user is told to save as JPG or PNG.
+
+## Roles
+
+| Role | Can |
+|---|---|
+| Super Admin, Lab Admin | Everything |
+| Reception / Billing | Patients, visits, bills, dues, home collection, labels, view reports |
+| Sample Collection | Collect, receive, labels, home collection |
+| Lab Technician | Results, worklists, analyzers, QC entry, stock, send-outs |
+| Doctor / Pathologist | Approve, QC management, histopathology |
+| Accounts | Payments, dues, finance, clients |
+| Dispatch | Hand over reports |
+| Field Collector | Phone app only |
+
+Exact lists: `src/lib/rbac/roles.ts` (defaults) and Settings → Roles (what is actually live).
