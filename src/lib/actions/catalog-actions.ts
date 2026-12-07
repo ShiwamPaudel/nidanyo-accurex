@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { and, asc, eq, inArray } from "drizzle-orm";
+import type { BatchItem } from "drizzle-orm/batch";
 import { db } from "@/db/client";
 import { tests, testParameters, testGroups, testGroupItems } from "@/db/schema";
 import { authorize } from "@/lib/auth/guard";
@@ -49,9 +50,7 @@ export async function saveTest(input: TestInput & { id?: string }): Promise<Acti
           updatedBy: user.id,
         })
         .where(eq(tests.id, input.id));
-      // Replace parameters
-      await db.delete(testParameters).where(eq(testParameters.testId, input.id));
-      await insertParams(input.id, d.parameters);
+      await saveParams(input.id, d.parameters);
       await audit(user, "test.update", { entity: "test", entityId: input.id, summary: `Updated test ${d.name}` });
       revalidatePath("/tests");
       return ok({ id: input.id }, "Test updated");
@@ -68,6 +67,7 @@ export async function saveTest(input: TestInput & { id?: string }): Promise<Acti
         price: d.price,
         method: d.method || null,
         unit: d.unit || null,
+        description: d.description || null,
         resultType: isMulti ? "multi" : d.resultType,
         selectOptions: !isMulti && d.resultType === "select" ? d.selectOptions : null,
         refLow: d.refLow ?? null,
@@ -79,18 +79,24 @@ export async function saveTest(input: TestInput & { id?: string }): Promise<Acti
         createdBy: user.id,
       })
       .returning({ id: tests.id });
-    await insertParams(row.id, d.parameters);
+    await saveParams(row.id, d.parameters);
     await audit(user, "test.create", { entity: "test", entityId: row.id, summary: `Created test ${d.name}` });
     revalidatePath("/tests");
     return ok({ id: row.id }, "Test created");
   });
 }
 
-async function insertParams(testId: string, params: TestInput["parameters"]) {
-  for (let i = 0; i < params.length; i++) {
-    const p = params[i];
-    await db.insert(testParameters).values({
-      testId,
+/**
+ * Make the test's parameters match the form. A parameter that is still there
+ * keeps its id: saved results and analyzer channels point at it, so deleting
+ * and re-adding it would blank every result not yet approved.
+ */
+async function saveParams(testId: string, params: TestInput["parameters"]) {
+  const existing = await db.select({ id: testParameters.id }).from(testParameters).where(eq(testParameters.testId, testId));
+  // Only ids belonging to this test count; each can be claimed once.
+  const unclaimed = new Set(existing.map((p) => p.id));
+  const writes: BatchItem<"sqlite">[] = params.map((p, i) => {
+    const values = {
       name: p.name,
       unit: p.unit || null,
       resultType: p.resultType,
@@ -101,8 +107,14 @@ async function insertParams(testId: string, params: TestInput["parameters"]) {
       criticalLow: p.criticalLow ?? null,
       criticalHigh: p.criticalHigh ?? null,
       displayOrder: i,
-    });
-  }
+    };
+    return p.id && unclaimed.delete(p.id)
+      ? db.update(testParameters).set(values).where(eq(testParameters.id, p.id))
+      : db.insert(testParameters).values({ testId, ...values });
+  });
+  if (unclaimed.size) writes.push(db.delete(testParameters).where(inArray(testParameters.id, [...unclaimed])));
+  const [first, ...rest] = writes;
+  if (first) await db.batch([first, ...rest]);
 }
 
 export async function setTestActive(id: string, active: boolean): Promise<ActionResult> {

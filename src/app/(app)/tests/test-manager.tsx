@@ -90,6 +90,27 @@ const textToOptions = (t: string) => {
 };
 
 /**
+ * The Choices box. It keeps the text exactly as typed: rebuilding it from the
+ * parsed list on each key would eat every space and comma before the next word.
+ */
+function ChoicesInput({ value, onChange, ...props }: { value: string[] | null | undefined; onChange: (v: string[] | null) => void; placeholder?: string; className?: string }) {
+  const [text, setText] = useState(optionsToText(value));
+  // The list changed from outside (e.g. the row above was removed): show the new one.
+  const stale = optionsToText(textToOptions(text)) !== optionsToText(value);
+  if (stale) setText(optionsToText(value));
+  return (
+    <Input
+      {...props}
+      value={stale ? optionsToText(value) : text}
+      onChange={(e) => {
+        setText(e.target.value);
+        onChange(textToOptions(e.target.value));
+      }}
+    />
+  );
+}
+
+/**
  * Numeric bounds are meaningless on a text / dropdown / positive-negative
  * result, and dropdown choices are meaningless on anything else. Clearing them
  * on switch keeps a parameter from carrying settings its type cannot use — and
@@ -197,7 +218,7 @@ function TestFormModal({ departments, sampleTypes, initial, onClose }: { departm
               <Field label="Result type"><Select value={form.resultType} onChange={(e) => set("resultType", e.target.value as TestInput["resultType"])}><option value="numeric">Numeric</option><option value="text">Text</option><option value="select">Dropdown</option><option value="pos_neg">Positive/Negative</option><option value="culture">Culture &amp; sensitivity</option><option value="histopathology">Histopathology report</option></Select></Field>
               {form.resultType === "select" && (
                 <Field label="Choices" hint="Separate with commas — this is the dropdown the technician picks from">
-                  <Input value={optionsToText(form.selectOptions)} onChange={(e) => set("selectOptions", textToOptions(e.target.value))} placeholder="e.g. Reactive, Non-reactive" />
+                  <ChoicesInput value={form.selectOptions} onChange={(v) => set("selectOptions", v)} placeholder="e.g. Reactive, Non-reactive" />
                 </Field>
               )}
               <Field label="Unit"><Input value={form.unit ?? ""} onChange={(e) => set("unit", e.target.value || null)} /></Field>
@@ -247,7 +268,7 @@ function TestFormModal({ departments, sampleTypes, initial, onClose }: { departm
                     <>
                       <div className="col-span-12 sm:col-span-4">
                         <Field label="Choices" hint="Separate with commas — this is the dropdown the technician picks from">
-                          <Input value={optionsToText(p.selectOptions)} onChange={(e) => updateParam(i, { selectOptions: textToOptions(e.target.value) })} placeholder="e.g. Pale yellow, Yellow, Amber, Red" className="h-9" />
+                          <ChoicesInput value={p.selectOptions} onChange={(v) => updateParam(i, { selectOptions: v })} placeholder="e.g. Pale yellow, Yellow, Amber, Red" className="h-9" />
                         </Field>
                       </div>
                       <div className="col-span-11 sm:col-span-2"><Field label="Reference range"><Textarea rows={1} value={p.refRangeText ?? ""} onChange={(e) => updateParam(i, { refRangeText: e.target.value || null })} placeholder="e.g. Pale yellow" className="min-h-9 resize-y py-1.5 leading-tight" /></Field></div>

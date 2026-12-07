@@ -2,7 +2,7 @@
 
 **Nidanyo** is a lab system (LIMS) by Infobytes Nepal. **This project is the live production system of Accurex Diagnostic Pvt. Ltd.** (Nepal). One clinic = one repo + one database.
 
-New chat: read this file and `status.md`, then whichever file below fits the task. They describe the code as of **7 Dec 2026, commit `bfd20ca` plus uncommitted work (see `status.md`)**. If a doc and the code disagree, trust the code and fix the doc.
+New chat: read this file and `status.md`, then whichever file below fits the task. They describe the code as of **7 Dec 2026, commit `03e154d` plus uncommitted work (see `status.md`)**. If a doc and the code disagree, trust the code and fix the doc.
 
 | File | Read it for |
 |---|---|

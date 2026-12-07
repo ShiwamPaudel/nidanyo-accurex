@@ -6,8 +6,8 @@ Last updated: **7 Dec 2026**
 
 | | State |
 |---|---|
-| Code | `main` pushed to `origin` (github.com/ShiwamPaudel/nidanyo-accurex), latest `bfd20ca`. **Uncommitted on this PC:** role dashboards, report text and signature settings, patient portal connection, Accurex + Nidanyo badge |
-| Database | New Turso database for Accurex (Mumbai). 18 migrations (0000–0017) applied; **0018 is written but NOT applied**, basics loaded, **no tests and no patients yet** |
+| Code | `main` pushed to `origin` (github.com/ShiwamPaudel/nidanyo-accurex), latest `03e154d`. **Uncommitted on this PC:** the four catalogue and result-entry fixes below |
+| Database | New Turso database for Accurex (Mumbai). All 19 migrations (0000–0018) applied, basics loaded, **no tests and no patients yet** |
 | Admin login | `admin@accurexdiagnostic.com.np`, display name `adminaccurex`. Sign-in is by **email**. Password is in `.env.local` only |
 | Vercel | **Not set up yet.** The user is doing this. Steps in `deployment.md` |
 | Address | `https://lab.accurexdiagnostic.com.np` recommended and set in `.env.local`; user has not confirmed it |
@@ -16,17 +16,19 @@ Last updated: **7 Dec 2026**
 
 ## Waiting on the user
 
-0. **Approve applying migration `0018_report_layout` to production.** The uncommitted code fails on any database without it, so it must be applied before deploying or running the app locally against production.
 1. Deploy on Vercel, connect a **private** Blob store, add the subdomain (`deployment.md`).
 2. Fill in the lab: logo and letterhead, departments, tests with prices and ranges, profiles, report signatures, staff accounts. The app can't bill until tests exist.
 3. After deploying: check one image upload end to end. Blob could not be tested before it was connected.
 
-## Catalogue bugs found 7 Dec 2026, NOT fixed (user asked only for a check)
+## Catalogue bugs fixed 7 Dec 2026
 
-- **Saving a multi-value test blanks unapproved results.** `saveTest` deletes and recreates `test_parameters` with new ids; saved values and analyzer mappings point at the old ids. Confirmed in the browser.
-- **Pick-list choices can't be typed.** The Choices box in `test-manager.tsx` re-parses on each key, so spaces and commas vanish ("Pale yellow, Red" becomes "PaleyellowRed").
-- **A new test's report note is lost** (`description` missing from the insert in `saveTest`); it saves on a later edit.
-- **Differential count autofill invents values** (`autofillDc`: lymphocytes = 90 − neutrophils, and so on).
+- **Saving a multi-value test no longer blanks unapproved results.** `saveParams` in `catalog-actions.ts` updates `test_parameters` in place. Keep it that way: results and analyzer channels point at those ids.
+- **Pick-list choices can be typed** (`ChoicesInput` in `test-manager.tsx` keeps the raw text).
+- **A new test's report note is saved on create.**
+- **Differential count autofill removed.** It guessed values (lymphocytes = 90 − neutrophils). Enter now only moves to the next box.
+
+## Catalogue gaps, not built
+
 - **Age/sex reference ranges:** `test_parameters.ref_overrides` exists but nothing reads or writes it. No critical-low box on the form.
 - Positive/Reactive is never flagged; a half-filled multi-value test can be submitted.
 
