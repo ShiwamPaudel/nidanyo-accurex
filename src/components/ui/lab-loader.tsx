@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BrandMark } from "@/components/brand/logo";
+import { DropletMark } from "@/components/brand/logo";
 import { cn } from "@/lib/utils";
 
 const QUOTES = [
@@ -34,9 +34,9 @@ export function LabLoader({ label = "Preparing your workspace", className }: { l
         <span className="absolute size-2.5 rounded-full bg-[#075323]" style={{ animation: "nido-orbit 1.6s linear infinite" }} />
         <span className="absolute size-2.5 rounded-full bg-[#144FCA]" style={{ animation: "nido-orbit 1.6s linear infinite", animationDelay: "-0.53s" }} />
         <span className="absolute size-2.5 rounded-full bg-[#FF3131]" style={{ animation: "nido-orbit 1.6s linear infinite", animationDelay: "-1.06s" }} />
-        {/* center badge */}
+        {/* center droplet */}
         <span style={{ animation: "nido-pulse 1.4s ease-in-out infinite" }}>
-          <BrandMark size={56} />
+          <DropletMark size={34} />
         </span>
       </div>
 

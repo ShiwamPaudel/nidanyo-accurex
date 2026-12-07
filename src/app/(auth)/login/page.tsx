@@ -27,7 +27,7 @@ export default async function LoginPage() {
         />
         <div className="relative z-10 flex items-center gap-3">
           <div className="rounded-xl bg-white px-3 py-2">
-            <Logo size="md" />
+            <Logo size="md" droplet />
           </div>
         </div>
         <div className="relative z-10 space-y-4">
@@ -81,7 +81,7 @@ export default async function LoginPage() {
       <div className="flex items-center justify-center bg-surface p-6">
         <div className="w-full max-w-sm">
           <div className="mb-8 lg:hidden">
-            <Logo size="lg" showTagline />
+            <Logo size="lg" showTagline droplet />
           </div>
           {logoUrl ? (
             // eslint-disable-next-line @next/next/no-img-element

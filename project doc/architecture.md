@@ -37,7 +37,7 @@ public/sw.js           service worker (push, offline collector pages)
 | Report text and signature placement | `report-layout.ts`, `components/print/report-sheet.tsx` |
 | Dashboard | `queries/dashboard.ts`, `components/dashboard/*` |
 | Patient portal API | `portal.ts`, `app/api/portal/v1` |
-| App icon and badge | `public/icons`, `components/brand/logo.tsx` |
+| App icon and badge | `public/icons`, `components/brand/logo.tsx`. The login page and loading screen keep the Nidanyo droplet, not the badge (user's choice) |
 | Report images | `report-images.ts` (signed links), `actions/report-image-actions.ts`, `queries/report-images.ts`, `shrink-image.ts`, `components/report-images.tsx` |
 | File storage | `storage/index.ts` (Blob or database, chosen automatically) |
 | QC | `qc.ts` (Westgard), `qc-record.ts`, `qc-hold.ts` |
