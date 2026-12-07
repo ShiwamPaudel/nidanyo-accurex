@@ -6,11 +6,11 @@ Last updated: **7 Dec 2026**
 
 | | State |
 |---|---|
-| Code | `main` pushed to `origin` (github.com/ShiwamPaudel/nidanyo-accurex), latest `03e154d`. **Uncommitted on this PC:** the four catalogue and result-entry fixes below |
+| Code | `main` pushed to `origin` (github.com/ShiwamPaudel/nidanyo-accurex), latest `948be49`. **Uncommitted on this PC:** Next.js 15.5.20 → 15.5.29 and other security updates, image-resizing endpoint switched off. **Push these before the first deploy** |
 | Database | New Turso database for Accurex (Mumbai). All 19 migrations (0000–0018) applied, basics loaded, **no tests and no patients yet** |
 | Admin login | `admin@accurexdiagnostic.com.np`, display name `adminaccurex`. Sign-in is by **email**. Password is in `.env.local` only |
 | Vercel | **Not set up yet.** The user is doing this. Steps in `deployment.md` |
-| Address | `https://lab.accurexdiagnostic.com.np` recommended and set in `.env.local`; user has not confirmed it |
+| Address | `https://nidanyo-accurex.infobytesnepal.com` for now (set in `.env.local`, DNS not added yet). Accurex's own domain is pending |
 | File storage | Goes to Turso until a private Vercel Blob store is connected, then to Blob automatically |
 | SMS / email | Off. No provider configured |
 

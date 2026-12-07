@@ -9,7 +9,7 @@ Push to `main` on GitHub → Vercel builds and deploys. **Vercel is not connecte
 3. **Environment variables**, copied from `.env.local`: the six in the table below. Not the `SEED_*` ones.
 4. **Deploy.**
 5. **Storage → Create → Blob.** Access **Private**, region **Mumbai (bom1)**: neither can be changed later. Connect it to the project, then **redeploy**. New uploads go to Blob; earlier files keep working.
-6. **Settings → Domains:** add `lab.accurexdiagnostic.com.np`. At the domain's DNS add the CNAME record Vercel shows (name `lab`). The main website is not affected.
+6. **Settings → Domains:** add `nidanyo-accurex.infobytesnepal.com` (temporary, until Accurex's own domain is ready). At infobytesnepal.com's DNS add the CNAME record Vercel shows (name `nidanyo-accurex`).
 7. **Check:** sign in, upload the logo, attach one report image, open a QR link on a phone, turn on notifications.
 
 ## Environment variables
@@ -30,7 +30,9 @@ Push to `main` on GitHub → Vercel builds and deploys. **Vercel is not connecte
 
 ## Address
 
-`lab.` was recommended over `nidanyo.`: short, it says what it is, and patients see it on QR codes. **Decide before going live:** printed QR codes keep the address they were printed with. If it changes later, keep the old one redirecting. Settings → Lab profile has a "short link base URL" that can override the address used in links.
+**Now: `https://nidanyo-accurex.infobytesnepal.com`, temporary.** When Accurex's domain is ready: add it in Vercel, change `NEXT_PUBLIC_APP_URL` there and in `.env.local`, redeploy, and **keep the temporary address working**, because reports printed before then carry it in their QR codes. Staff will need to sign in, install the app and turn on notifications again.
+
+For the final address, `lab.accurexdiagnostic.com.np`: `lab.` was recommended over `nidanyo.`: short, it says what it is, and patients see it on QR codes. **Decide before going live:** printed QR codes keep the address they were printed with. If it changes later, keep the old one redirecting. Settings → Lab profile has a "short link base URL" that can override the address used in links.
 
 ## Ordinary release
 
