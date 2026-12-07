@@ -2,6 +2,7 @@ import { headers } from "next/headers";
 import { Clock, CreditCard, Unlink, ShieldCheck, Hourglass } from "lucide-react";
 import { resolvePublicReport, logReportAccess } from "@/lib/queries/public-report";
 import { reportUrl } from "@/lib/report-engine";
+import { reportLayout } from "@/lib/report-layout";
 import { qrDataUrl } from "@/lib/qr";
 import { barcodeDataUrl } from "@/lib/barcode";
 import { Logo } from "@/components/brand/logo";
@@ -82,6 +83,7 @@ export default async function PublicReportPage({ params }: { params: Promise<{ t
           entries={data.entries as unknown as ReportEntry[]}
           images={data.images}
           signatories={data.signatories}
+          layout={reportLayout(data.settings)}
           idBarcodeUrl={idBarcode}
           qrDataUrl={qr}
           publicUrl={publicUrl}

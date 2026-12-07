@@ -1,6 +1,6 @@
 import "server-only";
 import { db } from "@/db/client";
-import { criticalCalls, resultEntries, resultValues, samples, tests, visits, visitTests, patients, clients } from "@/db/schema";
+import { criticalCalls, departments, resultEntries, resultValues, samples, tests, visits, visitTests, patients, clients } from "@/db/schema";
 import { and, desc, eq, gte, inArray, isNotNull, lt, sql } from "drizzle-orm";
 import { dayBounds, labDaysAgo } from "@/lib/datetime";
 
@@ -20,6 +20,7 @@ export async function approvedTat(labId: string, from: Date, to: Date) {
       groupName: visitTests.groupName,
       sampleId: resultEntries.sampleId,
       tatHours: tests.tatHours,
+      department: departments.name,
       approvedAt: resultEntries.approvedAt,
       receivedAt: samples.receivedAt,
       collectedAt: samples.collectedAt,
@@ -28,6 +29,7 @@ export async function approvedTat(labId: string, from: Date, to: Date) {
     .innerJoin(tests, eq(resultEntries.testId, tests.id))
     .innerJoin(samples, eq(resultEntries.sampleId, samples.id))
     .leftJoin(visitTests, eq(resultEntries.visitTestId, visitTests.id))
+    .leftJoin(departments, eq(tests.departmentId, departments.id))
     .where(and(eq(resultEntries.labId, labId), isNotNull(resultEntries.approvedAt), gte(resultEntries.approvedAt, from), lt(resultEntries.approvedAt, to)));
   const list = rows
     .map((r) => {
@@ -37,7 +39,7 @@ export async function approvedTat(labId: string, from: Date, to: Date) {
       const minutes = (e - s) / 60000;
       // A profile (CBC, LFT…) is reported as one line, keyed by its sample.
       const key = r.groupName ? `g:${r.groupName}` : `t:${r.testId}`;
-      return { key, unit: r.groupName ? `${key}|${r.sampleId}` : `${key}|${r.sampleId}|${r.testId}`, testName: r.groupName ?? r.testName, tatHours: r.tatHours, minutes, onTime: r.tatHours ? minutes <= r.tatHours * 60 : true };
+      return { key, unit: r.groupName ? `${key}|${r.sampleId}` : `${key}|${r.sampleId}|${r.testId}`, testName: r.groupName ?? r.testName, department: r.department, tatHours: r.tatHours, minutes, onTime: r.tatHours ? minutes <= r.tatHours * 60 : true };
     })
     .filter((x): x is NonNullable<typeof x> => x != null)
     // One measurement per profile per tube: the slowest member decides.
@@ -45,7 +47,7 @@ export async function approvedTat(labId: string, from: Date, to: Date) {
       const cur = acc.get(x.unit);
       if (!cur || x.minutes > cur.minutes) acc.set(x.unit, x);
       return acc;
-    }, new Map<string, { key: string; unit: string; testName: string; tatHours: number | null; minutes: number; onTime: boolean }>());
+    }, new Map<string, { key: string; unit: string; testName: string; department: string | null; tatHours: number | null; minutes: number; onTime: boolean }>());
   return [...list.values()];
 }
 

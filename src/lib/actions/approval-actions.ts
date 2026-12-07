@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/db/client";
-import { resultEntries, resultApprovals, visitTests, visits, bills, reportLinks, reportSignatories } from "@/db/schema";
+import { resultEntries, resultApprovals, visitTests, visits, bills, reportLinks } from "@/db/schema";
 import { authorize } from "@/lib/auth/guard";
 import { PERMISSIONS } from "@/lib/rbac/permissions";
 import { ActionResult, ok, fail, run } from "@/lib/action";
@@ -11,19 +11,18 @@ import { audit, activity } from "@/lib/audit";
 import { notifySentBack } from "@/lib/notify";
 import { activateReportLinkIfReady } from "@/lib/report-engine";
 import { MAX_REPORT_SIGNATORIES } from "@/lib/report-signatories";
+import { getSigningPlan } from "@/lib/queries/approval";
 import { consumeForTests } from "@/lib/inventory";
 import { signOutHistoCases } from "@/lib/histo";
 
 /**
- * Approve all submitted results for a visit under the signatures the approver
- * picked.
+ * Approve all submitted results for a visit.
  *
- * The chosen `report_signatories` are stored on the VISIT, because a report
- * carries one signature row no matter how many approval rounds produced it. A
- * visit approved in batches (a culture landing days after the CBC) therefore
- * prints whatever the most recent approver selected, and the patient's live
- * link shows the same — the report and the online copy can never disagree.
- * Each round is still recorded individually in `result_approvals.signatoryIds`.
+ * When the lab lets the approver pick the signatures, the picked ones are
+ * stored on the VISIT: a visit approved in batches (a culture landing days
+ * after the CBC) prints whatever the most recent approver selected. When they
+ * come from the settings instead, each test's own signatures are stored with
+ * its approval and the visit's list is left empty. See `report-signatories.ts`.
  */
 export async function approveVisit(input: {
   visitId: string;
@@ -35,28 +34,21 @@ export async function approveVisit(input: {
     const visit = (await db.select().from(visits).where(and(eq(visits.id, input.visitId), eq(visits.labId, user.labId)))).at(0);
     if (!visit) return fail("Visit not found.");
 
-    // Selection is mandatory: an unsigned report must not be reachable, even by
-    // a caller that skips the UI.
-    const wanted = [...new Set((input.signatoryIds ?? []).filter(Boolean))];
-    if (wanted.length === 0) return fail("Select at least one signature before approving.");
-    if (wanted.length > MAX_REPORT_SIGNATORIES) {
-      return fail(`A report can carry at most ${MAX_REPORT_SIGNATORIES} signatures.`);
+    // An unsigned report must not be reachable, even by a caller that skips the UI.
+    const plan = await getSigningPlan(user.labId, input.visitId);
+    // In the order the approver picked — it is the print order, left to right.
+    const picked = plan.pick ? [...new Set((input.signatoryIds ?? []).filter(Boolean))] : [];
+    if (plan.pick) {
+      if (picked.length === 0) return fail("Select at least one signature before approving.");
+      if (picked.length > MAX_REPORT_SIGNATORIES) {
+        return fail(`A report can carry at most ${MAX_REPORT_SIGNATORIES} signatures.`);
+      }
+      if (!picked.every((id) => plan.options.some((s) => s.id === id))) {
+        return fail("One of the chosen signatures is no longer available. Reload and pick again.");
+      }
+    } else if (plan.unsigned.length > 0) {
+      return fail(`No signature is set up for ${plan.unsigned.join(", ")}. An administrator can add one in Settings → Report Signatures.`);
     }
-    const valid = await db
-      .select({ id: reportSignatories.id })
-      .from(reportSignatories)
-      .where(
-        and(
-          eq(reportSignatories.labId, user.labId),
-          eq(reportSignatories.isActive, true),
-          inArray(reportSignatories.id, wanted),
-        ),
-      );
-    if (valid.length !== wanted.length) {
-      return fail("One of the chosen signatures is no longer available. Reload and pick again.");
-    }
-    // Keep the order the approver picked — it is the print order, left to right.
-    const signatoryIds = wanted;
 
     const submitted = await db
       .select()
@@ -86,7 +78,7 @@ export async function approveVisit(input: {
         actorId: user.id,
         actorName: user.name,
         actorDesignation: user.designation ?? null,
-        signatoryIds,
+        signatoryIds: plan.pick ? picked : plan.byEntry.get(e.id) ?? [],
       });
     }
 
@@ -94,8 +86,7 @@ export async function approveVisit(input: {
     await consumeForTests({ id: user.id, name: user.name, labId: user.labId }, submitted.map((e) => e.testId), visit.code);
     await signOutHistoCases(submitted.map((e) => e.id));
 
-    // The report's signature row — latest approval wins (see the note above).
-    await db.update(visits).set({ reportSignatoryIds: signatoryIds }).where(eq(visits.id, input.visitId));
+    await db.update(visits).set({ reportSignatoryIds: plan.pick ? picked : null }).where(eq(visits.id, input.visitId));
 
     // If every result entry on the visit is now approved, mark the visit approved.
     const remaining = await db

@@ -1,10 +1,14 @@
 import "server-only";
+import { cache } from "react";
 import { db } from "@/db/client";
 import { visits, bills, samples, resultEntries, sampleManifests, histoCases, sendouts, addonRequests } from "@/db/schema";
 import { and, eq, gt, isNull, ne, sql } from "drizzle-orm";
 
+/** Cancelling a visit leaves its tubes and result entries as they were, so they must not count. */
+const live = (visitId: unknown) => sql`not exists (select 1 from visits v where v.id = ${visitId} and v.status = 'cancelled')`;
+
 /** Sidebar badge counts for pending work in each queue. */
-export async function getNavBadges(labId: string): Promise<Record<string, number>> {
+export const getNavBadges = cache(async (labId: string): Promise<Record<string, number>> => {
   // Independent counts sent as a single libSQL batch (one HTTP request)
   // rather than separate round-trips. Runs on every app page (layout).
   const [dues, samplesWaiting, resultsPending, approvalPending, dispatchReady, receiving, histo, sendoutsOpen, qcFailed, criticalsUncalled, lowStock, addons] = await db.batch([
@@ -15,15 +19,15 @@ export async function getNavBadges(labId: string): Promise<Record<string, number
     db
       .select({ n: sql<number>`count(*)` })
       .from(samples)
-      .where(and(eq(samples.labId, labId), eq(samples.status, "waiting"))),
+      .where(and(eq(samples.labId, labId), eq(samples.status, "waiting"), live(samples.visitId))),
     db
       .select({ n: sql<number>`count(*)` })
       .from(resultEntries)
-      .where(and(eq(resultEntries.labId, labId), sql`${resultEntries.status} in ('pending','draft','correction_required')`)),
+      .where(and(eq(resultEntries.labId, labId), sql`${resultEntries.status} in ('pending','draft','correction_required')`, live(resultEntries.visitId))),
     db
       .select({ n: sql<number>`count(*)` })
       .from(resultEntries)
-      .where(and(eq(resultEntries.labId, labId), eq(resultEntries.status, "submitted"))),
+      .where(and(eq(resultEntries.labId, labId), eq(resultEntries.status, "submitted"), live(resultEntries.visitId))),
     db
       .select({ n: sql<number>`count(*)` })
       .from(visits)
@@ -80,4 +84,4 @@ export async function getNavBadges(labId: string): Promise<Record<string, number
     inventory: Number(lowStock[0]?.n ?? 0),
     homeCollection: Number(addons[0]?.n ?? 0),
   };
-}
+});

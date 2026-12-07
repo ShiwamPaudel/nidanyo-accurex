@@ -17,6 +17,7 @@ export interface ApprovalSignatory {
   id: string;
   name: string;
   description: string | null;
+  registrationNo: string | null;
   url: string;
 }
 
@@ -29,6 +30,10 @@ const SignatureCtx = createContext<{
   selected: string[];
   toggle: (id: string) => void;
   atLimit: boolean;
+  /** False when the settings decide the signatures rather than the approver. */
+  pick: boolean;
+  /** Why approval isn't possible yet, if it isn't. */
+  blockedBy: string | null;
 } | null>(null);
 
 function useSignatureSelection() {
@@ -37,7 +42,7 @@ function useSignatureSelection() {
   return ctx;
 }
 
-export function ApprovalProvider({ children }: { children: React.ReactNode }) {
+export function ApprovalProvider({ pick, blocked, children }: { pick: boolean; blocked: boolean; children: React.ReactNode }) {
   // Selection order is preserved — it becomes the left-to-right print order.
   const [selected, setSelected] = useState<string[]>([]);
 
@@ -53,8 +58,14 @@ export function ApprovalProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ selected, toggle, atLimit: selected.length >= MAX_REPORT_SIGNATORIES }),
-    [selected, toggle],
+    () => ({
+      selected,
+      toggle,
+      atLimit: selected.length >= MAX_REPORT_SIGNATORIES,
+      pick,
+      blockedBy: pick ? (selected.length === 0 ? "Select at least one signature first" : null) : blocked ? "A department has no signature set up" : null,
+    }),
+    [selected, toggle, pick, blocked],
   );
   return <SignatureCtx.Provider value={value}>{children}</SignatureCtx.Provider>;
 }
@@ -87,13 +98,12 @@ export function SignaturePicker({ signatories }: { signatories: ApprovalSignator
         {signatories.length === 0 ? (
           <EmptyState
             title="No signatures configured"
-            description="An administrator must add signature blocks under Settings → Report Signatories before results can be approved."
+            description="An administrator must add signature blocks under Settings → Report Signatures before results can be approved."
           />
         ) : (
           <>
             <p className="mb-3 text-sm text-muted-foreground">
-              These appear at the end of the printed report and on the patient&rsquo;s online copy, in the order you
-              select them.
+              These appear on the printed report and on the patient&rsquo;s online copy, in the order you select them.
             </p>
             <div
               role="group"
@@ -139,7 +149,7 @@ export function SignaturePicker({ signatories }: { signatories: ApprovalSignator
                     </span>
                     <span className="block text-sm font-semibold">{s.name}</span>
                     <span className="block whitespace-pre-line text-xs text-muted-foreground">
-                      {s.description ?? "—"}
+                      {[s.description, s.registrationNo].filter(Boolean).join("\n") || "—"}
                     </span>
                   </button>
                 );
@@ -152,19 +162,50 @@ export function SignaturePicker({ signatories }: { signatories: ApprovalSignator
   );
 }
 
+/** The signatures that will print, when the settings decide them. */
+export function SignatureList({ signatories, unsigned }: { signatories: ApprovalSignatory[]; unsigned: string[] }) {
+  return (
+    <Card className="mb-4">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <PenLine className="size-4 text-brand-700" />
+          Signatures on these results
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {unsigned.length > 0 && (
+          <p className="rounded-lg border border-red-200 bg-danger-50 px-3 py-2 text-sm text-destructive">
+            No signature is set up for <strong>{unsigned.join(", ")}</strong>. An administrator can add one in Settings → Report Signatures.
+          </p>
+        )}
+        <ul className="flex flex-wrap gap-3">
+          {signatories.map((s) => (
+            <li key={s.id} className="flex items-center gap-3 rounded-lg border border-border px-3 py-2">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={s.url} alt="" className="h-10 max-w-24 object-contain" />
+              <div>
+                <p className="text-sm font-semibold">{s.name}</p>
+                <p className="text-xs text-muted-foreground">{[s.description, s.registrationNo].filter(Boolean).join(" · ")}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </CardContent>
+    </Card>
+  );
+}
+
 export function ApprovalActions({ visitId, dueRemaining }: { visitId: string; dueRemaining: number }) {
   const router = useRouter();
-  const { selected } = useSignatureSelection();
+  const { selected, pick, blockedBy } = useSignatureSelection();
   const [pending, start] = useTransition();
   const [approveOpen, setApproveOpen] = useState(false);
   const [backOpen, setBackOpen] = useState(false);
   const [interpretation, setInterpretation] = useState("");
   const [reason, setReason] = useState("");
 
-  const noSignature = selected.length === 0;
-
   function doApprove() {
-    if (noSignature) return toast.error("Select at least one signature before approving");
+    if (blockedBy) return toast.error(blockedBy);
     start(async () => {
       const res = await approveVisit({
         visitId,
@@ -199,8 +240,8 @@ export function ApprovalActions({ visitId, dueRemaining }: { visitId: string; du
       </Button>
       <Button
         onClick={() => setApproveOpen(true)}
-        disabled={noSignature}
-        title={noSignature ? "Select at least one signature first" : undefined}
+        disabled={!!blockedBy}
+        title={blockedBy ?? undefined}
       >
         <CheckCircle2 className="size-4" /> Approve &amp; sign
       </Button>
@@ -209,14 +250,14 @@ export function ApprovalActions({ visitId, dueRemaining }: { visitId: string; du
         open={approveOpen}
         onClose={() => setApproveOpen(false)}
         title="Approve & sign results"
-        description={`Signing with ${selected.length} signature${selected.length === 1 ? "" : "s"}.`}
+        description={pick ? `Signing with ${selected.length} signature${selected.length === 1 ? "" : "s"}.` : undefined}
         size="sm"
         footer={
           <>
             <Button variant="outline" onClick={() => setApproveOpen(false)} disabled={pending}>
               Cancel
             </Button>
-            <Button onClick={doApprove} loading={pending} disabled={noSignature}>
+            <Button onClick={doApprove} loading={pending} disabled={!!blockedBy}>
               Approve
             </Button>
           </>

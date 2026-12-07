@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Printer, ArrowLeft } from "lucide-react";
-import { ReportSheet, ReportBody, ReportImageBlock, ReportSignatures, type ReportSheetProps } from "@/components/print/report-sheet";
+import { ReportSheet, ReportBody, ReportImageBlock, ReportPageTop, ReportPageBottom, type ReportSheetProps } from "@/components/print/report-sheet";
 import { PrintHeader, PrintFooter } from "@/components/print/letterhead";
 
 const PX_PER_MM = 3.7795275591; // 96dpi
@@ -63,16 +63,16 @@ export function ReportPrintView(props: ReportSheetProps) {
 
         const headerEl = source!.querySelector(".rpt-header") as HTMLElement | null;
         const footerEl = source!.querySelector(".rpt-footer") as HTMLElement | null;
-        const headerMm = showHeader && headerEl?.offsetHeight ? headerEl.offsetHeight / PX_PER_MM + 3 : 0;
-        const footerMm = showFooter && footerEl?.offsetHeight ? footerEl.offsetHeight / PX_PER_MM + 3 : 0;
+        const headerMm = headerEl?.offsetHeight ? headerEl.offsetHeight / PX_PER_MM + 3 : 0;
+        const footerMm = footerEl?.offsetHeight ? footerEl.offsetHeight / PX_PER_MM + 3 : 0;
         // The configured margin is a FLOOR, honoured in both modes:
         //  - band off  → it is the blank reserve for a pre-printed letterpad.
         //  - band on   → the band still gets its measured height, but never less
         //                than the configured margin.
         // Previously it was consulted only when the band was off, so changing it
         // with the header on appeared to do nothing at all.
-        const topMm = Math.max(headerMm, fallbackTopMm);
-        const bottomMm = Math.max(footerMm, fallbackBottomMm);
+        const topMm = showHeader ? Math.max(headerMm, fallbackTopMm) : fallbackTopMm + headerMm;
+        const bottomMm = showFooter ? Math.max(footerMm, fallbackBottomMm) : fallbackBottomMm + footerMm;
 
         // Continuation pages (2nd onward) get a little extra top breathing room
         // so a department section that flows onto a new page doesn't sit cramped
@@ -156,15 +156,18 @@ export function ReportPrintView(props: ReportSheetProps) {
         className="no-print"
         style={{ position: "absolute", left: -99999, top: 0, width: `${contentWidthMm}mm`, visibility: "hidden" }}
       >
-        <div className="rpt-header">{showHeader && <PrintHeader headerUrl={props.headerUrl} lab={props.lab} />}</div>
+        <div className="rpt-header">
+          {showHeader && <PrintHeader headerUrl={props.headerUrl} lab={props.lab} />}
+          <ReportPageTop layout={props.layout} />
+        </div>
         <div className="rpt-footer">
-          {/* Running footer, cloned onto every page — signatures included. */}
-          <ReportSignatures signatories={props.signatories ?? []} marginXMm={0} />
+          {/* Running footer, cloned onto every page. */}
+          <ReportPageBottom layout={props.layout} signatories={props.signatories} />
           <div className="rpt-pageno" style={{ textAlign: "center", fontSize: 10, fontStyle: "italic", color: "#647067", marginBottom: "1mm" }} />
           {showFooter && <PrintFooter footerUrl={props.footerUrl} lab={props.lab} />}
         </div>
         <div className="rpt-content">
-          <ReportBody cal={props.cal} patient={props.patient} visit={props.visit} entries={props.entries} images={props.images} idBarcodeUrl={props.idBarcodeUrl} qrDataUrl={props.qrDataUrl} publicUrl={props.publicUrl} />
+          <ReportBody cal={props.cal} patient={props.patient} visit={props.visit} entries={props.entries} images={props.images} signatories={props.signatories} layout={props.layout} idBarcodeUrl={props.idBarcodeUrl} qrDataUrl={props.qrDataUrl} publicUrl={props.publicUrl} />
         </div>
         {!!props.images?.length && (
           <div className="rpt-images">

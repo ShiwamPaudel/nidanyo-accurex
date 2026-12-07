@@ -11,7 +11,8 @@ import { setServerCalendar } from "@/lib/datetime";
 const COOKIE_NAME = "nidanyo_session";
 const SESSION_DAYS = 7;
 
-function secret() {
+/** Also signs patient-portal tokens (lib/portal.ts), under their own audience. */
+export function secret() {
   const s = process.env.SESSION_SECRET;
   if (!s || s.length < 16) {
     // Fail closed in production; allow a dev fallback so first boot works.

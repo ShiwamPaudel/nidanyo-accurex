@@ -8,11 +8,12 @@ import { authorize } from "@/lib/auth/guard";
 import { PERMISSIONS } from "@/lib/rbac/permissions";
 import { hashPassword } from "@/lib/crypto";
 import { storage } from "@/lib/storage";
+import { newPortalKey } from "@/lib/portal";
 import { sendSms } from "@/lib/sms";
 import { sendEmail } from "@/lib/email";
 import { ActionResult, ok, fail, run } from "@/lib/action";
 import { audit } from "@/lib/audit";
-import { labProfileSchema, userSchema, paymentModeSchema, type LabProfileInput, type UserInput } from "@/lib/validators/settings";
+import { labProfileSchema, userSchema, paymentModeSchema, reportTextSchema, signatureSettingsSchema, type LabProfileInput, type UserInput, type ReportTextInput, type SignatureSettingsInput } from "@/lib/validators/settings";
 import { ALL_PERMISSIONS, type PermissionKey } from "@/lib/rbac/permissions";
 
 function fe(issues: { path: (string | number)[]; message: string }[]) {
@@ -92,13 +93,49 @@ export async function removeLabAsset(id: string): Promise<ActionResult> {
   });
 }
 
+/** The admin's own text on reports (Settings → Report Text). */
+export async function saveReportText(input: ReportTextInput): Promise<ActionResult> {
+  return run(async () => {
+    const user = await authorize(PERMISSIONS.SETTINGS_MANAGE);
+    const parsed = reportTextSchema.safeParse(input);
+    if (!parsed.success) return fail("One of the texts is too long.", fe(parsed.error.issues));
+    const d = parsed.data;
+    await db
+      .update(labSettings)
+      .set({
+        reportTextTop: d.textTop || null,
+        reportTextBottom: d.textBottom || null,
+        reportTextEnd: d.textEnd || null,
+        reportTextAfterSignature: d.textAfterSignature || null,
+        updatedBy: user.id,
+      })
+      .where(eq(labSettings.labId, user.labId));
+    await audit(user, "settings.report_text", { entity: "lab", entityId: user.labId, summary: "Updated the text on reports" });
+    revalidatePath("/settings/report-text");
+    return ok(undefined, "Report text saved");
+  });
+}
+
+/** How reports are signed (Settings → Report Signatures). */
+export async function saveSignatureSettings(input: SignatureSettingsInput): Promise<ActionResult> {
+  return run(async () => {
+    const user = await authorize(PERMISSIONS.SETTINGS_MANAGE);
+    const parsed = signatureSettingsSchema.safeParse(input);
+    if (!parsed.success) return fail("Please check the form.");
+    await db
+      .update(labSettings)
+      .set({ signatureMode: parsed.data.mode, signaturePlacement: parsed.data.placement, updatedBy: user.id })
+      .where(eq(labSettings.labId, user.labId));
+    await audit(user, "settings.signatures", { entity: "lab", entityId: user.labId, summary: `Report signatures: ${parsed.data.mode}, ${parsed.data.placement}` });
+    revalidatePath("/settings/report-signatories");
+    return ok(undefined, "Signature settings saved");
+  });
+}
+
 /**
- * Create or update a report signatory (admin-managed signature block shown at
- * the end of reports). Accepts an optional image file — required when creating,
- * kept as-is on update when omitted.
- *
- * Which of these a report carries is decided by the approver at approval time
- * (see `approveVisit`), so every active block is simply offered there.
+ * Create or update a report signatory (a signature block for reports). Accepts
+ * an optional image file — required when creating, kept as-is on update when
+ * omitted. Which reports carry it: see `report-signatories.ts`.
  */
 export async function saveReportSignatory(formData: FormData): Promise<ActionResult> {
   return run(async () => {
@@ -106,8 +143,12 @@ export async function saveReportSignatory(formData: FormData): Promise<ActionRes
     const id = (formData.get("id") as string) || null;
     const name = String(formData.get("name") || "").trim();
     const description = String(formData.get("description") || "").trim() || null;
+    const registrationNo = String(formData.get("registrationNo") || "").trim() || null;
+    const allReports = formData.get("allReports") === "1";
+    const departmentIds = allReports ? null : formData.getAll("departmentIds").map(String);
     const file = formData.get("file") as File | null;
     if (name.length < 2) return fail("Please enter the signatory's name.", { name: "Name is required" });
+    if (departmentIds?.length === 0) return fail("Choose at least one department, or print it on every report.");
 
     // `userId` is the retired staff-link, kept only so reports approved before
     // signatures were chosen at approval still resolve the way they did then.
@@ -139,6 +180,9 @@ export async function saveReportSignatory(formData: FormData): Promise<ActionRes
         .set({
           name,
           description,
+          registrationNo,
+          allReports,
+          departmentIds,
           ...(userId === undefined ? {} : { userId }),
           ...(stored ? { storageKey: stored.key, url: stored.url, mimeType: stored.mime } : {}),
           updatedBy: user.id,
@@ -154,6 +198,9 @@ export async function saveReportSignatory(formData: FormData): Promise<ActionRes
         userId: userId ?? null,
         name,
         description,
+        registrationNo,
+        allReports,
+        departmentIds,
         storageKey: stored.key,
         url: stored.url,
         mimeType: stored.mime,
@@ -338,5 +385,20 @@ export async function saveLabelConfig(input: Record<string, unknown>): Promise<A
     await audit(user, "settings.labels", { summary: `Labels: ${cfg.widthMm}×${cfg.heightMm} mm, ${cfg.printMode}${cfg.printMode === "bridge" ? ` (${cfg.language.toUpperCase()})` : ""}` });
     revalidatePath("/settings/labels");
     return ok(undefined, "Label settings saved");
+  });
+}
+
+/** Turn the patient portal API on with a new key (any earlier key stops working), or off. */
+export async function setPortalKey(on: boolean): Promise<ActionResult<{ key: string | null }>> {
+  return run(async () => {
+    const user = await authorize(PERMISSIONS.SETTINGS_MANAGE);
+    const k = on ? newPortalKey() : null;
+    await db
+      .update(labSettings)
+      .set({ portalKeyHash: k?.hash ?? null, portalKeyHint: k?.hint ?? null, updatedBy: user.id })
+      .where(eq(labSettings.labId, user.labId));
+    await audit(user, on ? "portal.key_create" : "portal.key_revoke", { entity: "lab", entityId: user.labId, summary: on ? "Created a patient portal key" : "Turned the patient portal off" });
+    revalidatePath("/settings/patient-portal");
+    return ok({ key: k?.key ?? null }, on ? "Key created" : "Patient portal turned off");
   });
 }

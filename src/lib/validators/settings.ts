@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { REPORT_TEXT_LIMITS as L } from "@/lib/report-layout";
 
 export const labProfileSchema = z.object({
   name: z.string().trim().min(2, "Lab name is required").max(160),
@@ -35,3 +36,17 @@ export const paymentModeSchema = z.object({
   name: z.string().trim().min(1, "Name is required").max(60),
   category: z.enum(["cash", "digital", "card", "bank", "other"]).default("other"),
 });
+
+export const reportTextSchema = z.object({
+  textTop: z.string().trim().max(L.textTop),
+  textBottom: z.string().trim().max(L.textBottom),
+  textEnd: z.string().trim().max(L.textEnd),
+  textAfterSignature: z.string().trim().max(L.textAfterSignature),
+});
+export type ReportTextInput = z.infer<typeof reportTextSchema>;
+
+export const signatureSettingsSchema = z.object({
+  mode: z.enum(["approver", "fixed", "department"]),
+  placement: z.enum(["every_page", "end"]),
+});
+export type SignatureSettingsInput = z.infer<typeof signatureSettingsSchema>;

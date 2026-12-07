@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ArrowLeft, UserRound, AlertTriangle } from "lucide-react";
 import { requirePermission, hasPermission } from "@/lib/auth/guard";
 import { PERMISSIONS } from "@/lib/rbac/permissions";
-import { getVisitForApproval, listSignatoriesForApproval } from "@/lib/queries/approval";
+import { getVisitForApproval, getSigningPlan } from "@/lib/queries/approval";
 import { getVisitImages } from "@/lib/queries/report-images";
 import { ReportImages } from "@/components/report-images";
 import { PageHeader } from "@/components/ui/page";
@@ -13,16 +13,16 @@ import { Badge } from "@/components/ui/badge";
 import { StatusChip } from "@/components/ui/status-chip";
 import { cn, ageLabel, money } from "@/lib/utils";
 import { flagSymbol, type ResultFlag } from "@/lib/result-flags";
-import { ApprovalActions, ApprovalProvider, SignaturePicker } from "./approval-actions";
+import { ApprovalActions, ApprovalProvider, SignatureList, SignaturePicker } from "./approval-actions";
 
 export const metadata = { title: "Review results" };
 
 export default async function ApprovalReviewPage({ params }: { params: Promise<{ visitId: string }> }) {
   const user = await requirePermission(PERMISSIONS.APPROVAL_VIEW);
   const { visitId } = await params;
-  const [data, signatories, images] = await Promise.all([
+  const [data, signing, images] = await Promise.all([
     getVisitForApproval(user.labId, visitId),
-    listSignatoriesForApproval(user.labId),
+    getSigningPlan(user.labId, visitId),
     getVisitImages(user.labId, visitId),
   ]);
   if (!data) notFound();
@@ -31,7 +31,7 @@ export default async function ApprovalReviewPage({ params }: { params: Promise<{
   const hasSubmitted = entries.some((e) => e.entry.status === "submitted");
 
   return (
-    <ApprovalProvider>
+    <ApprovalProvider pick={signing.pick} blocked={signing.unsigned.length > 0}>
       <PageHeader
         title={`Review · ${visit.code}`}
         description={`${patient?.fullName} · ${patient?.code} · ${patient?.gender}, ${ageLabel(patient?.ageValue, patient?.ageUnit)}`}
@@ -49,8 +49,9 @@ export default async function ApprovalReviewPage({ params }: { params: Promise<{
         </div>
       )}
 
-      {/* Signatures first: the approver chooses them before anything can be signed. */}
-      {hasSubmitted && <SignaturePicker signatories={signatories} />}
+      {/* Signatures first: the approver sees or chooses them before anything can be signed. */}
+      {hasSubmitted &&
+        (signing.pick ? <SignaturePicker signatories={signing.options} /> : <SignatureList signatories={signing.options} unsigned={signing.unsigned} />)}
 
       <Card className="mb-4">
         <CardContent className="flex items-center gap-3 pt-5">

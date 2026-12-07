@@ -27,10 +27,10 @@ export function StatCard({
   href?: string;
 }) {
   const inner = (
-    <div className="flex items-start justify-between gap-3 rounded-xl border border-border bg-card p-5 shadow-card transition-shadow hover:shadow-lift">
+    <div className={cn("flex h-full items-start justify-between gap-3 rounded-xl border border-border bg-card p-5 shadow-card", href && "transition-shadow hover:shadow-lift")}>
       <div className="min-w-0 space-y-1">
         <p className="text-sm font-medium text-muted-foreground">{label}</p>
-        <p className="truncate text-2xl font-bold tracking-tight tabular">{value}</p>
+        <p className="truncate text-2xl font-bold tracking-tight">{value}</p>
         {sub && <p className="text-xs text-muted-foreground">{sub}</p>}
       </div>
       {Icon && (
@@ -40,6 +40,6 @@ export function StatCard({
       )}
     </div>
   );
-  if (href) return <Link href={href}>{inner}</Link>;
+  if (href) return <Link href={href} className="block h-full">{inner}</Link>;
   return inner;
 }

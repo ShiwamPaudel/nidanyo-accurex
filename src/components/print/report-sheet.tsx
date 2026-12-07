@@ -4,6 +4,8 @@ import { flagSymbol, type ResultFlag } from "@/lib/result-flags";
 import { ageLabel } from "@/lib/utils";
 import { fmtDateTime, type CalendarSystem } from "@/lib/datetime";
 import { splitCultureRows } from "@/lib/special-results";
+import { cn } from "@/lib/utils";
+import type { ReportLayout } from "@/lib/report-layout";
 
 export interface ReportValue {
   id: string;
@@ -41,11 +43,14 @@ export interface ReportEntry {
   kind?: "culture" | "histopathology" | null;
 }
 
-/** Admin-managed signatory shown at the end of the report. */
+/** Admin-managed signature block. */
 export interface ReportSignatory {
   id: string;
   name: string;
+  /** Designation. */
   description: string | null;
+  /** NHPC / NMC number, as typed. */
+  registrationNo?: string | null;
   url: string;
 }
 
@@ -86,8 +91,9 @@ export interface ReportSheetProps {
   entries: ReportEntry[];
   /** Printed after the results, starting on a new page. */
   images?: ReportImage[];
-  /** Admin-managed signatories rendered at the end of the report (last page). */
   signatories?: ReportSignatory[];
+  /** The admin's own text, and whether signatures print on every page or at the end. */
+  layout?: ReportLayout;
   /**
    * Code 128 barcode of the patient ID (PNG data URL), shown top-right of the
    * report — the same symbology the sample labels carry, so one scanner pulls
@@ -106,6 +112,8 @@ export interface ReportSheetProps {
   pendingNote?: string | null;
 }
 
+const DEFAULT_LAYOUT: ReportLayout = { signaturePlacement: "every_page" };
+
 /** A4 final report. Header/footer come from uploaded assets; nothing is hard-coded. */
 export function ReportSheet({
   lab,
@@ -122,6 +130,7 @@ export function ReportSheet({
   entries,
   images = [],
   signatories = [],
+  layout = DEFAULT_LAYOUT,
   idBarcodeUrl,
   qrDataUrl,
   publicUrl,
@@ -153,15 +162,18 @@ export function ReportSheet({
               <div style={{ minHeight: `${marginTopMm}mm` }}>
                 {showHeader ? <PrintHeader headerUrl={headerUrl} lab={lab} /> : null}
               </div>
+              <div style={{ padding: `0 ${marginXMm}mm` }}>
+                <ReportPageTop layout={layout} />
+              </div>
             </td>
           </tr>
         </thead>
         <tfoot className="table-footer-group">
           <tr>
             <td style={{ padding: 0 }}>
-              {/* Signatures sit inside the repeating footer, so they print at the
-                  foot of every page rather than only the last. */}
-              <ReportSignatures signatories={signatories} marginXMm={marginXMm} />
+              <div style={{ padding: `0 ${marginXMm}mm` }}>
+                <ReportPageBottom layout={layout} signatories={signatories} />
+              </div>
               {/* Reserve the BOTTOM margin here — this used to reuse marginTopMm,
                   so the configured bottom margin never had any effect. */}
               <div style={{ minHeight: `${marginBottomMm}mm` }}>
@@ -173,7 +185,7 @@ export function ReportSheet({
         <tbody>
           <tr>
             <td style={{ padding: `3mm ${marginXMm}mm` }}>
-              <ReportBody cal={cal} patient={patient} visit={visit} entries={entries} images={images} idBarcodeUrl={idBarcodeUrl} qrDataUrl={qrDataUrl} publicUrl={publicUrl} pendingNote={pendingNote} />
+              <ReportBody cal={cal} patient={patient} visit={visit} entries={entries} images={images} signatories={signatories} layout={layout} idBarcodeUrl={idBarcodeUrl} qrDataUrl={qrDataUrl} publicUrl={publicUrl} pendingNote={pendingNote} />
             </td>
           </tr>
           {images.map((img, i) => (
@@ -189,14 +201,14 @@ export function ReportSheet({
   );
 }
 
-export type ReportBodyProps = Pick<ReportSheetProps, "cal" | "patient" | "visit" | "entries" | "images" | "idBarcodeUrl" | "qrDataUrl" | "publicUrl" | "pendingNote">;
+export type ReportBodyProps = Pick<ReportSheetProps, "cal" | "patient" | "visit" | "entries" | "images" | "signatories" | "layout" | "idBarcodeUrl" | "qrDataUrl" | "publicUrl" | "pendingNote">;
 
 /**
  * The printable content of a report (everything between the letterhead header
  * and footer). Shared by the table-based ReportSheet and the paged.js print
  * view so both render identical content.
  */
-export function ReportBody({ cal, patient, visit, entries, images = [], idBarcodeUrl, qrDataUrl, publicUrl, pendingNote }: ReportBodyProps) {
+export function ReportBody({ cal, patient, visit, entries, images = [], signatories = [], layout = DEFAULT_LAYOUT, idBarcodeUrl, qrDataUrl, publicUrl, pendingNote }: ReportBodyProps) {
   // Group entries by department for clean sectioning.
   const byDept = new Map<string, ReportEntry[]>();
   for (const e of entries) {
@@ -373,9 +385,13 @@ export function ReportBody({ cal, patient, visit, entries, images = [], idBarcod
         </div>
       )}
 
+      {layout.signaturePlacement === "end" && <ReportSignatures signatories={signatories} textAfter={layout.textAfterSignature} className="mt-10" />}
+
       <p className="mt-3 text-center text-[10px] italic text-[#647067]">
         ** {images.length > 0 ? `End of results · ${images.length} image${images.length === 1 ? "" : "s"} on the next page` : "End of report"} ** · Flags: L Low · H High · LL/HH Critical. Please correlate clinically.
       </p>
+
+      <ReportText text={layout.textEnd} className="mt-3 text-[11.5px] leading-snug" />
 
       {/* Verification QR */}
       {qrDataUrl && (
@@ -414,44 +430,54 @@ export function ReportImageBlock({ image, patient, visit }: { image: ReportImage
   );
 }
 
-/**
- * The signature row, printed at the foot of EVERY page.
- *
- * It lives in the letterhead table's `<tfoot>` (and in the paged.js running
- * footer), not in the report body, because a table-footer-group is what the
- * browser repeats on each printed page — the same mechanism that already
- * repeats the letterhead footer. Putting it in the body would print it once,
- * on the last page only.
- *
- * Which blocks appear is decided server-side by `pickReportSignatoriesForVisit`
- * from the approver's selection. Two blocks are pushed to opposite edges so
- * they read as "performed by | approved by"; three or more space out evenly.
+/** Text the admin wrote, with its line breaks. Nothing when there is none. */
+function ReportText({ text, className }: { text?: string | null; className?: string }) {
+  if (!text?.trim()) return null;
+  return <div className={cn("whitespace-pre-line break-words", className)}>{text.trim()}</div>;
+}
+
+/*
+ * Top and bottom of every page. They live in the letterhead table's thead and
+ * tfoot (and the paged.js running header and footer), because those are what
+ * the browser repeats on each printed page.
  */
-export function ReportSignatures({
-  signatories,
-  marginXMm = 12,
-}: {
-  signatories: ReportSignatory[];
-  marginXMm?: number;
-}) {
+export function ReportPageTop({ layout = DEFAULT_LAYOUT }: Pick<ReportSheetProps, "layout">) {
+  return <ReportText text={layout.textTop} className="pt-1.5 text-center text-[11px] leading-snug" />;
+}
+
+export function ReportPageBottom({ layout = DEFAULT_LAYOUT, signatories = [] }: Pick<ReportSheetProps, "layout" | "signatories">) {
+  return (
+    <>
+      {layout.signaturePlacement === "every_page" && <ReportSignatures signatories={signatories} textAfter={layout.textAfterSignature} className="mt-4" />}
+      <ReportText text={layout.textBottom} className="py-1 text-center text-[10.5px] leading-snug" />
+    </>
+  );
+}
+
+/**
+ * The signatures, with the admin's "after the signature" text under them.
+ * Which blocks appear is decided by `pickReportSignatories`. Two are pushed to
+ * opposite edges so they read as "performed by | approved by"; three or more
+ * space out evenly, and wrap when several departments sign.
+ */
+function ReportSignatures({ signatories, textAfter, className }: { signatories: ReportSignatory[]; textAfter?: string | null; className?: string }) {
   if (signatories.length === 0) return null;
   return (
-    <div
-      className={`mt-4 flex items-end gap-6 break-inside-avoid ${
-        signatories.length <= 2 ? "justify-between px-4" : "justify-around"
-      }`}
-      style={{ paddingLeft: `${marginXMm}mm`, paddingRight: `${marginXMm}mm` }}
-    >
-      {signatories.map((s) => (
-        <div key={s.id} className="text-center text-[12px]">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={s.url} alt="" className="mx-auto mb-1 h-12 object-contain" />
-          <div className="border-t border-[#0E1B14] px-6 pt-1">
-            <p className="font-semibold">{s.name}</p>
-            {s.description && <p className="whitespace-pre-line text-[11px] text-[#647067]">{s.description}</p>}
+    <div className={cn("break-inside-avoid", className)}>
+      <div className={cn("flex flex-wrap items-end gap-x-4 gap-y-2", signatories.length <= 2 ? "justify-between px-4" : "justify-around")}>
+        {signatories.map((s) => (
+          <div key={s.id} className="min-w-[42mm] max-w-[58mm] text-center text-[12px] leading-tight">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={s.url} alt="" className="mx-auto mb-1 h-12 object-contain" />
+            <div className="border-t border-[#0E1B14] px-2 pt-1">
+              <p className="font-semibold">{s.name}</p>
+              {s.description && <p className="whitespace-pre-line text-[11px] text-[#475467]">{s.description}</p>}
+              {s.registrationNo && <p className="text-[11px] text-[#475467]">{s.registrationNo}</p>}
+            </div>
           </div>
-        </div>
-      ))}
+        ))}
+      </div>
+      <ReportText text={textAfter} className="pt-1.5 text-[10.5px] leading-snug" />
     </div>
   );
 }

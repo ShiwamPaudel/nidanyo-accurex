@@ -23,7 +23,7 @@
 
 | Screen | Purpose and main rules |
 |---|---|
-| Dashboard | Today's numbers (live) and charts (refreshed at most every 15 min) |
+| Dashboard | Built from each person's permissions. Amounts of money show only with Financial Reports or Transactions permission (admin, accounts); the front desk gets counts. Tiles live, charts at most 15 min old |
 | Patients | Search, history |
 | Visits & Billing, Dues | Discounts, part payment, due collection (a discount can be given while collecting). A dispatched visit can't be cancelled |
 | Home Collection | Bill first, then assign a collector. Cancelling a visit cancels a job that hasn't drawn blood |
@@ -45,6 +45,16 @@ Installable (PWA). Field collectors land here and see only their own jobs: direc
 ## Notifications
 
 Web push, all defined in `src/lib/notify.ts`: new/changed/cancelled collection, extra-test request and answer, samples arriving, recollection, urgent visit, approval needed, critical result, sent back, report ready, QC failed, low stock. Each user turns them on per device in Profile. iPhones need the app added to the home screen first.
+
+## Report text and signatures (Settings, added 7 Dec 2026)
+
+- **Report Text:** top of every page, bottom of every page, after the signatures, end of the report.
+- **Report Signatures:** print on every page or only at the end. Chosen *by department* (the department's signature plus any set to every report), *same on every report*, or *at approval* (default, as before). Each has image, name, designation, NHPC/NMC number, printed under a line.
+- By department and same-on-every-report are stored per test when it is approved, so later changes don't alter past reports. Approval is refused if a department has no signature. At most 3 print.
+
+## Patient portal connection (added 7 Dec 2026)
+
+The portal itself is not built. `/api/portal/v1` lets one sign patients in and list reports. Off until an admin creates a key in Settings → Patient Portal. Guide: `docs/patient-portal-api.md`.
 
 ## Graph images on reports (added 7 Dec 2026)
 

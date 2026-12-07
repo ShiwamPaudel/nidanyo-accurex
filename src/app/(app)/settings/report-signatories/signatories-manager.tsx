@@ -9,16 +9,23 @@ import { Input, Textarea, Field } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/feedback";
+import { cn } from "@/lib/utils";
+import type { SignatureMode } from "@/lib/report-signatories";
 import { saveReportSignatory, removeReportSignatory, reorderReportSignatories } from "@/lib/actions/settings-actions";
 
 export interface SignatoryItem {
   id: string;
   name: string;
   description: string | null;
+  registrationNo: string | null;
   url: string;
+  allReports: boolean;
+  departmentIds: string[];
 }
 
-export function SignatoriesManager({ items }: { items: SignatoryItem[] }) {
+type Department = { id: string; name: string };
+
+export function SignatoriesManager({ items, departments, mode }: { items: SignatoryItem[]; departments: Department[]; mode: SignatureMode }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<SignatoryItem | null>(null);
@@ -28,7 +35,7 @@ export function SignatoriesManager({ items }: { items: SignatoryItem[] }) {
   function openEdit(it: SignatoryItem) { setEditing(it); setOpen(true); }
 
   function remove(it: SignatoryItem) {
-    if (!confirm(`Remove ${it.name} from report signatories?`)) return;
+    if (!confirm(`Remove ${it.name}'s signature? It will also disappear from reports already approved with it.`)) return;
     start(async () => {
       const r = await removeReportSignatory(it.id);
       r.ok ? toast.success(r.message ?? "Removed") : toast.error(r.error);
@@ -47,20 +54,21 @@ export function SignatoriesManager({ items }: { items: SignatoryItem[] }) {
     });
   }
 
+  const printsOn = (it: SignatoryItem) =>
+    it.allReports ? "Every report" : departments.filter((d) => it.departmentIds.includes(d.id)).map((d) => d.name).join(", ") || "No department";
+
   return (
     <div className="space-y-4">
-      <div className="flex items-start justify-between gap-4">
-        <p className="text-sm text-muted-foreground">
-          The signature blocks available when approving results. Add each signatory&rsquo;s signature image with their
-          name and designation. At approval the pathologist <strong>picks up to three of these</strong>, and only the
-          chosen ones print at the end of that report and on the patient&rsquo;s online copy — so what appears is decided
-          per report, not fixed here. The order below is the order they are offered in.
-        </p>
-        <Button onClick={openNew} className="shrink-0"><Plus className="size-4" /> Add signatory</Button>
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <h2 className="font-semibold">Signatures</h2>
+          <p className="text-sm text-muted-foreground">They print left to right in this order.</p>
+        </div>
+        <Button onClick={openNew} className="shrink-0"><Plus className="size-4" /> Add signature</Button>
       </div>
 
       {items.length === 0 ? (
-        <EmptyState title="No report signatories" description="Add the people who sign off reports (e.g. Consultant Pathologist, Lab Director)." />
+        <EmptyState title="No signatures yet" description="Add the people who sign off reports (e.g. Consultant Pathologist, Lab Director)." />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {items.map((it, idx) => (
@@ -71,7 +79,12 @@ export function SignatoriesManager({ items }: { items: SignatoryItem[] }) {
                   <img src={it.url} alt="" className="max-h-full max-w-full object-contain" />
                 </div>
                 <p className="font-semibold">{it.name}</p>
-                <p className="text-xs text-muted-foreground">{it.description ?? "—"}</p>
+                <p className="whitespace-pre-line text-xs text-muted-foreground">{[it.description, it.registrationNo].filter(Boolean).join("\n") || "—"}</p>
+                {mode !== "approver" && (
+                  <p className={cn("mt-2 text-xs font-medium", mode === "fixed" && !it.allReports ? "text-muted-foreground line-through" : "text-brand-700")}>
+                    {printsOn(it)}
+                  </p>
+                )}
                 <div className="mt-3 flex items-center justify-between">
                   <div className="flex items-center gap-1">
                     <Button variant="ghost" size="icon-sm" disabled={idx === 0 || pending} onClick={() => move(idx, -1)} aria-label="Move left"><ArrowLeft className="size-4" /></Button>
@@ -88,17 +101,20 @@ export function SignatoriesManager({ items }: { items: SignatoryItem[] }) {
         </div>
       )}
 
-      {open && <SignatoryForm initial={editing} onClose={() => setOpen(false)} />}
+      {open && <SignatoryForm initial={editing} departments={departments} mode={mode} onClose={() => setOpen(false)} />}
     </div>
   );
 }
 
-function SignatoryForm({ initial, onClose }: { initial: SignatoryItem | null; onClose: () => void }) {
+function SignatoryForm({ initial, departments, mode, onClose }: { initial: SignatoryItem | null; departments: Department[]; mode: SignatureMode; onClose: () => void }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const inputRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState(initial?.name ?? "");
   const [description, setDescription] = useState(initial?.description ?? "");
+  const [registrationNo, setRegistrationNo] = useState(initial?.registrationNo ?? "");
+  const [allReports, setAllReports] = useState(initial?.allReports ?? true);
+  const [departmentIds, setDepartmentIds] = useState<string[]>(initial?.departmentIds ?? []);
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(initial?.url ?? null);
 
@@ -113,10 +129,14 @@ function SignatoryForm({ initial, onClose }: { initial: SignatoryItem | null; on
   function submit() {
     if (name.trim().length < 2) return toast.error("Please enter the signatory's name");
     if (!initial && !file) return toast.error("Please choose a signature image");
+    if (!allReports && departmentIds.length === 0) return toast.error("Choose at least one department");
     const fd = new FormData();
     if (initial) fd.set("id", initial.id);
     fd.set("name", name);
     fd.set("description", description);
+    fd.set("registrationNo", registrationNo);
+    fd.set("allReports", allReports ? "1" : "0");
+    departmentIds.forEach((d) => fd.append("departmentIds", d));
     if (file) fd.set("file", file);
     start(async () => {
       const r = await saveReportSignatory(fd);
@@ -126,7 +146,7 @@ function SignatoryForm({ initial, onClose }: { initial: SignatoryItem | null; on
   }
 
   return (
-    <Modal open onClose={onClose} title={`${initial ? "Edit" : "Add"} signatory`} size="sm"
+    <Modal open onClose={onClose} title={`${initial ? "Edit" : "Add"} signature`} size="sm"
       footer={<><Button variant="outline" onClick={onClose} disabled={pending}>Cancel</Button><Button onClick={submit} loading={pending}>Save</Button></>}>
       <div className="space-y-3">
         <Field label="Signature image" required={!initial} hint="Transparent PNG recommended">
@@ -144,7 +164,35 @@ function SignatoryForm({ initial, onClose }: { initial: SignatoryItem | null; on
           </div>
         </Field>
         <Field label="Name" required><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Dr. A. Sharma" autoFocus /></Field>
-        <Field label="Description" hint="Designation / qualification shown under the name"><Textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder="MD, Consultant Pathologist" rows={2} /></Field>
+        <Field label="Designation"><Textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder="MD, Consultant Pathologist" rows={2} className="min-h-0" /></Field>
+        <Field label="NHPC / NMC number" hint="Printed exactly as typed"><Input value={registrationNo} onChange={(e) => setRegistrationNo(e.target.value)} placeholder="NMC No. 12345" maxLength={60} /></Field>
+        <fieldset className="space-y-2">
+          <legend className="mb-1.5 text-sm font-medium">Print on</legend>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="radio" name="scope" checked={allReports} onChange={() => setAllReports(true)} className="size-4 accent-[#075323]" /> Every report
+          </label>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="radio" name="scope" checked={!allReports} onChange={() => setAllReports(false)} className="size-4 accent-[#075323]" /> Only reports with tests from these departments
+          </label>
+          {!allReports && (
+            <div className="grid grid-cols-2 gap-1.5 pl-6">
+              {departments.map((d) => (
+                <label key={d.id} className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={departmentIds.includes(d.id)}
+                    onChange={(e) => setDepartmentIds((ids) => (e.target.checked ? [...ids, d.id] : ids.filter((x) => x !== d.id)))}
+                    className="size-4 rounded border-border accent-[#075323]"
+                  />
+                  {d.name}
+                </label>
+              ))}
+            </div>
+          )}
+          {mode !== "department" && !allReports && (
+            <p className="text-xs text-amber-700">Departments only count when “How reports are signed” is set to “By department”.</p>
+          )}
+        </fieldset>
       </div>
     </Modal>
   );

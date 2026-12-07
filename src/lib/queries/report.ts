@@ -14,11 +14,12 @@ import {
   visitTests,
   testGroupItems,
   reportImages,
+  resultApprovals,
 } from "@/db/schema";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { getLab, getLabAsset } from "@/lib/queries/lab";
 import { compareEntries, type OrderableEntry } from "@/lib/report-order";
-import { pickReportSignatoriesForVisit } from "@/lib/report-signatories";
+import { pickReportSignatories } from "@/lib/report-signatories";
 import { reportImageUrl } from "@/lib/report-images";
 
 /**
@@ -105,14 +106,23 @@ export async function getReportData(labId: string, visitId: string, onlyEntryIds
   };
   entries.sort((a, b) => compareEntries(orderKey(a), orderKey(b)));
 
-  // Report signatories — the blocks the approver selected when signing this
-  // visit, in the order they picked them. See `pickReportSignatoriesForVisit`.
+  // Report signatories — see `report-signatories.ts` for which ones print.
   const signatoryRows = await db
     .select()
     .from(reportSignatories)
     .where(and(eq(reportSignatories.labId, labId), eq(reportSignatories.isActive, true)))
     .orderBy(asc(reportSignatories.displayOrder), asc(reportSignatories.createdAt));
-  const signatories = pickReportSignatoriesForVisit(signatoryRows, visit);
+  const approvalRows =
+    !visit.reportSignatoryIds?.length && entryIds.length
+      ? await db
+          .select({ entryId: resultApprovals.resultEntryId, signatoryIds: resultApprovals.signatoryIds })
+          .from(resultApprovals)
+          .where(and(inArray(resultApprovals.resultEntryId, entryIds), eq(resultApprovals.action, "approved")))
+          .orderBy(asc(resultApprovals.createdAt))
+      : [];
+  // A test approved again after a correction: the latest approval counts.
+  const signatoriesByEntry = new Map(approvalRows.map((a) => [a.entryId, a.signatoryIds]));
+  const signatories = pickReportSignatories(signatoryRows, visit, [...signatoriesByEntry.values()]);
 
   const { lab, settings } = await getLab(labId);
   const [headerAsset, footerAsset] = await Promise.all([

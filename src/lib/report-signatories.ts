@@ -1,98 +1,81 @@
 /**
- * LEGACY rule — which signature blocks appear on a report that was approved
- * before the approver chose them explicitly.
+ * Which signature blocks a report prints.
  *
- * A lab with several technicians does not want all of their signatures on every
- * report — it wants the one who actually handled the visit, next to the
- * pathologist. So a signatory row is one of two kinds:
+ * The lab chooses how (Settings → Report Signatures):
+ *   • approver   — whoever approves picks them; stored on the visit.
+ *   • fixed      — every block marked "every report".
+ *   • department — those, plus the blocks of the departments on the report.
  *
- *   • **staff-specific** (`userId` set) — printed only on reports for visits
- *     that this staff member registered (`visits.createdBy`).
- *   • **lab-wide** (`userId` null) — printed on every report. This is the
- *     pathologist / lab director block.
- *
- * The staff-specific match is emitted first so it lands on the LEFT of the
- * signature row, with the lab-wide block(s) to its right.
- *
- * Superseded by `visits.reportSignatoryIds`, which records the signatures the
- * approver actually selected. This is kept only so that visits approved before
- * that existed keep printing exactly what they printed then — a report already
- * handed to a patient must never change retroactively. New approvals never
- * reach this function; see `pickReportSignatoriesForVisit`.
+ * In the last two, each test's signatures are worked out when it is approved
+ * and stored with that approval (result_approvals.signatory_ids). The report
+ * prints the union for the tests it shows, so a report already handed out
+ * doesn't change when the settings do, and printing only some of the tests
+ * prints only their signatures.
  */
 
-/** Most signature blocks a single report can carry. */
+/** Most signature blocks an approver can pick for one report. */
 export const MAX_REPORT_SIGNATORIES = 3;
+
+export type SignatureMode = "approver" | "fixed" | "department";
+export type SignaturePlacement = "every_page" | "end";
 
 export interface SignatoryRow {
   id: string;
   userId: string | null;
   name: string;
   description: string | null;
+  registrationNo: string | null;
   url: string;
   displayOrder: number;
+  allReports: boolean;
+  departmentIds: string[] | null;
 }
 
-export interface PickedSignatory {
-  id: string;
-  name: string;
-  description: string | null;
-  url: string;
+export type PickedSignatory = Pick<SignatoryRow, "id" | "name" | "description" | "registrationNo" | "url">;
+
+const strip = ({ id, name, description, registrationNo, url }: SignatoryRow): PickedSignatory => ({ id, name, description, registrationNo, url });
+
+/** The blocks that sign a test of this department, when they aren't picked at approval. */
+export function signatoriesForDepartment<T extends Pick<SignatoryRow, "allReports" | "departmentIds">>(
+  rows: T[],
+  mode: "fixed" | "department",
+  departmentId: string | null,
+): T[] {
+  return rows.filter((r) => r.allReports || (mode === "department" && !!departmentId && !!r.departmentIds?.includes(departmentId)));
 }
 
 /**
- * @param rows        Active signatories for the lab, already sorted by displayOrder.
- * @param createdById `visits.createdBy` — who registered the visit. Null on
- *                    legacy visits recorded before the column was populated.
+ * LEGACY rule, for visits approved before signatures were recorded at approval:
+ * lab-wide blocks, plus the block linked to the staff member who registered the
+ * visit (`userId`), first.
  */
-export function pickReportSignatories(
-  rows: SignatoryRow[],
-  createdById: string | null | undefined,
-): PickedSignatory[] {
-  const strip = ({ id, name, description, url }: SignatoryRow): PickedSignatory => ({
-    id,
-    name,
-    description,
-    url,
-  });
-
+function legacySignatories(rows: SignatoryRow[], createdById: string | null | undefined): PickedSignatory[] {
   const labWide = rows.filter((r) => !r.userId);
-
-  // No staff-specific blocks configured at all → the lab has not opted into
-  // per-technician signatures, so behave exactly as before: print every active
-  // block in configured order.
   if (labWide.length === rows.length) return rows.map(strip);
-
-  // Only the block belonging to the person who registered THIS visit. If they
-  // have none (a receptionist registered it, or the visit predates the column),
-  // no staff signature is printed — better a missing signature than the wrong
-  // person's on a medical document.
+  // If they have no block, none is printed: better a missing signature than the
+  // wrong person's on a medical document.
   const staff = createdById ? rows.filter((r) => r.userId === createdById) : [];
-
   return [...staff, ...labWide].map(strip);
 }
 
-
 /**
  * The signatures for a report, in print order (left to right).
- *
- * The approver's explicit choice wins whenever there is one. A visit approved
- * before signature selection existed has none stored, so it falls back to the
- * old staff-linked rule and keeps printing what it always did.
+ * @param rows        Active signatories, sorted by displayOrder.
+ * @param perTest     The signatory ids stored with each printed test's approval.
  */
-export function pickReportSignatoriesForVisit(
+export function pickReportSignatories(
   rows: SignatoryRow[],
   visit: { reportSignatoryIds?: string[] | null; createdBy?: string | null },
+  perTest: (string[] | null)[],
 ): PickedSignatory[] {
+  // Picked by the approver, in the order they picked them. A signature since
+  // deleted simply drops out.
   const chosen = visit.reportSignatoryIds;
   if (chosen && chosen.length > 0) {
     const byId = new Map(rows.map((r) => [r.id, r]));
-    // Ordered by the approver's selection, not displayOrder. A signature since
-    // deactivated or deleted simply drops out rather than blanking the row.
-    return chosen
-      .map((id) => byId.get(id))
-      .filter((r): r is SignatoryRow => Boolean(r))
-      .map(({ id, name, description, url }) => ({ id, name, description, url }));
+    return chosen.flatMap((id) => byId.get(id) ?? []).map(strip);
   }
-  return pickReportSignatories(rows, visit.createdBy);
+  const ids = new Set(perTest.flatMap((x) => x ?? []));
+  if (ids.size > 0) return rows.filter((r) => ids.has(r.id)).map(strip);
+  return legacySignatories(rows, visit.createdBy);
 }

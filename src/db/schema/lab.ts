@@ -52,6 +52,19 @@ export const labSettings = sqliteTable("lab_settings", {
   restrictDuePrint: integer("restrict_due_print", { mode: "boolean" })
     .notNull()
     .default(false),
+  // Report text the admin writes (Settings → Report Text). Null prints nothing.
+  reportTextTop: text("report_text_top"), // every page, under the letterhead
+  reportTextBottom: text("report_text_bottom"), // every page, above the footer
+  reportTextEnd: text("report_text_end"), // once, last thing after the results
+  reportTextAfterSignature: text("report_text_after_signature"),
+  // Report signatures (Settings → Report Signatures).
+  // approver = picked at each approval; fixed = the same on every report;
+  // department = by the departments of the tests on the report.
+  signatureMode: text("signature_mode", { enum: ["approver", "fixed", "department"] }).notNull().default("approver"),
+  signaturePlacement: text("signature_placement", { enum: ["every_page", "end"] }).notNull().default("every_page"),
+  // Key of the patient portal, hashed. Null = the portal API is off.
+  portalKeyHash: text("portal_key_hash"),
+  portalKeyHint: text("portal_key_hint"),
   /** Sample-label layout and printing (see src/lib/labels.ts for defaults). */
   labelConfig: text("label_config", { mode: "json" }).$type<Record<string, unknown>>(),
   ...timestamps,
@@ -88,16 +101,10 @@ export const labAssets = sqliteTable(
 );
 
 /**
- * report_signatories — admin-managed signature blocks shown at the END of a
- * report (last page), independent of who approved the results. Each has an
- * uploaded signature image plus a name and description (designation). Multiple
- * signatories render side by side, ordered by displayOrder.
- *
- * `userId` makes a block **staff-specific**: it is printed only on reports for
- * visits that staff member registered, so a lab with several technicians shows
- * the one who actually handled the visit rather than all of them. Blocks with
- * no `userId` are lab-wide and print on every report (the pathologist).
- * See `pickReportSignatories` in `src/lib/report-signatories.ts`.
+ * report_signatories — admin-managed signature blocks for reports: a signature
+ * image over a name, designation and registration number. They print side by
+ * side, ordered by displayOrder. Which ones a report carries is decided in
+ * `src/lib/report-signatories.ts`. `userId` is the retired staff link.
  */
 export const reportSignatories = sqliteTable(
   "report_signatories",
@@ -111,6 +118,12 @@ export const reportSignatories = sqliteTable(
     userId: text("user_id"),
     name: text("name").notNull(),
     description: text("description"), // designation / qualification line
+    registrationNo: text("registration_no"), // NHPC / NMC number line, as typed
+    // Which reports carry this block when signatures are not picked at approval
+    // (labSettings.signatureMode): every report, or those with a test from one
+    // of these departments.
+    allReports: integer("all_reports", { mode: "boolean" }).notNull().default(true),
+    departmentIds: text("department_ids", { mode: "json" }).$type<string[]>(),
     storageKey: text("storage_key").notNull(), // storage adapter key
     url: text("url").notNull(), // resolved serving url
     mimeType: text("mime_type"),

@@ -4,7 +4,7 @@ import { getLabAsset } from "@/lib/queries/lab";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AssetUploader } from "@/components/settings/asset-uploader";
 
-export const metadata = { title: "Report Assets" };
+export const metadata = { title: "Report Letterhead" };
 
 export default async function ReportAssetsPage() {
   const user = await requirePermission(PERMISSIONS.SETTINGS_MANAGE);

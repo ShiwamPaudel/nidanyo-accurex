@@ -5,6 +5,7 @@ import { requireUser, hasPermission } from "@/lib/auth/guard";
 import { PERMISSIONS } from "@/lib/rbac/permissions";
 import { getReportData } from "@/lib/queries/report";
 import { reportUrl } from "@/lib/report-engine";
+import { reportLayout } from "@/lib/report-layout";
 import { qrDataUrl } from "@/lib/qr";
 import { barcodeDataUrl } from "@/lib/barcode";
 import { formatMoney } from "@/lib/utils";
@@ -80,6 +81,7 @@ export default async function ReportPrintPage({
       entries={data.entries as unknown as ReportEntry[]}
       images={data.images}
       signatories={data.signatories}
+      layout={reportLayout(data.settings)}
       idBarcodeUrl={idBarcode}
       qrDataUrl={qr}
       publicUrl={publicUrl}

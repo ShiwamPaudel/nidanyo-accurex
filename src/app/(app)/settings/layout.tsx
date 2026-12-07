@@ -11,10 +11,11 @@ export default async function SettingsLayout({ children }: { children: React.Rea
 
   const items = [
     hasPermission(user, PERMISSIONS.SETTINGS_VIEW) && { href: "/settings/lab-profile", label: "Lab Profile" },
-    hasPermission(user, PERMISSIONS.SETTINGS_MANAGE) && { href: "/settings/report-assets", label: "Report Assets" },
+    hasPermission(user, PERMISSIONS.SETTINGS_MANAGE) && { href: "/settings/report-assets", label: "Report Letterhead" },
+    hasPermission(user, PERMISSIONS.SETTINGS_MANAGE) && { href: "/settings/report-text", label: "Report Text" },
+    hasPermission(user, PERMISSIONS.SETTINGS_MANAGE) && { href: "/settings/report-signatories", label: "Report Signatures" },
     hasPermission(user, PERMISSIONS.USERS_MANAGE) && { href: "/settings/users", label: "Users" },
     hasPermission(user, PERMISSIONS.ROLES_MANAGE) && { href: "/settings/roles", label: "Roles" },
-    hasPermission(user, PERMISSIONS.SETTINGS_MANAGE) && { href: "/settings/report-signatories", label: "Report Signatories" },
     hasPermission(user, PERMISSIONS.SETTINGS_MANAGE) && { href: "/settings/departments", label: "Departments" },
     hasPermission(user, PERMISSIONS.SETTINGS_MANAGE) && { href: "/settings/sample-types", label: "Sample Types" },
     hasPermission(user, PERMISSIONS.SETTINGS_VIEW) && { href: "/settings/labels", label: "Labels & Printing" },
@@ -22,6 +23,7 @@ export default async function SettingsLayout({ children }: { children: React.Rea
     hasPermission(user, PERMISSIONS.SETTINGS_MANAGE) && { href: "/settings/payment-modes", label: "Payment Modes" },
     hasPermission(user, PERMISSIONS.SETTINGS_MANAGE) && { href: "/settings/sms", label: "SMS" },
     hasPermission(user, PERMISSIONS.SETTINGS_MANAGE) && { href: "/settings/email", label: "Email" },
+    hasPermission(user, PERMISSIONS.SETTINGS_MANAGE) && { href: "/settings/patient-portal", label: "Patient Portal" },
     hasPermission(user, PERMISSIONS.AUDIT_VIEW) && { href: "/settings/audit", label: "Audit Log" },
   ].filter(Boolean) as { href: string; label: string }[];
 

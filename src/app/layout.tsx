@@ -16,7 +16,7 @@ export const metadata: Metadata = {
     template: "%s · Nidanyo",
   },
   description: "Nidanyo — From Liquid to Logic. Laboratory Information & Operations Management System by Infobytes Nepal.",
-  icons: { icon: "/favicon.png", apple: "/favicon.png" },
+  icons: { icon: "/icons/badge-192.png", apple: "/icons/badge-apple-180.png" },
   applicationName: "Nidanyo",
   manifest: "/manifest.webmanifest",
   appleWebApp: { capable: true, statusBarStyle: "default", title: "Nidanyo" },

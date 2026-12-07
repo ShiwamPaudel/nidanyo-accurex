@@ -1,4 +1,4 @@
-import { DropletMark } from "@/components/brand/logo";
+import { BrandMark } from "@/components/brand/logo";
 
 export interface LabInfo {
   name: string;
@@ -22,7 +22,7 @@ export function PrintHeader({ headerUrl, lab }: { headerUrl?: string | null; lab
   return (
     <div className="flex items-center justify-between border-b-2 border-brand-700 pb-3">
       <div className="flex items-center gap-3">
-        <DropletMark size={40} />
+        <BrandMark size={48} />
         <div>
           <h1 className="text-xl font-bold text-brand-700">{lab.name}</h1>
           {lab.address && <p className="text-[12px] text-[#475467]">{lab.address}</p>}

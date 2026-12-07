@@ -124,14 +124,19 @@ export async function activateReportLinkIfReady(visitId: string): Promise<boolea
   return true;
 }
 
-/** Build the public report URL from the lab's configured base or env. */
-export async function reportUrl(token: string, labId?: string) {
+/** Address of the public pages, from the lab's configured base or env. No trailing slash. */
+export async function publicBaseUrl(labId?: string) {
   let base = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
   if (labId) {
     const s = (await db.select().from(labSettings).where(eq(labSettings.labId, labId))).at(0);
     if (s?.shortLinkBaseUrl) base = s.shortLinkBaseUrl;
   }
-  return `${base.replace(/\/$/, "")}/r/${token}`;
+  return base.replace(/\/$/, "");
+}
+
+/** Build the public report URL. */
+export async function reportUrl(token: string, labId?: string) {
+  return `${await publicBaseUrl(labId)}/r/${token}`;
 }
 
 async function trySendReportReadySms(visitId: string, token: string, manual = false, sentBy?: string) {
