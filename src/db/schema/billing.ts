@@ -56,7 +56,6 @@ export const visits = sqliteTable(
   (t) => ({
     labCodeIdx: index("visits_lab_code_idx").on(t.labId, t.code),
     patientIdx: index("visits_patient_idx").on(t.patientId),
-    statusIdx: index("visits_status_idx").on(t.status),
     // (lab_id, status, updated_at) — the dispatch queue is "approved visits,
     // newest first". Without this it scanned every visit for the lab and then
     // sorted the survivors in a temp b-tree; now it seeks the status and walks
@@ -153,7 +152,9 @@ export const bills = sqliteTable(
   (t) => ({
     labCodeIdx: index("bills_lab_code_idx").on(t.labId, t.code),
     visitIdx: index("bills_visit_idx").on(t.visitId),
-    payStatusIdx: index("bills_pay_status_idx").on(t.paymentStatus),
+    // Outstanding dues (sidebar, Dues page) and the day's bills (dashboard, finance).
+    labStatusDueIdx: index("bills_lab_status_due_idx").on(t.labId, t.status, t.dueAmount),
+    labStatusCreatedIdx: index("bills_lab_status_created_idx").on(t.labId, t.status, t.createdAt),
   }),
 );
 
@@ -210,6 +211,7 @@ export const payments = sqliteTable(
   },
   (t) => ({
     billIdx: index("payments_bill_idx").on(t.billId),
+    patientIdx: index("payments_patient_idx").on(t.patientId),
     paidAtIdx: index("payments_paid_at_idx").on(t.paidAt),
     receivedByIdx: index("payments_received_by_idx").on(t.receivedBy),
   }),

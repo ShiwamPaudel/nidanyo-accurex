@@ -1,7 +1,7 @@
 import "server-only";
 import { db } from "@/db/client";
 import { visits, bills, samples, resultEntries, sampleManifests, histoCases, sendouts, addonRequests } from "@/db/schema";
-import { and, eq, isNull, ne, sql } from "drizzle-orm";
+import { and, eq, gt, isNull, ne, sql } from "drizzle-orm";
 
 /** Sidebar badge counts for pending work in each queue. */
 export async function getNavBadges(labId: string): Promise<Record<string, number>> {
@@ -11,7 +11,7 @@ export async function getNavBadges(labId: string): Promise<Record<string, number
     db
       .select({ n: sql<number>`count(*)` })
       .from(bills)
-      .where(and(eq(bills.labId, labId), eq(bills.status, "active"), ne(bills.paymentStatus, "paid"), ne(bills.paymentStatus, "cancelled"), isNull(bills.clientId))),
+      .where(and(eq(bills.labId, labId), eq(bills.status, "active"), gt(bills.dueAmount, 0), isNull(bills.clientId))),
     db
       .select({ n: sql<number>`count(*)` })
       .from(samples)
@@ -41,11 +41,8 @@ export async function getNavBadges(labId: string): Promise<Record<string, number
       .from(sendouts)
       .where(and(eq(sendouts.labId, labId), sql`${sendouts.status} in ('to_send','sent')`)),
     // QC materials whose most recent run is a rejection (patient results held).
-    db.select({ n: sql<number>`count(*)` }).from(sql`(
-      select r.status from qc_runs r
-      join qc_materials m on m.id = r.material_id and m.lab_id = ${labId} and m.is_active = 1
-      where r.run_at = (select max(r2.run_at) from qc_runs r2 where r2.material_id = r.material_id)
-    ) x`).where(sql`x.status = 'rejected'`),
+    db.select({ n: sql<number>`count(*)` }).from(sql`qc_materials m`).where(sql`m.lab_id = ${labId} and m.is_active = 1
+      and (select r.status from qc_runs r where r.material_id = m.id order by r.run_at desc limit 1) = 'rejected'`),
     // Critical results not yet phoned through.
     db
       .select({ n: sql<number>`count(*)` })
@@ -53,8 +50,9 @@ export async function getNavBadges(labId: string): Promise<Record<string, number
       .where(
         and(
           eq(resultEntries.labId, labId),
-          eq(resultEntries.hasCritical, true),
-          sql`${resultEntries.status} in ('submitted','approved')`,
+          // Literal "= 1" and "+status" so SQLite uses result_entries_critical_idx.
+          sql`${resultEntries.hasCritical} = 1`,
+          sql`+${resultEntries.status} in ('submitted','approved')`,
           sql`not exists (select 1 from critical_calls c where c.result_entry_id = ${resultEntries.id})`,
           sql`${resultEntries.updatedAt} > unixepoch() - 7*86400`,
         ),

@@ -66,6 +66,8 @@ export async function getWorklist(labId: string, departmentId: string) {
         eq(resultEntries.labId, labId),
         eq(tests.departmentId, departmentId),
         inArray(samples.status, ["collected", "sent_to_lab", "processing", "completed"]),
+        // Implied by the next line, but this one can use an index.
+        inArray(resultEntries.status, ["pending", "draft", "correction_required", "submitted"]),
         sql`(${resultEntries.status} in ('pending','draft','correction_required') or (${resultEntries.status} = 'submitted' and ${resultEntries.updatedAt} >= ${Math.floor(since.getTime() / 1000)}))`,
         sql`${visits.status} != 'cancelled'`,
       ),
@@ -124,7 +126,7 @@ export async function listAnalyzers(labId: string, departmentId?: string) {
       lastResultAt: analyzers.lastResultAt,
       notes: analyzers.notes,
       isActive: analyzers.isActive,
-      resultsToday: sql<number>`(select count(*) from result_entries re where re.analyzer_id = ${analyzers.id} and re.result_source = 'analyzer' and re.updated_at >= ${Math.floor(since.getTime() / 1000)})`,
+      resultsToday: sql<number>`(select count(*) from result_entries re where re.analyzer_id = analyzers.id and re.result_source = 'analyzer' and re.updated_at >= ${Math.floor(since.getTime() / 1000)})`,
     })
     .from(analyzers)
     .where(and(eq(analyzers.labId, labId), departmentId ? eq(analyzers.departmentId, departmentId) : sql`1=1`))

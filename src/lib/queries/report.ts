@@ -13,11 +13,13 @@ import {
   tests,
   visitTests,
   testGroupItems,
+  reportImages,
 } from "@/db/schema";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { getLab, getLabAsset } from "@/lib/queries/lab";
 import { compareEntries, type OrderableEntry } from "@/lib/report-order";
 import { pickReportSignatoriesForVisit } from "@/lib/report-signatories";
+import { reportImageUrl } from "@/lib/report-images";
 
 /**
  * Full data needed to render a final report (approved results only — a visit
@@ -120,6 +122,14 @@ export async function getReportData(labId: string, visitId: string, onlyEntryIds
   const link = (await db.select().from(reportLinks).where(eq(reportLinks.visitId, visitId))).at(0);
   const dispatches = await db.select().from(reportDispatches).where(eq(reportDispatches.visitId, visitId));
 
+  // Images of the tests on this report, in the order the tests are printed.
+  const imageRows = await db.select().from(reportImages).where(eq(reportImages.visitId, visitId)).orderBy(asc(reportImages.createdAt));
+  const images = entries.flatMap((e) =>
+    imageRows
+      .filter((img) => img.resultEntryId === e.id)
+      .map((img) => ({ id: img.id, url: reportImageUrl(img.storageKey), label: vtById.get(e.visitTestId)?.groupName || e.testName })),
+  );
+
   return {
     visit,
     patient,
@@ -131,6 +141,7 @@ export async function getReportData(labId: string, visitId: string, onlyEntryIds
     signatories,
     link,
     dispatches,
+    images,
     entries: entries.map((e) => ({
       entry: e,
       values: valuesByEntry.get(e.id) ?? [],

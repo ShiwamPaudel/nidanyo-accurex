@@ -1,7 +1,15 @@
 import "server-only";
+import { unstable_cache } from "next/cache";
 import { db } from "@/db/client";
 import { patients, visits, bills, payments } from "@/db/schema";
 import { and, desc, eq, like, or, sql } from "drizzle-orm";
+
+/** Counting every patient reads every patient, so the page count may be 10 minutes old. */
+const countPatients = unstable_cache(
+  async (labId: string) => Number((await db.select({ n: sql<number>`count(*)` }).from(patients).where(and(eq(patients.labId, labId), eq(patients.isActive, true))))[0]?.n ?? 0),
+  ["patient-count"],
+  { revalidate: 600 },
+);
 
 export async function listPatients(labId: string, opts: { q?: string; page?: number; pageSize?: number } = {}) {
   const page = Math.max(1, opts.page ?? 1);
@@ -15,7 +23,7 @@ export async function listPatients(labId: string, opts: { q?: string; page?: num
     term ? or(like(patients.fullName, term), like(patients.phone, term), like(patients.code, term)) : undefined,
   );
 
-  const [rows, countRow] = await Promise.all([
+  const [rows, count] = await Promise.all([
     db
       .select({
         id: patients.id,
@@ -27,19 +35,21 @@ export async function listPatients(labId: string, opts: { q?: string; page?: num
         phone: patients.phone,
         referredBy: patients.referredBy,
         createdAt: patients.createdAt,
-        visitCount: sql<number>`(select count(*) from visits where visits.patient_id = ${patients.id})`,
+        visitCount: sql<number>`(select count(*) from visits where visits.patient_id = patients.id)`,
       })
       .from(patients)
       .where(where)
       .orderBy(desc(patients.createdAt))
       .limit(pageSize)
       .offset((page - 1) * pageSize),
-    db.select({ n: sql<number>`count(*)` }).from(patients).where(where),
+    term
+      ? db.select({ n: sql<number>`count(*)` }).from(patients).where(where).then((r) => Number(r[0]?.n ?? 0))
+      : countPatients(labId),
   ]);
 
   return {
     rows: rows.map((r) => ({ ...r, visitCount: Number(r.visitCount) })),
-    total: Number(countRow[0]?.n ?? 0),
+    total: Math.max(count, (page - 1) * pageSize + rows.length),
     page,
     pageSize,
   };

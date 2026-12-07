@@ -158,8 +158,9 @@ export async function criticalsToCall(labId: string) {
     .where(
       and(
         eq(resultEntries.labId, labId),
-        eq(resultEntries.hasCritical, true),
-        sql`${resultEntries.status} in ('submitted','approved')`,
+        // Literal "= 1" and "+status" so SQLite uses result_entries_critical_idx.
+        sql`${resultEntries.hasCritical} = 1`,
+        sql`+${resultEntries.status} in ('submitted','approved')`,
         sql`not exists (select 1 from critical_calls c where c.result_entry_id = ${resultEntries.id})`,
         gte(resultEntries.updatedAt, labDaysAgo(7)),
       ),

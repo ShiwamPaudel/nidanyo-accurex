@@ -1,9 +1,11 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, UserRound, AlertTriangle } from "lucide-react";
-import { requirePermission } from "@/lib/auth/guard";
+import { requirePermission, hasPermission } from "@/lib/auth/guard";
 import { PERMISSIONS } from "@/lib/rbac/permissions";
 import { getVisitForApproval, listSignatoriesForApproval } from "@/lib/queries/approval";
+import { getVisitImages } from "@/lib/queries/report-images";
+import { ReportImages } from "@/components/report-images";
 import { PageHeader } from "@/components/ui/page";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -18,9 +20,10 @@ export const metadata = { title: "Review results" };
 export default async function ApprovalReviewPage({ params }: { params: Promise<{ visitId: string }> }) {
   const user = await requirePermission(PERMISSIONS.APPROVAL_VIEW);
   const { visitId } = await params;
-  const [data, signatories] = await Promise.all([
+  const [data, signatories, images] = await Promise.all([
     getVisitForApproval(user.labId, visitId),
     listSignatoriesForApproval(user.labId),
+    getVisitImages(user.labId, visitId),
   ]);
   if (!data) notFound();
   const { visit, patient, bill, entries } = data;
@@ -105,6 +108,7 @@ export default async function ApprovalReviewPage({ params }: { params: Promise<{
             </CardContent>
           </Card>
         ))}
+        <ReportImages {...images} canEnter={hasPermission(user, PERMISSIONS.RESULT_ENTER)} canApprove={hasPermission(user, PERMISSIONS.APPROVAL_ACT)} />
       </div>
     </ApprovalProvider>
   );

@@ -49,6 +49,14 @@ export interface ReportSignatory {
   url: string;
 }
 
+/** A graph or photo printed after the report. */
+export interface ReportImage {
+  id: string;
+  url: string;
+  /** The test it belongs to. */
+  label: string;
+}
+
 export interface ReportSheetProps {
   lab: LabInfo;
   headerUrl: string | null;
@@ -76,6 +84,8 @@ export interface ReportSheetProps {
   };
   visit: { code: string; referredBy: string | null; visitDate: Date | number };
   entries: ReportEntry[];
+  /** Printed after the results, starting on a new page. */
+  images?: ReportImage[];
   /** Admin-managed signatories rendered at the end of the report (last page). */
   signatories?: ReportSignatory[];
   /**
@@ -110,6 +120,7 @@ export function ReportSheet({
   patient,
   visit,
   entries,
+  images = [],
   signatories = [],
   idBarcodeUrl,
   qrDataUrl,
@@ -162,23 +173,30 @@ export function ReportSheet({
         <tbody>
           <tr>
             <td style={{ padding: `3mm ${marginXMm}mm` }}>
-              <ReportBody cal={cal} patient={patient} visit={visit} entries={entries} idBarcodeUrl={idBarcodeUrl} qrDataUrl={qrDataUrl} publicUrl={publicUrl} pendingNote={pendingNote} />
+              <ReportBody cal={cal} patient={patient} visit={visit} entries={entries} images={images} idBarcodeUrl={idBarcodeUrl} qrDataUrl={qrDataUrl} publicUrl={publicUrl} pendingNote={pendingNote} />
             </td>
           </tr>
+          {images.map((img, i) => (
+            <tr key={img.id} style={{ breakBefore: i === 0 ? "page" : undefined, breakInside: "avoid" }}>
+              <td style={{ padding: `3mm ${marginXMm}mm` }}>
+                <ReportImageBlock image={img} patient={patient} visit={visit} />
+              </td>
+            </tr>
+          ))}
         </tbody>
       </table>
     </div>
   );
 }
 
-export type ReportBodyProps = Pick<ReportSheetProps, "cal" | "patient" | "visit" | "entries" | "idBarcodeUrl" | "qrDataUrl" | "publicUrl" | "pendingNote">;
+export type ReportBodyProps = Pick<ReportSheetProps, "cal" | "patient" | "visit" | "entries" | "images" | "idBarcodeUrl" | "qrDataUrl" | "publicUrl" | "pendingNote">;
 
 /**
  * The printable content of a report (everything between the letterhead header
  * and footer). Shared by the table-based ReportSheet and the paged.js print
  * view so both render identical content.
  */
-export function ReportBody({ cal, patient, visit, entries, idBarcodeUrl, qrDataUrl, publicUrl, pendingNote }: ReportBodyProps) {
+export function ReportBody({ cal, patient, visit, entries, images = [], idBarcodeUrl, qrDataUrl, publicUrl, pendingNote }: ReportBodyProps) {
   // Group entries by department for clean sectioning.
   const byDept = new Map<string, ReportEntry[]>();
   for (const e of entries) {
@@ -356,7 +374,7 @@ export function ReportBody({ cal, patient, visit, entries, idBarcodeUrl, qrDataU
       )}
 
       <p className="mt-3 text-center text-[10px] italic text-[#647067]">
-        ** End of report ** · Flags: L Low · H High · LL/HH Critical. Please correlate clinically.
+        ** {images.length > 0 ? `End of results · ${images.length} image${images.length === 1 ? "" : "s"} on the next page` : "End of report"} ** · Flags: L Low · H High · LL/HH Critical. Please correlate clinically.
       </p>
 
       {/* Verification QR */}
@@ -374,6 +392,25 @@ export function ReportBody({ cal, patient, visit, entries, idBarcodeUrl, qrDataU
       )}
 
     </>
+  );
+}
+
+/**
+ * One image, under a line saying whose it is: loose pages get separated, and
+ * the letterhead carries no patient details.
+ */
+export function ReportImageBlock({ image, patient, visit }: { image: ReportImage } & Pick<ReportSheetProps, "patient" | "visit">) {
+  return (
+    <div>
+      <div className="flex items-baseline justify-between gap-3 border-b border-[#0E1B14]/12 pb-1 text-[12px]">
+        <p className="text-[14px] font-bold text-brand-700">{image.label}</p>
+        <p className="text-right">
+          <span className="font-semibold">{patient.fullName}</span> · {patient.code} · Visit {visit.code}
+        </p>
+      </div>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={image.url} alt={`Image for ${image.label}`} className="mx-auto mt-3 block max-w-full object-contain" style={{ maxHeight: "var(--report-image-height, 150mm)" }} />
+    </div>
   );
 }
 

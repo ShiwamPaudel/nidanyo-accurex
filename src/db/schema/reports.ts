@@ -53,6 +53,29 @@ export const reportAccessLogs = sqliteTable(
   }),
 );
 
+/**
+ * report_images — graphs and photos printed on their own pages after the
+ * report. Each belongs to one test and appears once that test is approved.
+ */
+export const reportImages = sqliteTable(
+  "report_images",
+  {
+    id: idCol(),
+    labId: text("lab_id")
+      .notNull()
+      .references(() => labs.id),
+    visitId: text("visit_id").notNull(),
+    resultEntryId: text("result_entry_id").notNull(),
+    storageKey: text("storage_key").notNull(),
+    size: integer("size").notNull(),
+    ...timestamps,
+    ...actorColumns,
+  },
+  (t) => ({
+    visitIdx: index("report_images_visit_idx").on(t.visitId),
+  }),
+);
+
 /** report_dispatches — record of each dispatch action for a visit's report. */
 export const reportDispatches = sqliteTable(
   "report_dispatches",

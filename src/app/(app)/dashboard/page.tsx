@@ -17,11 +17,9 @@ import { getLab } from "@/lib/queries/lab";
 import {
   getDashboardStats,
   getRevenueTrend,
-  getTopTests,
   getCollectionByMode,
   getRecentActivity,
-  getPeakHours,
-  getRevenueByDoctor,
+  getDashboardCharts,
 } from "@/lib/queries/dashboard";
 import { PageHeader } from "@/components/ui/page";
 import { StatCard } from "@/components/dashboard/stat-card";
@@ -41,15 +39,15 @@ export default async function DashboardPage() {
   const canFinance = hasPermission(user, PERMISSIONS.FINANCE_REPORTS_VIEW) || hasPermission(user, PERMISSIONS.TRANSACTIONS_VIEW);
   const canBilling = hasPermission(user, PERMISSIONS.BILL_VIEW);
 
-  const [stats, trend, topTests, byMode, activity, peakHours, byDoctor] = await Promise.all([
+  const [stats, trend, byMode, activity, charts] = await Promise.all([
     getDashboardStats(user.labId),
     canFinance ? getRevenueTrend(user.labId) : Promise.resolve([]),
-    getTopTests(user.labId),
     canFinance ? getCollectionByMode(user.labId) : Promise.resolve([]),
     getRecentActivity(user.labId),
-    getPeakHours(user.labId),
-    canFinance ? getRevenueByDoctor(user.labId) : Promise.resolve([]),
+    getDashboardCharts(user.labId),
   ]);
+  const { topTests, peakHours } = charts;
+  const byDoctor = canFinance ? charts.byDoctor : [];
   const peakBusiest = peakHours.reduce((a, b) => (b.count > a.count ? b : a), { label: "—", count: 0 });
 
   const hour = new Date().getHours();
@@ -124,7 +122,7 @@ export default async function DashboardPage() {
 
         <Card className={canFinance ? "" : "lg:col-span-2"}>
           <CardHeader>
-            <CardTitle>Most performed tests</CardTitle>
+            <CardTitle>Most performed tests (90 days)</CardTitle>
           </CardHeader>
           <CardContent>
             {topTests.length ? (

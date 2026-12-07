@@ -113,6 +113,20 @@
       "when": 1796628882785,
       "tag": "0015_push_subscriptions",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "6",
+      "when": 1796634429834,
+      "tag": "0016_report_images",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "6",
+      "when": 1796635026057,
+      "tag": "0017_read_indexes",
+      "breakpoints": true
     }
   ]
 }

@@ -8,6 +8,8 @@ import { countSyncableRanges, getGroupDrift } from "@/lib/queries/results";
 import { getPaymentModes } from "@/lib/queries/catalog";
 import { getLab } from "@/lib/queries/lab";
 import { reportUrl, getApprovalProgress } from "@/lib/report-engine";
+import { getVisitImages } from "@/lib/queries/report-images";
+import { ReportImages } from "@/components/report-images";
 import { PageHeader } from "@/components/ui/page";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { buttonVariants } from "@/components/ui/button";
@@ -66,6 +68,10 @@ export default async function VisitDetailPage({ params, searchParams }: { params
   // Tests this visit's groups gained after it was created — the button only
   // appears when there is actual drift to reconcile.
   const groupDrift = hasPermission(user, PERMISSIONS.VISIT_CREATE) && !cancelled ? await getGroupDrift(user.labId, id) : [];
+
+  // For an image that was forgotten at results or approval.
+  const canApprove = hasPermission(user, PERMISSIONS.APPROVAL_ACT);
+  const images = canApprove && hasApprovedTests && !cancelled ? await getVisitImages(user.labId, id) : null;
 
   return (
     <>
@@ -154,6 +160,8 @@ export default async function VisitDetailPage({ params, searchParams }: { params
               </TableWrap>
             </CardContent>
           </Card>
+
+          {images && <ReportImages {...images} canEnter={hasPermission(user, PERMISSIONS.RESULT_ENTER)} canApprove={canApprove} />}
 
           {/* Payments */}
           {bill && (

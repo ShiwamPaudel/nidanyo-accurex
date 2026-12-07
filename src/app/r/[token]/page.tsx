@@ -80,6 +80,7 @@ export default async function PublicReportPage({ params }: { params: Promise<{ t
           patient={{ fullName: data.patient!.fullName, code: data.patient!.code, gender: data.patient!.gender, ageValue: data.patient!.ageValue, ageUnit: data.patient!.ageUnit, phone: data.patient!.phone, address: data.patient!.address, referredBy: data.patient!.referredBy }}
           visit={{ code: data.visit.code, referredBy: data.visit.referredBy, visitDate: data.visit.visitDate }}
           entries={data.entries as unknown as ReportEntry[]}
+          images={data.images}
           signatories={data.signatories}
           idBarcodeUrl={idBarcode}
           qrDataUrl={qr}

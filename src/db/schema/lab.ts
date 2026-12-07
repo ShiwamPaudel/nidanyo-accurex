@@ -126,10 +126,9 @@ export const reportSignatories = sqliteTable(
 );
 
 /**
- * asset_blobs — raw bytes for uploaded assets when STORAGE_PROVIDER="db".
- * Kept separate from lab_assets so metadata queries never load blob bytes;
- * the bytes are streamed only by the /api/asset/[key] route. `key` matches
- * lab_assets.storage_key.
+ * asset_blobs — raw bytes of uploaded files while no Vercel Blob store is
+ * connected (src/lib/storage). Kept apart from the tables that list files so
+ * those queries never load bytes. `key` matches their storage_key.
  */
 export const assetBlobs = sqliteTable("asset_blobs", {
   key: text("key").primaryKey(),

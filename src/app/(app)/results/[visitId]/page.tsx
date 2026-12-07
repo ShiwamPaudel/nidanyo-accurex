@@ -1,9 +1,11 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, UserRound } from "lucide-react";
-import { requirePermission } from "@/lib/auth/guard";
+import { requirePermission, hasPermission } from "@/lib/auth/guard";
 import { PERMISSIONS } from "@/lib/rbac/permissions";
 import { getVisitResults } from "@/lib/queries/results";
+import { getVisitImages } from "@/lib/queries/report-images";
+import { ReportImages } from "@/components/report-images";
 import { PageHeader } from "@/components/ui/page";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -28,7 +30,8 @@ export default async function ResultEntryPage({ params }: { params: Promise<{ vi
   // Culture and histopathology entries get their own editors.
   const specialIds = entries.filter((x) => isSpecialKind(x.test?.resultType)).map((x) => x.entry.id);
   const stIds = [...new Set(entries.map((x) => x.sample?.sampleTypeId).filter(Boolean))] as string[];
-  const [stRows, cases, templates] = await Promise.all([
+  const [images, stRows, cases, templates] = await Promise.all([
+    getVisitImages(user.labId, visitId),
     stIds.length ? db.select({ id: sampleTypes.id, name: sampleTypes.name }).from(sampleTypes).where(inArray(sampleTypes.id, stIds)) : [],
     specialIds.length ? db.select().from(histoCases).where(inArray(histoCases.resultEntryId, specialIds)) : [],
     specialIds.length
@@ -134,7 +137,10 @@ export default async function ResultEntryPage({ params }: { params: Promise<{ vi
       ) : sampleNotCollected ? (
         <EmptyState title="Samples not collected yet" description="Collect the samples before entering results." />
       ) : (
-        <ResultEntryForm visitId={visitId} initialEntries={formEntries} histoTemplates={templates} />
+        <>
+          <ResultEntryForm visitId={visitId} initialEntries={formEntries} histoTemplates={templates} />
+          <ReportImages {...images} canEnter canApprove={hasPermission(user, PERMISSIONS.APPROVAL_ACT)} className="mt-4" />
+        </>
       )}
     </>
   );

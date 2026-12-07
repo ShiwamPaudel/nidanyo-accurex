@@ -25,7 +25,7 @@ export function MobileShell({ userName, labName, isDesk, children }: { userName:
 
   // Keep the job list fresh: approvals from the front desk add tubes here.
   useEffect(() => {
-    const id = setInterval(() => document.visibilityState === "visible" && navigator.onLine && router.refresh(), 30000);
+    const id = setInterval(() => document.visibilityState === "visible" && navigator.onLine && router.refresh(), 60000);
     return () => clearInterval(id);
   }, [router]);
 

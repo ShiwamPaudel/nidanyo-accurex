@@ -2,11 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Printer, ArrowLeft } from "lucide-react";
-import { ReportSheet, ReportBody, ReportSignatures, type ReportSheetProps } from "@/components/print/report-sheet";
+import { ReportSheet, ReportBody, ReportImageBlock, ReportSignatures, type ReportSheetProps } from "@/components/print/report-sheet";
 import { PrintHeader, PrintFooter } from "@/components/print/letterhead";
 
 const PX_PER_MM = 3.7795275591; // 96dpi
 const PAGE_WIDTH_MM = 210; // A4
+const PAGE_HEIGHT_MM = 297;
 
 /**
  * Printable report view. Uses paged.js to paginate the report so a live
@@ -91,6 +92,8 @@ export function ReportPrintView(props: ReportSheetProps) {
           .rpt-header { position: running(rptHeader); width: 100%; }
           .rpt-footer { position: running(rptFooter); width: 100%; }
           .rpt-content { width: 100%; }
+          .rpt-images { break-before: page; }
+          .rpt-image { break-inside: avoid; margin-bottom: 8mm; --report-image-height: ${PAGE_HEIGHT_MM - topMm - contTopExtraMm - bottomMm - 25}mm; }
         `;
 
         const { Previewer } = await import("pagedjs");
@@ -161,8 +164,17 @@ export function ReportPrintView(props: ReportSheetProps) {
           {showFooter && <PrintFooter footerUrl={props.footerUrl} lab={props.lab} />}
         </div>
         <div className="rpt-content">
-          <ReportBody cal={props.cal} patient={props.patient} visit={props.visit} entries={props.entries} idBarcodeUrl={props.idBarcodeUrl} qrDataUrl={props.qrDataUrl} publicUrl={props.publicUrl} />
+          <ReportBody cal={props.cal} patient={props.patient} visit={props.visit} entries={props.entries} images={props.images} idBarcodeUrl={props.idBarcodeUrl} qrDataUrl={props.qrDataUrl} publicUrl={props.publicUrl} />
         </div>
+        {!!props.images?.length && (
+          <div className="rpt-images">
+            {props.images.map((img) => (
+              <div key={img.id} className="rpt-image">
+                <ReportImageBlock image={img} patient={props.patient} visit={props.visit} />
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Paged.js output (shown once ready). */}

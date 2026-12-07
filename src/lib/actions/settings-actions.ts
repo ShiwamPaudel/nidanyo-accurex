@@ -65,11 +65,11 @@ export async function uploadLabAsset(formData: FormData): Promise<ActionResult<{
     const allowed = ["report_header", "report_footer", "bill_header", "bill_footer", "logo"];
     if (!allowed.includes(kind)) return fail("Invalid asset type.");
     if (!file || file.size === 0) return fail("Please choose a file to upload.");
-    if (file.size > 5 * 1024 * 1024) return fail("File is too large (max 5 MB).");
+    if (file.size > 4 * 1024 * 1024) return fail("File is too large (max 4 MB).");
     if (!file.type.startsWith("image/")) return fail("Please upload an image file.");
 
     const buf = Buffer.from(await file.arrayBuffer());
-    const stored = await storage.put({ data: buf, filename: file.name, contentType: file.type, folder: `${user.labId}/${kind}` });
+    const stored = await storage.save({ data: buf, contentType: file.type, kind: "asset" });
 
     // These kinds are single-instance — deactivate any previous active one.
     await db.update(labAssets).set({ isActive: false }).where(and(eq(labAssets.labId, user.labId), eq(labAssets.kind, kind as never)));
@@ -124,10 +124,10 @@ export async function saveReportSignatory(formData: FormData): Promise<ActionRes
 
     let stored: { key: string; url: string; mime: string | null } | null = null;
     if (file && file.size > 0) {
-      if (file.size > 5 * 1024 * 1024) return fail("Image is too large (max 5 MB).");
+      if (file.size > 4 * 1024 * 1024) return fail("Image is too large (max 4 MB).");
       if (!file.type.startsWith("image/")) return fail("Please upload an image file.");
       const buf = Buffer.from(await file.arrayBuffer());
-      const put = await storage.put({ data: buf, filename: file.name, contentType: file.type, folder: `${user.labId}/report_signature` });
+      const put = await storage.save({ data: buf, contentType: file.type, kind: "asset" });
       stored = { key: put.key, url: put.url, mime: file.type };
     }
 

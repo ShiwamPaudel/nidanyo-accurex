@@ -119,10 +119,11 @@ export async function receivingToday(labId: string) {
   const since = labDaysAgo(0);
   const [row] = await db
     .select({
-      received: sql<number>`coalesce(sum(case when ${samples.receivedAt} >= ${Math.floor(since.getTime() / 1000)} then 1 else 0 end),0)`,
-      rejected: sql<number>`coalesce(sum(case when ${samples.receivedAt} >= ${Math.floor(since.getTime() / 1000)} and ${samples.status} in ('rejected','recollection') then 1 else 0 end),0)`,
+      received: sql<number>`count(*)`,
+      rejected: sql<number>`coalesce(sum(case when ${samples.status} in ('rejected','recollection') then 1 else 0 end),0)`,
     })
     .from(samples)
-    .where(eq(samples.labId, labId));
+    // "+lab_id" so SQLite goes by received_at: one lab's id matches every row.
+    .where(and(sql`+${samples.labId} = ${labId}`, gte(samples.receivedAt, since)));
   return { received: Number(row?.received ?? 0), rejected: Number(row?.rejected ?? 0) };
 }

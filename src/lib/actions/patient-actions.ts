@@ -110,7 +110,7 @@ export async function searchPatientsSuggest(query: string): Promise<
         gender: patients.gender,
         ageValue: patients.ageValue,
         ageUnit: patients.ageUnit,
-        visits: sql<number>`(select count(*) from visits where visits.patient_id = ${patients.id})`,
+        visits: sql<number>`(select count(*) from visits where visits.patient_id = patients.id)`,
       })
       .from(patients)
       .where(

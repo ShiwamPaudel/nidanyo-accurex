@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import { sqliteTable, text, integer, real, index } from "drizzle-orm/sqlite-core";
 import { idCol, timestamps, actorColumns } from "./_shared";
 import { labs } from "./lab";
@@ -49,7 +50,11 @@ export const samples = sqliteTable(
   (t) => ({
     labCodeIdx: index("samples_lab_code_idx").on(t.labId, t.code),
     visitIdx: index("samples_visit_idx").on(t.visitId),
-    statusIdx: index("samples_status_idx").on(t.status),
+    // Status first: with one lab, an index led by lab_id matches every row.
+    statusIdx: index("samples_status_lab_collected_idx").on(t.status, t.labId, t.collectedAt),
+    labCreatedIdx: index("samples_lab_created_idx").on(t.labId, t.createdAt),
+    receivedIdx: index("samples_received_idx").on(t.receivedAt).where(sql`received_at is not null`),
+    manifestIdx: index("samples_manifest_idx").on(t.manifestId).where(sql`manifest_id is not null`),
   }),
 );
 
@@ -129,22 +134,22 @@ export const resultEntries = sqliteTable(
     ...actorColumns,
   },
   (t) => ({
-    visitIdx: index("result_entries_visit_idx").on(t.visitId),
-    statusIdx: index("result_entries_status_idx").on(t.status),
     // (visit_id, status) — the report/dispatch read path asks "does this visit
-    // have an approved entry?" once per visit row. With only the two
-    // single-column indexes above, SQLite picked the status one, which matches
+    // have an approved entry?" once per visit row. With only single-
+    // column indexes, SQLite picked the status one, which matches
     // ~94% of the table (nearly every entry ends up 'approved'), so each check
     // scanned most of result_entries. Cost was O(visits × entries); this makes
     // it a direct two-column seek.
     visitStatusIdx: index("result_entries_visit_status_idx").on(t.visitId, t.status),
-    // (lab_id, status) — serves the sidebar badge and dashboard "pending /
-    // awaiting approval" counts as a COVERING index, so those run on every
-    // page load without touching the table itself.
-    // (It does not help the dashboard's critical-alerts widget, which still
-    // scans: that query filters only on lab_id, and with a single lab that
-    // matches every row, so a scan is genuinely the cheapest plan.)
-    labStatusIdx: index("result_entries_lab_status_idx").on(t.labId, t.status),
+    // (status, lab_id) — covers the sidebar and dashboard counts. Status must
+    // come first: led by lab_id, SQLite also picked this index for "this visit,
+    // this lab" lookups, and with one lab that read the whole table.
+    statusLabIdx: index("result_entries_status_lab_idx").on(t.status, t.labId),
+    sampleIdx: index("result_entries_sample_idx").on(t.sampleId),
+    approvedIdx: index("result_entries_approved_idx").on(t.approvedAt),
+    // Partial, so they only hold the few rows they are for.
+    criticalIdx: index("result_entries_critical_idx").on(t.updatedAt).where(sql`has_critical = 1`),
+    analyzerIdx: index("result_entries_analyzer_idx").on(t.analyzerId, t.updatedAt).where(sql`analyzer_id is not null`),
   }),
 );
 

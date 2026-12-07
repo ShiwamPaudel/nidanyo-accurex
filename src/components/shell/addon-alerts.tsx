@@ -8,6 +8,7 @@ import { toast } from "sonner";
  * Front-desk alert for collector add-on requests. Polls a tiny endpoint and,
  * when a new request arrives, raises a toast (and refreshes the sidebar badge)
  * so the desk can approve while the collector is still at the patient's home.
+ * (A push notification also arrives straight away, so once a minute is enough.)
  */
 export function AddonAlerts() {
   const router = useRouter();
@@ -37,7 +38,7 @@ export function AddonAlerts() {
       }
     }
     tick();
-    const id = setInterval(() => !stop && document.visibilityState === "visible" && tick(), 15000);
+    const id = setInterval(() => !stop && document.visibilityState === "visible" && tick(), 60000);
     return () => {
       stop = true;
       clearInterval(id);

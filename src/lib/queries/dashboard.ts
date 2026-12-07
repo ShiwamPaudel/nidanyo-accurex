@@ -1,4 +1,5 @@
 import "server-only";
+import { unstable_cache } from "next/cache";
 import { db } from "@/db/client";
 import {
   patients,
@@ -9,9 +10,8 @@ import {
   resultEntries,
   visitTests,
   activityLogs,
-  resultValues,
 } from "@/db/schema";
-import { and, eq, gte, lte, sql, desc, ne } from "drizzle-orm";
+import { and, eq, gt, gte, lte, sql, desc, ne } from "drizzle-orm";
 import { dayBounds, labYmd, labDayBounds, labDaysAgo } from "@/lib/datetime";
 
 export async function getDashboardStats(labId: string) {
@@ -19,8 +19,7 @@ export async function getDashboardStats(labId: string) {
   const s = Math.floor(start.getTime() / 1000);
   const e = Math.floor(end.getTime() / 1000);
 
-  // Ten independent aggregates sent as a single libSQL batch (one HTTP
-  // request) instead of ten separate round-trips.
+  // Independent aggregates sent as a single libSQL batch (one HTTP request).
   const [
     todayPatients,
     todayVisits,
@@ -31,12 +30,11 @@ export async function getDashboardStats(labId: string) {
     pendingResults,
     pendingApproval,
     readyDispatch,
-    criticalCount,
   ] = await db.batch([
     db
       .select({ n: sql<number>`count(*)` })
       .from(patients)
-      .where(and(eq(patients.labId, labId), gte(patients.createdAt, start), lte(patients.createdAt, end))),
+      .where(and(eq(patients.labId, labId), eq(patients.isActive, true), gte(patients.createdAt, start), lte(patients.createdAt, end))),
     db
       .select({ n: sql<number>`count(*)` })
       .from(visits)
@@ -52,7 +50,7 @@ export async function getDashboardStats(labId: string) {
     db
       .select({ total: sql<number>`coalesce(sum(${bills.dueAmount}),0)` })
       .from(bills)
-      .where(and(eq(bills.labId, labId), eq(bills.status, "active"))),
+      .where(and(eq(bills.labId, labId), eq(bills.status, "active"), gt(bills.dueAmount, 0))),
     db.select({ n: sql<number>`count(*)` }).from(samples).where(and(eq(samples.labId, labId), eq(samples.status, "waiting"))),
     db
       .select({ n: sql<number>`count(*)` })
@@ -60,10 +58,6 @@ export async function getDashboardStats(labId: string) {
       .where(and(eq(resultEntries.labId, labId), sql`${resultEntries.status} in ('pending','draft','correction_required')`)),
     db.select({ n: sql<number>`count(*)` }).from(resultEntries).where(and(eq(resultEntries.labId, labId), eq(resultEntries.status, "submitted"))),
     db.select({ n: sql<number>`count(*)` }).from(visits).where(and(eq(visits.labId, labId), eq(visits.status, "approved"))),
-    db
-      .select({ n: sql<number>`count(*)` })
-      .from(resultEntries)
-      .where(and(eq(resultEntries.labId, labId), eq(resultEntries.hasCritical, true), sql`${resultEntries.status} in ('submitted','approved')`)),
   ]);
 
   return {
@@ -77,7 +71,6 @@ export async function getDashboardStats(labId: string) {
     pendingResults: Number(pendingResults[0]?.n ?? 0),
     pendingApproval: Number(pendingApproval[0]?.n ?? 0),
     readyDispatch: Number(readyDispatch[0]?.n ?? 0),
-    criticalCount: Number(criticalCount[0]?.n ?? 0),
   };
 }
 
@@ -123,12 +116,12 @@ export async function getRevenueTrend(labId: string, days = 14) {
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /**
- * Most performed tests (all time, top N). Tests ordered inside a profile/panel
+ * Most performed tests (last 90 days, top N). Tests ordered inside a profile/panel
  * are counted as the profile (CBC, Lipid Profile…), not as their individual
  * member analytes; standalone tests count on their own. "Count" is distinct
  * visits the item was performed in.
  */
-export async function getTopTests(labId: string, limit = 6) {
+async function getTopTests(labId: string, limit = 6) {
   const keyExpr = sql`coalesce(${visitTests.groupId}, ${visitTests.testId})`;
   const rows = await db
     .select({
@@ -138,7 +131,7 @@ export async function getTopTests(labId: string, limit = 6) {
     })
     .from(visitTests)
     .innerJoin(visits, eq(visitTests.visitId, visits.id))
-    .where(and(eq(visits.labId, labId), ne(visitTests.status, "cancelled")))
+    .where(and(eq(visits.labId, labId), gte(visits.visitDate, labDaysAgo(90)), ne(visitTests.status, "cancelled")))
     .groupBy(keyExpr)
     .orderBy(desc(sql`count(distinct ${visitTests.visitId})`))
     .limit(limit);
@@ -160,7 +153,7 @@ export async function getCollectionByMode(labId: string) {
 }
 
 /** Visit volume by hour of day (busiest hours) over the last N days. */
-export async function getPeakHours(labId: string, days = 30) {
+async function getPeakHours(labId: string, days = 30) {
   const since = labDaysAgo(days);
   const rows = await db
     .select({
@@ -185,7 +178,7 @@ export async function getPeakHours(labId: string, days = 30) {
 }
 
 /** Revenue (billed) grouped by referring doctor over the last N days. */
-export async function getRevenueByDoctor(labId: string, days = 30, limit = 8) {
+async function getRevenueByDoctor(labId: string, days = 30, limit = 8) {
   const since = labDaysAgo(days);
   const rows = await db
     .select({
@@ -211,21 +204,12 @@ export async function getRecentActivity(labId: string, limit = 8) {
     .limit(limit);
 }
 
-/** Recent critical/abnormal result values for the alert widget. */
-export async function getCriticalAlerts(labId: string, limit = 6) {
-  return db
-    .select({
-      label: resultValues.label,
-      valueText: resultValues.valueText,
-      unit: resultValues.unit,
-      flag: resultValues.flag,
-      testName: resultEntries.testName,
-      visitId: resultEntries.visitId,
-      createdAt: resultValues.createdAt,
-    })
-    .from(resultValues)
-    .innerJoin(resultEntries, eq(resultValues.resultEntryId, resultEntries.id))
-    .where(and(eq(resultEntries.labId, labId), sql`${resultValues.flag} in ('critical_low','critical_high')`))
-    .orderBy(desc(resultValues.createdAt))
-    .limit(limit);
-}
+/** The slow-moving charts, worked out at most every 15 minutes however many people look. */
+export const getDashboardCharts = unstable_cache(
+  async (labId: string) => {
+    const [topTests, peakHours, byDoctor] = await Promise.all([getTopTests(labId), getPeakHours(labId), getRevenueByDoctor(labId)]);
+    return { topTests, peakHours, byDoctor };
+  },
+  ["dashboard-charts"],
+  { revalidate: 900 },
+);

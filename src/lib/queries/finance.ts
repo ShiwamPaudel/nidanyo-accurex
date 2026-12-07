@@ -111,29 +111,13 @@ export async function listTransactions(labId: string, opts: { from?: string; to?
  */
 export async function getSalesInRange(labId: string, from?: string, to?: string) {
   const { s, e, start, end } = dayRange(from, to);
-  // Money received against each bill inside this period (refunds subtracted).
-  const paidInRange = db
-    .select({
-      billId: payments.billId,
-      collected: sql<number>`coalesce(sum(case when ${payments.kind} = 'refund' then -${payments.amount} else ${payments.amount} end),0)`.as("collected"),
-    })
-    .from(payments)
-    .where(and(sql`${payments.paidAt} >= ${s}`, sql`${payments.paidAt} <= ${e}`))
-    .groupBy(payments.billId)
-    .as("paid_in_range");
-
-  // …and what came in against it after this period closed. A bill raised in the
-  // range has no payments before it, so in-range + after-range is everything
-  // ever collected on it.
-  const paidAfterRange = db
-    .select({
-      billId: payments.billId,
-      collectedAfter: sql<number>`coalesce(sum(case when ${payments.kind} = 'refund' then -${payments.amount} else ${payments.amount} end),0)`.as("collected_after"),
-    })
-    .from(payments)
-    .where(sql`${payments.paidAt} > ${e}`)
-    .groupBy(payments.billId)
-    .as("paid_after_range");
+  // Money received against a bill (refunds subtracted). Looked up per bill: as a
+  // grouped join it read the whole payments table. `collected` is what came in
+  // during this period and `settledLater` what came in after it closed. A bill
+  // raised in the range has no payments before it, so together they are
+  // everything ever collected on it.
+  const paid = (when: ReturnType<typeof sql>) =>
+    sql<number>`coalesce((select sum(case when p.kind = 'refund' then -p.amount else p.amount end) from payments p where p.bill_id = ${bills.id} and ${when}), 0)`;
 
   const rows = await db
     .select({
@@ -147,8 +131,8 @@ export async function getSalesInRange(labId: string, from?: string, to?: string)
       discount: bills.discountAmount,
       tax: bills.taxAmount,
       grandTotal: bills.grandTotal,
-      collected: sql<number>`coalesce(${paidInRange.collected}, 0)`,
-      settledLater: sql<number>`coalesce(${paidAfterRange.collectedAfter}, 0)`,
+      collected: paid(sql`p.paid_at >= ${s} and p.paid_at <= ${e}`),
+      settledLater: paid(sql`p.paid_at > ${e}`),
       // Live outstanding — not "grand total minus what this period collected",
       // so a due cleared on a later day reads as settled here too.
       dueNow: bills.dueAmount,
@@ -156,8 +140,6 @@ export async function getSalesInRange(labId: string, from?: string, to?: string)
     .from(bills)
     .innerJoin(visits, eq(bills.visitId, visits.id))
     .innerJoin(patients, eq(bills.patientId, patients.id))
-    .leftJoin(paidInRange, eq(paidInRange.billId, bills.id))
-    .leftJoin(paidAfterRange, eq(paidAfterRange.billId, bills.id))
     .where(and(eq(bills.labId, labId), eq(bills.status, "active"), gte(bills.createdAt, start), lte(bills.createdAt, end)))
     .orderBy(desc(bills.createdAt))
     .limit(2000);
