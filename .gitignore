@@ -39,8 +39,9 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 
-# drizzle
-/drizzle/meta
-
 # sqlite database files (local + any reference copy) — never commit
 /*.db
+
+# data backups: real patient records, never commit
+/backups/
+*.csv

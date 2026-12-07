@@ -3,9 +3,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { CalendarClock, CalendarDays, CheckCheck, Truck, LogOut, WifiOff } from "lucide-react";
+import { CalendarClock, CalendarDays, CheckCheck, Truck, CircleUser, WifiOff } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { logoutAction } from "@/lib/actions/auth-actions";
 
 export function MobileShell({ userName, labName, isDesk, children }: { userName: string; labName: string; isDesk: boolean; children: React.ReactNode }) {
   const router = useRouter();
@@ -30,33 +29,20 @@ export function MobileShell({ userName, labName, isDesk, children }: { userName:
     return () => clearInterval(id);
   }, [router]);
 
-  const tab = pathname === "/m" ? sp.get("tab") ?? "today" : "";
+  const tab = pathname === "/m" ? sp.get("tab") ?? "today" : pathname === "/m/profile" ? "profile" : "";
   const tabs = [
     { key: "today", label: "Today", href: "/m", icon: CalendarClock },
     { key: "upcoming", label: "Upcoming", href: "/m?tab=upcoming", icon: CalendarDays },
     { key: "handover", label: "Hand over", href: "/m?tab=handover", icon: Truck },
     { key: "done", label: "Done", href: "/m?tab=done", icon: CheckCheck },
+    { key: "profile", label: "Profile", href: "/m/profile", icon: CircleUser },
   ];
 
   return (
     <div className="mx-auto flex min-h-[100dvh] max-w-md flex-col bg-surface">
       <header className="sticky top-0 z-20 bg-brand-700 px-4 pb-3 text-white" style={{ paddingTop: "max(env(safe-area-inset-top), 0.75rem)" }}>
-        <div className="flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <p className="truncate text-xs text-white/70">{labName}</p>
-            <p className="truncate text-base font-semibold">{userName}</p>
-          </div>
-          <button
-            onClick={async () => {
-              await logoutAction();
-              router.replace("/login");
-            }}
-            className="flex items-center gap-1 rounded-lg bg-white/10 px-3 py-2 text-sm font-medium active:bg-white/20"
-            aria-label="Sign out"
-          >
-            <LogOut className="size-4" /> Sign out
-          </button>
-        </div>
+        <p className="truncate text-xs text-white/70">{labName}</p>
+        <p className="truncate text-base font-semibold">{userName}</p>
         {isDesk && <p className="mt-2 rounded bg-white/10 px-2 py-1 text-xs">Front-desk preview — you see every collector&apos;s jobs.</p>}
       </header>
 
@@ -69,7 +55,7 @@ export function MobileShell({ userName, labName, isDesk, children }: { userName:
       <main className="flex-1 px-3 pb-28 pt-3">{children}</main>
 
       <nav className="fixed inset-x-0 bottom-0 z-20 mx-auto max-w-md border-t border-border bg-card" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
-        <div className="grid grid-cols-4">
+        <div className="grid grid-cols-5">
           {tabs.map((t) => {
             const Icon = t.icon;
             const active = tab === t.key;

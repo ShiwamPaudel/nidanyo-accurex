@@ -3,7 +3,9 @@ import { requireUser } from "@/lib/auth/guard";
 import { homeRouteFor } from "@/lib/auth/home-route";
 import { getLab } from "@/lib/queries/lab";
 import { getNavBadges } from "@/lib/queries/badges";
+import { vapidPublicKey } from "@/lib/push";
 import { AppShell } from "@/components/shell/app-shell";
+import { PushSync } from "@/components/profile/push-sync";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
@@ -22,6 +24,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       labName={lab?.name ?? "Nidanyo"}
       badges={badges}
     >
+      <PushSync userId={user.id} vapidKey={vapidPublicKey()} />
       {children}
     </AppShell>
   );

@@ -78,3 +78,26 @@ export const sessions = sqliteTable(
     userIdx: index("sessions_user_idx").on(t.userId),
   }),
 );
+
+/**
+ * push_subscriptions — devices that receive web push, one row per browser.
+ * A device belongs to whoever is signed in on it; signing out removes the row.
+ */
+export const pushSubscriptions = sqliteTable(
+  "push_subscriptions",
+  {
+    id: idCol(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id),
+    endpoint: text("endpoint").notNull().unique(),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    userAgent: text("user_agent"),
+    lastSuccessAt: integer("last_success_at", { mode: "timestamp" }),
+    ...timestamps,
+  },
+  (t) => ({
+    userIdx: index("push_subscriptions_user_idx").on(t.userId),
+  }),
+);

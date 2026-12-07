@@ -26,6 +26,7 @@ import { PERMISSIONS } from "@/lib/rbac/permissions";
 import { nextCode } from "@/lib/numbering";
 import { ActionResult, ok, fail, run } from "@/lib/action";
 import { audit, activity } from "@/lib/audit";
+import { notifyJobAssigned, notifyUrgentVisit, notifyVisitCancelled } from "@/lib/notify";
 import { recomputeBill, round2 } from "@/lib/billing-engine";
 import { ensureReportLink, activateReportLinkIfReady } from "@/lib/report-engine";
 import { loadCatalogCtx, expandOrder, isReportable } from "@/lib/catalog-expand";
@@ -271,13 +272,15 @@ export async function createVisitWithBill(input: NewVisitInput): Promise<ActionR
     // Home collection job for the field collector.
     if (d.homeCollection && collector && hasReportable) {
       const hc = d.homeCollection;
-      await db.insert(collectionJobs).values({
+      const jobCode = await nextCode(user.labId, "job");
+      const scheduledAt = hc.scheduledAt ? new Date(hc.scheduledAt) : new Date();
+      const [job] = await db.insert(collectionJobs).values({
         labId: user.labId,
-        code: await nextCode(user.labId, "job"),
+        code: jobCode,
         visitId: visit.id,
         collectorId: collector.id,
         collectorName: collector.name,
-        scheduledAt: hc.scheduledAt ? new Date(hc.scheduledAt) : new Date(),
+        scheduledAt,
         address: hc.address || patient.address || null,
         landmark: hc.landmark || null,
         contactPhone: hc.contactPhone || patient.phone || null,
@@ -285,8 +288,11 @@ export async function createVisitWithBill(input: NewVisitInput): Promise<ActionR
         status: "assigned",
         statusTimes: { assigned: Math.floor(Date.now() / 1000) },
         createdBy: user.id,
-      });
+      }).returning({ id: collectionJobs.id });
+      notifyJobAssigned({ id: job.id, code: jobCode, scheduledAt }, collector.id);
       revalidatePath("/home-collection");
+    } else if (hasReportable && d.priority === "urgent") {
+      notifyUrgentVisit(user.labId, { id: visit.id, code: visitCode });
     }
     await audit(user, "visit.create", { entity: "visit", entityId: visit.id, summary: `Created visit ${visitCode} for ${patient.fullName}`, meta: { grandTotal } });
     await activity(user, "visit_created", `Created visit ${visitCode} for ${patient.fullName} (${lines.length} item${lines.length > 1 ? "s" : ""})`, { entity: "visit", entityId: visit.id });
@@ -389,6 +395,7 @@ export async function cancelVisit(input: { visitId: string; reason: string }): P
     await db.update(bills).set({ status: "cancelled", paymentStatus: "cancelled", cancelledReason: parsed.data.reason }).where(eq(bills.visitId, visit.id));
     await db.update(visitTests).set({ status: "cancelled" }).where(eq(visitTests.visitId, visit.id));
 
+    notifyVisitCancelled(visit.id, visit.code);
     await audit(user, "visit.cancel", { entity: "visit", entityId: visit.id, summary: `Cancelled visit ${visit.code}: ${parsed.data.reason}` });
     await activity(user, "visit_cancelled", `Cancelled visit ${visit.code}`, { entity: "visit", entityId: visit.id });
 

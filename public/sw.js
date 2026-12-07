@@ -52,3 +52,47 @@ self.addEventListener("fetch", (event) => {
     );
   }
 });
+
+/* ── Push notifications ─────────────────────────────────────────────────── */
+
+self.addEventListener("push", (event) => {
+  let msg = {};
+  try {
+    msg = event.data ? event.data.json() : {};
+  } catch {
+    /* unreadable payload — still show something, browsers require it */
+  }
+  event.waitUntil(
+    (async () => {
+      await self.registration.showNotification(msg.title || "Nidanyo", {
+        body: msg.body || "",
+        icon: "/favicon.png",
+        badge: "/favicon.png",
+        tag: msg.tag || undefined,
+        renotify: !!msg.tag,
+        requireInteraction: !!msg.urgent,
+        vibrate: msg.urgent ? [200, 100, 200] : [120],
+        data: { url: msg.url || "/" },
+      });
+      // Lets the Test button on the profile page confirm the message arrived.
+      const pages = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      pages.forEach((p) => p.postMessage({ type: "push-received", id: msg.id }));
+    })(),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = new URL((event.notification.data && event.notification.data.url) || "/", self.location.origin);
+  if (url.origin !== self.location.origin) return;
+  event.waitUntil(
+    (async () => {
+      const pages = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      // Reuse a page already showing it; otherwise open a new one, so a
+      // half-typed result or bill in another tab is never navigated away.
+      const same = pages.find((p) => p.url === url.href);
+      if (same) return same.focus();
+      return self.clients.openWindow(url.href);
+    })(),
+  );
+});

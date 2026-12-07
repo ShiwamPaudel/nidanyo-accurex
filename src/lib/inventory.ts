@@ -2,6 +2,7 @@ import "server-only";
 import { db } from "@/db/client";
 import { inventoryItems, inventoryLots, inventoryTxns } from "@/db/schema";
 import { and, asc, eq, gt, inArray, sql } from "drizzle-orm";
+import { notifyLowStock } from "@/lib/notify";
 
 type Actor = { id: string; name: string; labId: string };
 
@@ -25,6 +26,11 @@ export async function drawStock(actor: Actor, itemId: string, qty: number, type:
     left -= take;
   }
   if (left > 1e-9) await db.insert(inventoryTxns).values({ labId: actor.labId, itemId, lotId: null, type, qty: -left, note: `${note ?? ""} (no stock on record)`.trim(), actorId: actor.id, actorName: actor.name });
+
+  // Alert once, when this draw takes the item down to its reorder level.
+  const before = lots.reduce((s, l) => s + l.qtyRemaining, 0);
+  const item = (await db.select({ name: inventoryItems.name, reorderLevel: inventoryItems.reorderLevel }).from(inventoryItems).where(eq(inventoryItems.id, itemId))).at(0);
+  if (item && before > item.reorderLevel && before - qty <= item.reorderLevel) notifyLowStock(actor.labId, itemId, item.name);
 }
 
 /**

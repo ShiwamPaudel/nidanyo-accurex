@@ -8,6 +8,7 @@ import { authorize } from "@/lib/auth/guard";
 import { PERMISSIONS } from "@/lib/rbac/permissions";
 import { ActionResult, ok, fail, run } from "@/lib/action";
 import { audit, activity } from "@/lib/audit";
+import { notifyManifestArriving, notifyRecollection } from "@/lib/notify";
 import { nextCode } from "@/lib/numbering";
 import { manifestCandidates } from "@/lib/queries/receiving";
 
@@ -45,6 +46,7 @@ export async function createManifest(input: { clientId: string; courierName?: st
       .returning({ id: sampleManifests.id });
     await db.update(samples).set({ manifestId: m.id }).where(inArray(samples.id, ids));
     await audit(user, "manifest.create", { entity: "manifest", entityId: m.id, summary: `Packed manifest ${code} from ${client.name} (${ids.length} tubes)` });
+    notifyManifestArriving(user.labId, { id: m.id, code }, ids.length, client.name);
     refresh(m.id);
     return ok({ id: m.id }, `Manifest ${code} created with ${ids.length} tube${ids.length === 1 ? "" : "s"}`);
   });
@@ -93,6 +95,7 @@ export async function receiveSample(input: { sampleId: string; condition?: strin
         .where(eq(samples.id, s.id));
       await db.insert(sampleEvents).values({ sampleId: s.id, fromStatus: s.status, toStatus: "recollection", note: `Rejected at receiving · ${condition}`, actorId: user.id, actorName: user.name });
       await audit(user, "sample.reject", { entity: "sample", entityId: s.id, summary: `Rejected ${s.code} at receiving: ${condition}` });
+      notifyRecollection(user.labId, s);
     }
 
     if (s.manifestId) {

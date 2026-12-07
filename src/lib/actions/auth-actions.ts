@@ -1,9 +1,9 @@
 "use server";
 
 import { z } from "zod";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "@/db/client";
-import { users } from "@/db/schema";
+import { pushSubscriptions, users } from "@/db/schema";
 import { verifyPassword, dummyHashCompare } from "@/lib/crypto";
 import { createSession, destroySession, getCurrentUser } from "@/lib/auth/session";
 import { ActionResult, ok, fail, run } from "@/lib/action";
@@ -76,10 +76,14 @@ export async function loginAction(input: { email: string; password: string }): P
   });
 }
 
-export async function logoutAction(): Promise<ActionResult> {
+/** `pushEndpoint`: this device's push address, so it stops getting the user's notifications. */
+export async function logoutAction(pushEndpoint?: string): Promise<ActionResult> {
   return run(async () => {
     const user = await getCurrentUser();
     if (user) {
+      if (pushEndpoint) {
+        await db.delete(pushSubscriptions).where(and(eq(pushSubscriptions.endpoint, pushEndpoint), eq(pushSubscriptions.userId, user.id)));
+      }
       await audit(user, "auth.logout", { entity: "user", entityId: user.id, summary: `${user.name} signed out` });
     }
     await destroySession();

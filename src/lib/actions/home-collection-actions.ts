@@ -16,6 +16,7 @@ import { appendToVisit } from "@/lib/visit-tests";
 import { loadCatalogCtx, expandOrder } from "@/lib/catalog-expand";
 import { loadRateCard } from "@/lib/pricing";
 import { unassignedVisits } from "@/lib/queries/home-collection";
+import { notifyAddonDecided, notifyAddonRequested, notifyJobAssigned, notifyJobRemoved, notifyManifestArriving } from "@/lib/notify";
 
 const now = () => Math.floor(Date.now() / 1000);
 
@@ -88,6 +89,16 @@ export async function saveJob(input: z.input<typeof jobSchema>): Promise<ActionR
       if (job.status === "delivered") return fail("This job is already handed over at the lab.");
       await db.update(collectionJobs).set({ ...values, updatedBy: user.id }).where(eq(collectionJobs.id, id));
       await audit(user, "homecollection.update", { entity: "collection_job", entityId: id, summary: `Updated ${job.code}: ${collector.name}, ${values.scheduledAt.toISOString()}` });
+      const next = { id, code: job.code, scheduledAt: values.scheduledAt };
+      if (job.collectorId !== collector.id) {
+        notifyJobRemoved(job, job.collectorId, "reassigned");
+        notifyJobAssigned(next, collector.id);
+      } else if (
+        job.scheduledAt.getTime() !== values.scheduledAt.getTime() ||
+        (["address", "landmark", "contactPhone", "instructions"] as const).some((k) => job[k] !== values[k])
+      ) {
+        notifyJobAssigned(next, collector.id, true);
+      }
     } else {
       const open = (await db.select({ id: collectionJobs.id }).from(collectionJobs).where(and(eq(collectionJobs.visitId, visit.id), inArray(collectionJobs.status, ["assigned", "en_route", "arrived"])))).at(0);
       if (open) return fail("This visit already has an open home collection.");
@@ -98,6 +109,7 @@ export async function saveJob(input: z.input<typeof jobSchema>): Promise<ActionR
         .returning({ id: collectionJobs.id });
       id = row.id;
       await audit(user, "homecollection.create", { entity: "collection_job", entityId: id, summary: `Booked ${code} for ${visit.code} with ${collector.name}` });
+      notifyJobAssigned({ id, code, scheduledAt: values.scheduledAt }, collector.id);
       await activity(user, "home_collection_booked", `Home collection ${code} for ${visit.code} assigned to ${collector.name}`, { entity: "visit", entityId: visit.id });
     }
     refresh(id!, visit.id);
@@ -116,6 +128,7 @@ export async function cancelJob(input: { jobId: string; reason: string }): Promi
       .set({ status: "cancelled", cancelReason: input.reason.trim(), statusTimes: { ...job.statusTimes, cancelled: now() }, updatedBy: user.id })
       .where(eq(collectionJobs.id, job.id));
     await audit(user, "homecollection.cancel", { entity: "collection_job", entityId: job.id, summary: `Cancelled ${job.code}: ${input.reason.trim()}` });
+    notifyJobRemoved(job, job.collectorId, "cancelled");
     refresh(job.id, job.visitId);
     return ok(undefined, "Home collection cancelled");
   });
@@ -141,6 +154,7 @@ export async function decideAddon(input: { requestId: string; approve: boolean; 
         .set({ status: "rejected", decidedBy: user.id, decidedByName: user.name, decidedAt: new Date(), decisionNote: input.note.trim() })
         .where(eq(addonRequests.id, req.id));
       await audit(user, "addon.reject", { entity: "visit", entityId: req.visitId, summary: `Rejected add-on for ${visit?.code}: ${input.note.trim()}` });
+      notifyAddonDecided(req, visit?.code ?? "", false);
       refresh(req.jobId ?? undefined, req.visitId);
       return ok({ amountAdded: 0 }, "Request declined — the collector will see your note");
     }
@@ -168,6 +182,7 @@ export async function decideAddon(input: { requestId: string; approve: boolean; 
       meta: { requestId: req.id, requestedBy: req.requestedByName },
     });
     await activity(user, "addon_approved", `Added ${res.testNames.join(", ")} to ${visit?.code} on ${req.requestedByName ?? "collector"}'s request`, { entity: "visit", entityId: req.visitId });
+    notifyAddonDecided(req, visit?.code ?? "", true);
     refresh(req.jobId ?? undefined, req.visitId);
     revalidatePath("/billing");
     return ok(
@@ -297,6 +312,7 @@ export async function handOverAtLab(): Promise<ActionResult<{ manifestCode: stri
     }
     await audit(user, "homecollection.handover", { entity: "manifest", entityId: m.id, summary: `${user.name} handed over ${jobs.length} collection${jobs.length === 1 ? "" : "s"} (${toShip.length} tubes) on ${code}` });
     await activity(user, "home_handover", `${user.name} handed over ${toShip.length} tube${toShip.length === 1 ? "" : "s"} — receive manifest ${code}`, { entity: "manifest", entityId: m.id });
+    notifyManifestArriving(user.labId, { id: m.id, code }, toShip.length, user.name);
     refresh();
     revalidatePath("/receiving");
     return ok({ manifestCode: code, jobs: jobs.length, tubes: toShip.length }, `Handed over on ${code} — ${toShip.length} tube${toShip.length === 1 ? "" : "s"}. The lab will scan them in.`);
@@ -335,6 +351,7 @@ export async function requestAddon(input: z.input<typeof addonSchema>): Promise<
       .values({ labId: user.labId, jobId: job.id, visitId: job.visitId, items, note: d.note || null, status: "pending", requestedBy: user.id, requestedByName: user.name })
       .returning({ id: addonRequests.id });
     await activity(user, "addon_requested", `${user.name} requests ${items.map((i) => i.name).join(", ")} for ${visit.code} (+${total})`, { entity: "visit", entityId: visit.id });
+    notifyAddonRequested(user.labId, visit.code, row.id, items.length, user.name);
     refresh(job.id, job.visitId);
     return ok({ id: row.id, total }, "Sent to the front desk for approval");
   });

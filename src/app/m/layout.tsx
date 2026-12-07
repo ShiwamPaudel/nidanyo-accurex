@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { requireUser, hasAny } from "@/lib/auth/guard";
 import { PERMISSIONS } from "@/lib/rbac/permissions";
 import { getLab } from "@/lib/queries/lab";
+import { vapidPublicKey } from "@/lib/push";
+import { PushSync } from "@/components/profile/push-sync";
 import { MobileShell } from "./m-shell";
 
 export const metadata: Metadata = {
@@ -26,6 +28,7 @@ export default async function CollectorLayout({ children }: { children: React.Re
   const { lab } = await getLab(user.labId);
   return (
     <MobileShell userName={user.name} labName={lab?.name ?? "Nidanyo"} isDesk={!user.permissions.includes(PERMISSIONS.FIELD_COLLECT)}>
+      <PushSync userId={user.id} vapidKey={vapidPublicKey()} />
       {children}
     </MobileShell>
   );

@@ -9,6 +9,7 @@ import { authorize } from "@/lib/auth/guard";
 import { PERMISSIONS } from "@/lib/rbac/permissions";
 import { ActionResult, ok, fail, run } from "@/lib/action";
 import { audit, activity } from "@/lib/audit";
+import { notifyRecollection } from "@/lib/notify";
 
 async function recordEvent(sampleId: string, from: string | null, to: string, note: string | null, actorId?: string, actorName?: string) {
   await db.insert(sampleEvents).values({ sampleId, fromStatus: from, toStatus: to, note, actorId, actorName });
@@ -42,6 +43,7 @@ export async function rejectSample(sampleId: string, reason: string, recollectio
     await db.update(samples).set({ status: to, rejectionReason: reason }).where(eq(samples.id, sampleId));
     await recordEvent(sampleId, sample.status, to, reason, user.id, user.name);
     await audit(user, "sample.reject", { entity: "sample", entityId: sampleId, summary: `${to === "recollection" ? "Recollection" : "Rejected"} ${sample.code}: ${reason}` });
+    if (recollection) notifyRecollection(user.labId, sample);
     revalidatePath("/sample-collection");
     return ok(undefined, recollection ? "Marked for recollection" : "Sample rejected");
   });

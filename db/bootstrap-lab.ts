@@ -8,7 +8,7 @@ import { eq } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import { randomUUID } from "crypto";
 import * as schema from "../src/db/schema";
-import { ALL_PERMISSIONS, type PermissionKey } from "../src/lib/rbac/permissions";
+import { DEFAULT_ROLES } from "../src/lib/rbac/roles";
 
 /**
  * Bootstraps a NEW, EMPTY lab database for a live clinic.
@@ -33,85 +33,6 @@ import { ALL_PERMISSIONS, type PermissionKey } from "../src/lib/rbac/permissions
 const id = () => randomUUID();
 const DRY = process.argv.includes("--dry");
 
-/** Roles + permission sets shared by every Nidanyo lab. */
-const ROLES: {
-  key: string;
-  name: string;
-  description: string;
-  global?: boolean;
-  permissions: PermissionKey[];
-}[] = [
-  {
-    key: "super_admin",
-    name: "Super Admin",
-    description: "Product administrator — full access across the system.",
-    global: true,
-    permissions: ALL_PERMISSIONS,
-  },
-  {
-    key: "lab_admin",
-    name: "Lab Admin",
-    description: "Full access within the laboratory.",
-    permissions: ALL_PERMISSIONS,
-  },
-  {
-    key: "reception",
-    name: "Reception / Billing",
-    description: "Registration, visits, billing, payments and dues.",
-    permissions: [
-      "dashboard.view", "patient.view", "patient.manage", "visit.view", "visit.create",
-      "visit.cancel", "bill.view", "bill.manage", "payment.receive", "due.view",
-      "due.collect", "catalog.view", "report.view", "transactions.view",
-      "finance.reports.view", "finance.export",
-    ] as PermissionKey[],
-  },
-  {
-    key: "sample_collection",
-    name: "Sample Collection",
-    description: "Sample queue, accessioning and specimen handling.",
-    permissions: [
-      "dashboard.view", "patient.view", "visit.view", "sample.view", "sample.manage",
-    ] as PermissionKey[],
-  },
-  {
-    key: "lab_technician",
-    name: "Lab Technician",
-    description: "Result entry and submission for approval.",
-    permissions: [
-      "dashboard.view", "patient.view", "visit.view", "sample.view", "sample.manage",
-      "result.view", "result.enter", "approval.view", "approval.act", "report.view",
-    ] as PermissionKey[],
-  },
-  {
-    key: "pathologist",
-    name: "Doctor / Pathologist",
-    description: "Review, approve and sign results.",
-    permissions: [
-      "dashboard.view", "patient.view", "visit.view", "result.view", "approval.view",
-      "approval.act", "report.view",
-    ] as PermissionKey[],
-  },
-  {
-    key: "accounts",
-    name: "Accounts",
-    description: "Payments, dues, EOD and financial reports.",
-    permissions: [
-      "dashboard.view", "patient.view", "visit.view", "bill.view", "due.view",
-      "transactions.view", "finance.reports.view", "finance.export", "result.view",
-      "catalog.view", "report.view", "dispatch.view",
-    ] as PermissionKey[],
-  },
-  {
-    key: "dispatch",
-    name: "Dispatch",
-    description: "Dispatch approved and cleared reports.",
-    permissions: [
-      "dashboard.view", "patient.view", "visit.view", "report.view", "dispatch.view",
-      "dispatch.act", "sms.send",
-    ] as PermissionKey[],
-  },
-];
-
 /** `billingOnly` departments hold billable services that produce no lab report. */
 const DEPARTMENTS: { name: string; displayOrder: number; billingOnly: boolean }[] = [
   { name: "Hematology", displayOrder: 1, billingOnly: false },
@@ -126,7 +47,7 @@ const DEPARTMENTS: { name: string; displayOrder: number; billingOnly: boolean }[
   { name: "Toxicology", displayOrder: 10, billingOnly: false },
   { name: "Cardiology", displayOrder: 11, billingOnly: true },
   { name: "Radiology", displayOrder: 12, billingOnly: true },
-  { name: "Histopathology", displayOrder: 13, billingOnly: true },
+  { name: "Histopathology", displayOrder: 13, billingOnly: false },
   { name: "Dental", displayOrder: 14, billingOnly: true },
   { name: "Doctor Consultation", displayOrder: 15, billingOnly: true },
   { name: "Physiotherapy", displayOrder: 16, billingOnly: true },
@@ -166,7 +87,8 @@ async function main() {
   if (!labName) throw new Error("SEED_LAB_NAME is required");
   const labCode = process.env.SEED_LAB_CODE || "lab";
   const adminName = process.env.SEED_ADMIN_NAME || "Lab Administrator";
-  const adminEmail = process.env.SEED_ADMIN_EMAIL;
+  // Sign-in lower-cases the email, so it has to be stored that way.
+  const adminEmail = process.env.SEED_ADMIN_EMAIL?.trim().toLowerCase();
   const adminPassword = process.env.SEED_ADMIN_PASSWORD;
   if (!adminEmail || !adminPassword) {
     throw new Error("SEED_ADMIN_EMAIL and SEED_ADMIN_PASSWORD are required");
@@ -221,7 +143,7 @@ async function main() {
   // ── Roles ────────────────────────────────────────────────────────────────
   const roleIdByKey: Record<string, string> = {};
   let rolesAdded = 0;
-  for (const r of ROLES) {
+  for (const r of DEFAULT_ROLES) {
     const existing = (await db.select().from(schema.roles).where(eq(schema.roles.key, r.key))).at(0);
     if (existing) {
       roleIdByKey[r.key] = existing.id;
@@ -233,7 +155,7 @@ async function main() {
     if (DRY) continue;
     await db.insert(schema.roles).values({
       id: rid,
-      labId: r.global ? null : labId,
+      labId: r.key === "super_admin" ? null : labId,
       key: r.key,
       name: r.name,
       description: r.description,
@@ -242,7 +164,7 @@ async function main() {
       isActive: true,
     });
   }
-  console.log(`  + Roles: ${rolesAdded} added, ${ROLES.length - rolesAdded} already present`);
+  console.log(`  + Roles: ${rolesAdded} added, ${DEFAULT_ROLES.length - rolesAdded} already present`);
 
   // ── Admin user ───────────────────────────────────────────────────────────
   const existingAdmin = (

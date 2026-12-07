@@ -6,6 +6,7 @@ import { resultEntries, resultValues, resultVersions, visitTests, visits, tests,
 import type { SessionUser } from "@/lib/auth/session";
 import { ActionResult, ok, fail } from "@/lib/action";
 import { audit, activity } from "@/lib/audit";
+import { notifyApprovalNeeded, notifyCritical } from "@/lib/notify";
 import { computeFlag, isAbnormal, isCritical, refRangeText, type ResultFlag } from "@/lib/result-flags";
 import { qcHeldTests } from "@/lib/qc-hold";
 import { isSpecialKind, SPECIAL_KEY_FIELD } from "@/lib/special-results";
@@ -53,6 +54,7 @@ export async function saveResultsAs(user: SessionUser, input: { visitId: string;
     const heldNames: string[] = [];
 
     let touched = 0;
+    let newCriticals = 0; // tests that were not critical before this save
     let submittedCount = 0; // tests actually sent for approval (had a value)
     let draftedCount = 0; // tests left as draft during a submit (still empty)
     for (const e of input.entries) {
@@ -101,6 +103,8 @@ export async function saveResultsAs(user: SessionUser, input: { visitId: string;
           displayOrder: order++,
         });
       }
+
+      if (entryCritical && !entry.hasCritical) newCriticals++;
 
       // On submit, only tests that actually have a value are sent for approval;
       // an empty test is kept as a draft so the technician can submit the ready
@@ -156,6 +160,9 @@ export async function saveResultsAs(user: SessionUser, input: { visitId: string;
 
     await audit(user, "result.save", { entity: "visit", entityId: input.visitId, summary: `${input.mode === "submit" ? "Submitted" : "Saved draft"} results for ${visit.code} (${touched} test${touched > 1 ? "s" : ""})` });
     if (input.mode === "submit") await activity(user, "result_submitted", `Submitted results for ${visit.code}`, { entity: "visit", entityId: input.visitId });
+
+    if (newCriticals > 0) notifyCritical(visit, newCriticals);
+    if (submittedCount > 0) notifyApprovalNeeded(visit, submittedCount);
 
     revalidatePath("/results");
     revalidatePath("/approval");

@@ -12,6 +12,11 @@ export function PwaRegister() {
         /* registration failures are non-fatal */
       });
     };
+    // React can mount after "load" has already fired, when the listener would never run.
+    if (document.readyState === "complete") {
+      onLoad();
+      return;
+    }
     window.addEventListener("load", onLoad);
     return () => window.removeEventListener("load", onLoad);
   }, []);

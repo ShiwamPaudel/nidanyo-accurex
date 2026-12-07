@@ -4,7 +4,7 @@ import { useState, Suspense } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { NavigationLoader } from "./navigation-loader";
-import { Menu, X, LogOut, ChevronDown } from "lucide-react";
+import { Menu, X, LogOut, ChevronDown, CircleUser } from "lucide-react";
 import { toast } from "sonner";
 import { cn, initials } from "@/lib/utils";
 import { Logo } from "@/components/brand/logo";
@@ -12,7 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { visibleNav } from "@/lib/nav";
 import { PERMISSIONS, type PermissionKey } from "@/lib/rbac/permissions";
 import { AddonAlerts } from "./addon-alerts";
-import { logoutAction } from "@/lib/actions/auth-actions";
+import { signOutDevice } from "@/lib/push-client";
 
 export interface ShellUser {
   name: string;
@@ -64,6 +64,15 @@ export function AppShell({
               badges={badges}
               onNavigate={() => setMobileOpen(false)}
             />
+            <Link
+              href="/profile"
+              onClick={() => setMobileOpen(false)}
+              className="flex items-center gap-3 border-t border-border px-6 py-4 text-sm font-medium"
+              style={{ paddingBottom: "max(env(safe-area-inset-bottom), 1rem)" }}
+            >
+              <CircleUser className="size-[18px] text-muted-foreground" />
+              Profile &amp; notifications
+            </Link>
           </aside>
         </div>
       )}
@@ -162,7 +171,7 @@ function UserMenu({ user }: { user: ShellUser }) {
   const router = useRouter();
 
   async function handleLogout() {
-    await logoutAction();
+    await signOutDevice();
     toast.success("Signed out");
     router.replace("/login");
     router.refresh();
@@ -192,6 +201,14 @@ function UserMenu({ user }: { user: ShellUser }) {
               <p className="truncate text-xs text-muted-foreground">{user.email}</p>
               <Badge tone="brand" className="mt-2">{user.roleName}</Badge>
             </div>
+            <Link
+              href="/profile"
+              onClick={() => setOpen(false)}
+              className="flex items-center gap-2 px-3 py-2.5 text-sm hover:bg-muted"
+            >
+              <CircleUser className="size-4" />
+              Profile &amp; notifications
+            </Link>
             <button
               onClick={handleLogout}
               className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm text-destructive hover:bg-danger-50"

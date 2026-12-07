@@ -5,6 +5,7 @@ import { eq, sql } from "drizzle-orm";
 import { publicToken } from "@/lib/crypto";
 import { sendSms, reportReadyMessage } from "@/lib/sms";
 import { sendEmail, reportReadyEmail } from "@/lib/email";
+import { notifyReportReady } from "@/lib/notify";
 import { SMS_ENABLED, EMAIL_ENABLED, MESSAGING_ENABLED } from "@/lib/messaging";
 
 /** Ensure a visit has a report link (token), creating one if needed. */
@@ -116,6 +117,7 @@ export async function activateReportLinkIfReady(visitId: string): Promise<boolea
     // Send the report-ready SMS — once, on the final release.
     if (!link.activatedAt) {
       await db.update(reportLinks).set({ activatedAt: new Date() }).where(eq(reportLinks.id, link.id));
+      if (visit.status !== "dispatched") notifyReportReady(visit);
       await trySendReportReadySms(visitId, link.token);
     }
   }

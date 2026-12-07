@@ -8,6 +8,7 @@ import { authorize } from "@/lib/auth/guard";
 import { PERMISSIONS } from "@/lib/rbac/permissions";
 import { ActionResult, ok, fail, run } from "@/lib/action";
 import { audit, activity } from "@/lib/audit";
+import { notifySentBack } from "@/lib/notify";
 import { activateReportLinkIfReady } from "@/lib/report-engine";
 import { MAX_REPORT_SIGNATORIES } from "@/lib/report-signatories";
 import { consumeForTests } from "@/lib/inventory";
@@ -179,6 +180,7 @@ export async function reopenApprovedResults(input: { visitId: string; entryIds: 
     await db.update(visits).set({ status: "result_pending" }).where(eq(visits.id, input.visitId));
     await db.update(reportLinks).set({ isActive: false, activatedAt: null }).where(eq(reportLinks.visitId, input.visitId));
 
+    notifySentBack(visit, target.length, target.map((e) => e.enteredBy));
     await audit(user, "result.reopen_approved", { entity: "visit", entityId: input.visitId, summary: `Reopened ${target.length} approved result${target.length === 1 ? "" : "s"} for ${visit.code}: ${reason}` });
     await activity(user, "result_reopened", `Reopened approved results for ${visit.code}`, { entity: "visit", entityId: input.visitId });
 
@@ -211,6 +213,7 @@ export async function sendBackResults(input: { visitId: string; reason: string; 
     }
     await db.update(visits).set({ status: "result_pending" }).where(eq(visits.id, input.visitId));
 
+    notifySentBack(visit, target.length, target.map((e) => e.enteredBy));
     await audit(user, "result.send_back", { entity: "visit", entityId: input.visitId, summary: `Sent ${visit.code} back for correction: ${input.reason}` });
     await activity(user, "result_sent_back", `Sent ${visit.code} back for correction`, { entity: "visit", entityId: input.visitId });
 

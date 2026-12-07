@@ -2,6 +2,7 @@ import "server-only";
 import { and, asc, eq, lt } from "drizzle-orm";
 import { db } from "@/db/client";
 import { qcMaterials, qcRuns } from "@/db/schema";
+import { notifyQcRejected } from "@/lib/notify";
 import { evaluateWestgard, zScore, type QcStatus } from "@/lib/qc";
 
 /**
@@ -32,5 +33,6 @@ export async function recordQcRun(
     enteredByName: actor.name,
     runAt: at,
   });
+  if (ev.status === "rejected") notifyQcRejected(labId, m.id, `${m.analyte} L${m.level}`);
   return { material: m, status: ev.status, violations: ev.violations, label: `${m.analyte} L${m.level}` };
 }
