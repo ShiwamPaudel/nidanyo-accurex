@@ -7,7 +7,7 @@ Last updated: **16 Dec 2026**
 | | State |
 |---|---|
 | Code | `main` pushed to `origin` (github.com/ShiwamPaudel/nidanyo-accurex), deployed by Vercel. The 16 Dec 2026 version adds Sync, optional short codes, the new look, dark mode and the phone layout (see `memory.md`) |
-| Database | New Turso database for Accurex (Mumbai). All 22 migrations (0000–0021) applied; **Price list imported 16 Dec 2026:** 498 tests, 82 profiles, 1 package, 4 new departments. No patients at that time. Backup from just before: `backups/accurex-before-price-list-2026-12-16.db` (this PC only) |
+| Database | New Turso database for Accurex (Mumbai). All 22 migrations (0000–0021) applied; **Price list imported 16 Dec 2026:** 498 tests, 33 profiles, 1 package, 4 new departments. Later that day all 309 OUTSOURCE rows were added as tests in a new billing-only department, **Outsource** (807 tests in all): billed, never on reports. Short codes were added to the common tests (309 have one); the lab's own codes win over ours. Copy from before: `backups/accurex-before-codes-and-panels-2026-12-16.json`. No patients at that time. Backup from just before: `backups/accurex-before-price-list-2026-12-16.db` (this PC only) |
 | Admin login | `admin@accurexdiagnostic.com.np`, display name `adminaccurex`. Sign-in is by **email**. Password is in `.env.local` only |
 | Super Admin login | Infobytes only. Created on production 16 Dec 2026, shown as "System Support". `npm run db:super-admin` resets its password. ID and password are in `.env.local` |
 | Vercel | Live |
@@ -19,7 +19,7 @@ Last updated: **16 Dec 2026**
 
 1. Check `NEXT_PUBLIC_APP_URL` in Vercel is `https://lab.accurexdiagnostic.com.np` and redeploy if it was changed. Connect a **private** Blob store if not done.
 2. Fill in the lab: logo and letterhead, **sample type, unit and reference range of each test, tests inside each profile** (all left empty on purpose), report signatures, staff accounts. Then press Sync.
-3. Confirm with the lab what to do with the price list rows under SPECIAL and OUTSOURCE (356 tests skipped, among them CBC, D-Dimer, AMH, Hs-CRP, Procalcitonin, Total T3/T4) and the likely duplicates listed in `memory.md`.
+3. Confirm with the lab what to do with the price list rows under SPECIAL (still skipped, among them CBC, D-Dimer, AMH, Hs-CRP, Procalcitonin) and the likely duplicates listed in `memory.md`.
 4. After deploying: check one image upload end to end. Blob could not be tested before it was connected.
 
 ## Catalogue bugs fixed 7 Dec 2026
