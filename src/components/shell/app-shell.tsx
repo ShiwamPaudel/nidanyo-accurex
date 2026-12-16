@@ -174,7 +174,7 @@ function UserMenu({ user }: { user: ShellUser }) {
             </div>
             <Link href="/profile" onClick={() => setOpen(false)} className="flex items-center gap-2.5 px-3 py-2.5 text-sm hover:bg-muted">
               <CircleUser className="size-4 text-muted-foreground" />
-              Profile &amp; notifications
+              Profile
             </Link>
             <button onClick={() => signOutDevice()} className="flex w-full items-center gap-2.5 px-3 py-2.5 text-left text-sm text-destructive hover:bg-danger-50">
               <LogOut className="size-4" />

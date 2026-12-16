@@ -9,7 +9,7 @@ Last updated: **16 Dec 2026**
 | Code | `main` pushed to `origin` (github.com/ShiwamPaudel/nidanyo-accurex), deployed by Vercel. The 16 Dec 2026 version adds Sync, optional short codes, the new look, dark mode and the phone layout (see `memory.md`) |
 | Database | New Turso database for Accurex (Mumbai). All 22 migrations (0000–0021) applied; **Price list imported 16 Dec 2026:** 498 tests, 82 profiles, 1 package, 4 new departments. No patients at that time. Backup from just before: `backups/accurex-before-price-list-2026-12-16.db` (this PC only) |
 | Admin login | `admin@accurexdiagnostic.com.np`, display name `adminaccurex`. Sign-in is by **email**. Password is in `.env.local` only |
-| Super Admin login | Infobytes only. **Not created yet:** run `npm run db:super-admin`. ID and password are in `.env.local` |
+| Super Admin login | Infobytes only. Created on production 16 Dec 2026, shown as "System Support". `npm run db:super-admin` resets its password. ID and password are in `.env.local` |
 | Vercel | Live |
 | Address | `https://lab.accurexdiagnostic.com.np`, answering since 15 Dec 2026. The earlier temporary address returns 404 |
 | File storage | Goes to Turso until a private Vercel Blob store is connected, then to Blob automatically |

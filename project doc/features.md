@@ -56,6 +56,10 @@ A visit keeps its own copy of test names, units, ranges and order. After editing
 - Sign-in shows the lab's logo (Settings → Report Letterhead), or its name until one is uploaded, and the support numbers.
 - Examples in boxes never name an analyzer, printer or wallet company.
 
+## Profile
+
+Every user can change their own name, theme and this device's notifications in **Profile** (name menu). Past bills, results and approvals keep the name they were made under. Email, password and role are still changed by an admin in Settings → Users.
+
 ## Inventory (rebuilt 15 Dec 2026)
 
 - **Items belong to a machine** (or General use), not to tests. Approving a test no longer changes stock.
