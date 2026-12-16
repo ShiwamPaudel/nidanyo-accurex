@@ -82,7 +82,7 @@ export function TemplateButton({ template }: { template?: TemplateForm }) {
           <Field label="Gross examination"><Textarea rows={3} value={f.gross} onChange={(e) => set("gross", e.target.value)} /></Field>
           <Field label="Microscopic examination"><Textarea rows={4} value={f.microscopic} onChange={(e) => set("microscopic", e.target.value)} /></Field>
           <Field label="Diagnosis"><Textarea rows={2} value={f.diagnosis} onChange={(e) => set("diagnosis", e.target.value)} /></Field>
-          <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-[#075323]" checked={f.isActive} onChange={(e) => set("isActive", e.target.checked)} /> Active</label>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4" checked={f.isActive} onChange={(e) => set("isActive", e.target.checked)} /> Active</label>
         </div>
       </Modal>
     </>

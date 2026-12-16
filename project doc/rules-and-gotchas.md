@@ -40,7 +40,7 @@ Before committing: `npm run typecheck`, `npm run lint`, `npm run build`. There i
 
 **Result values live in `result_values`**, and saving replaces all rows of the entry. Locked once approved.
 
-**Orders are snapshots.** `visit_tests` copies test and profile names at billing. Editing a profile later doesn't change old visits.
+**Orders are snapshots.** `visit_tests` copies test and profile names at billing. Editing a test or profile reaches old visits only through **Sync** (`catalog-sync.ts`), which never touches bills or typed values.
 
 **Billing-only departments** (consultation, X-ray...) are billed but have no sample, result or report. Don't count them when deciding whether a report is complete.
 
@@ -51,6 +51,12 @@ Before committing: `npm run typecheck`, `npm run lint`, `npm run build`. There i
 **Uploads:** Vercel refuses requests over 4.5 MB. The browser shrinks report images first; other uploads are limited to 4 MB.
 
 **Server actions** return `{ok, data | error}` through `run()` in `src/lib/action.ts`; errors shown to users must be plain sentences.
+
+**Colours.** Use the theme names (`bg-card`, `text-foreground`, `text-brand-700`, `border-border`...), never `bg-white`, `text-black` or a hex code on an app screen, or it breaks in dark mode. Printed sheets (`.a4-sheet`, `.label-face`) are always light.
+
+**Tables on phones** turn into cards by themselves (`ui/table.tsx`, `.list-cards`). Give every column a heading. Use `plain` for grids people type into.
+
+**No company names in examples** (analyzers, printers, wallets). Write "Chemistry analyzer 1".
 
 **Service worker (`public/sw.js`)** keeps only collector pages (`/m`) offline, deleted at sign-out. If you change it, raise `VERSION`.
 

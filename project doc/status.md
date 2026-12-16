@@ -1,15 +1,15 @@
 # Status
 
-Last updated: **15 Dec 2026**
+Last updated: **16 Dec 2026**
 
 ## Where things stand
 
 | | State |
 |---|---|
-| Code | `main` pushed to `origin` (github.com/ShiwamPaudel/nidanyo-accurex), latest `5e7da65`. **Uncommitted on this PC:** inventory rebuild, GNR, Super Admin gate, text clean-up (see `memory.md`, 15 Dec) |
-| Database | New Turso database for Accurex (Mumbai). All 20 migrations (0000–0019) applied. Demo entries deleted 15 Dec 2026 and numbering reset to 1; **no tests and no patients yet**. Backup from just before: `backups/accurex-before-demo-cleanup-2026-12-15.db` (this PC only) |
+| Code | `main` pushed to `origin` (github.com/ShiwamPaudel/nidanyo-accurex), deployed by Vercel. The 16 Dec 2026 version adds Sync, optional short codes, the new look, dark mode and the phone layout (see `memory.md`) |
+| Database | New Turso database for Accurex (Mumbai). All 22 migrations (0000–0021) applied; **Price list imported 16 Dec 2026:** 498 tests, 82 profiles, 1 package, 4 new departments. No patients at that time. Backup from just before: `backups/accurex-before-price-list-2026-12-16.db` (this PC only) |
 | Admin login | `admin@accurexdiagnostic.com.np`, display name `adminaccurex`. Sign-in is by **email**. Password is in `.env.local` only |
-| Super Admin login | Infobytes only. **Create it with `npm run db:super-admin` after the uncommitted version is live**: the older version would list it in Settings → Users. ID and password are in `.env.local` |
+| Super Admin login | Infobytes only. **Not created yet:** run `npm run db:super-admin`. ID and password are in `.env.local` |
 | Vercel | Live |
 | Address | `https://lab.accurexdiagnostic.com.np`, answering since 15 Dec 2026. The earlier temporary address returns 404 |
 | File storage | Goes to Turso until a private Vercel Blob store is connected, then to Blob automatically |
@@ -18,8 +18,9 @@ Last updated: **15 Dec 2026**
 ## Waiting on the user
 
 1. Check `NEXT_PUBLIC_APP_URL` in Vercel is `https://lab.accurexdiagnostic.com.np` and redeploy if it was changed. Connect a **private** Blob store if not done.
-2. Fill in the lab: logo and letterhead, departments, tests with prices and ranges, profiles, report signatures, staff accounts. The app can't bill until tests exist.
-3. After deploying: check one image upload end to end. Blob could not be tested before it was connected.
+2. Fill in the lab: logo and letterhead, **sample type, unit and reference range of each test, tests inside each profile** (all left empty on purpose), report signatures, staff accounts. Then press Sync.
+3. Confirm with the lab what to do with the price list rows under SPECIAL and OUTSOURCE (356 tests skipped, among them CBC, D-Dimer, AMH, Hs-CRP, Procalcitonin, Total T3/T4) and the likely duplicates listed in `memory.md`.
+4. After deploying: check one image upload end to end. Blob could not be tested before it was connected.
 
 ## Catalogue bugs fixed 7 Dec 2026
 

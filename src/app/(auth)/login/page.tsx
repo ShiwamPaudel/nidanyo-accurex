@@ -4,9 +4,34 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { homeRouteFor } from "@/lib/auth/home-route";
 import { getLoginBranding } from "@/lib/queries/lab";
 import { Logo } from "@/components/brand/logo";
+import { cn } from "@/lib/utils";
 import { LoginForm } from "./login-form";
 
 export const metadata = { title: "Sign in" };
+
+const SUPPORT = [
+  { label: "01-5930715", tel: "+97715930715" },
+  { label: "984 3468715", tel: "+9779843468715" },
+  { label: "986 3777171", tel: "+9779863777171" },
+];
+
+function Support({ className }: { className?: string }) {
+  return (
+    <div className={cn("text-xs", className)}>
+      <p>Support</p>
+      <ul className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 font-medium">
+        {SUPPORT.map((s, i) => (
+          <li key={s.tel}>
+            <a href={`tel:${s.tel}`} className="flex items-center gap-1.5 whitespace-nowrap hover:underline max-lg:py-1.5">
+              {i === 0 && <Phone className="size-3.5" />}
+              {s.label}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
 export default async function LoginPage() {
   const user = await getCurrentUser();
@@ -26,9 +51,7 @@ export default async function LoginPage() {
           }}
         />
         <div className="relative z-10 flex items-center gap-3">
-          <div className="rounded-xl bg-white px-3 py-2">
-            <Logo size="md" droplet />
-          </div>
+          <Logo size="lg" onDark />
         </div>
         <div className="relative z-10 space-y-4">
           <h1 className="max-w-md text-3xl font-bold leading-tight">
@@ -60,37 +83,25 @@ export default async function LoginPage() {
           >
             by Infobytes Nepal Pvt. Ltd.
           </a>
-          <div className="text-right text-xs text-white/70">
-            <p className="text-white/60">Support</p>
-            <p className="mt-1 flex items-center justify-end gap-1.5 font-medium text-white/90">
-              <Phone className="size-3.5" />
-              <a href="tel:+9779843468715" className="hover:underline">
-                +977 984 3468715
-              </a>
-              <span className="text-white/40">|</span>
-              <a href="tel:+9779863777171" className="hover:underline">
-                986 3777171
-              </a>
-            </p>
-          </div>
+          <Support className="text-right text-white/90 [&_p]:text-white/60" />
         </div>
       </div>
 
       {/* Form panel */}
-      <div className="flex items-center justify-center bg-surface p-6">
-        <div className="w-full max-w-sm">
-          <div className="mb-8 lg:hidden">
-            <Logo size="lg" showTagline droplet />
-          </div>
+      <div className="app-ui flex flex-col bg-card max-lg:min-h-[100dvh]">
+        <div className="flex flex-col items-start bg-brand-700 px-6 pb-12 lg:hidden" style={{ paddingTop: "calc(env(safe-area-inset-top) + 2.25rem)" }}>
+          <Logo size="lg" onDark />
+        </div>
+        <div className="mx-auto w-full max-w-sm px-6 pb-10 pt-8 max-lg:-mt-5 max-lg:max-w-none max-lg:rounded-t-3xl max-lg:bg-card lg:my-auto lg:px-0">
           {logoUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={logoUrl}
               alt={labName ?? "Laboratory"}
-              className="mb-6 w-full rounded-2xl object-cover shadow-sm ring-1 ring-black/5"
+              className="mb-6 w-full rounded-xl object-cover ring-1 ring-border"
             />
           ) : labName ? (
-            <p className="mb-6 text-center text-lg font-semibold text-brand-700">{labName}</p>
+            <p className="mb-6 text-lg font-bold text-brand-700">{labName}</p>
           ) : null}
           <div className="space-y-1.5">
             <h2 className="text-2xl font-bold tracking-tight">Sign in</h2>
@@ -101,6 +112,7 @@ export default async function LoginPage() {
           <div className="mt-6">
             <LoginForm />
           </div>
+          <Support className="mt-10 text-center lg:hidden [&_p]:text-muted-foreground [&_ul]:justify-center" />
         </div>
       </div>
     </div>

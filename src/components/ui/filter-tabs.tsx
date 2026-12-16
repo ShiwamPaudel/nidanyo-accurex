@@ -27,7 +27,7 @@ export function FilterTabs({
   }
 
   return (
-    <div className={cn("inline-flex items-center gap-1 rounded-lg border border-border bg-card p-1", className)}>
+    <div className={cn("scroll-none inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-lg border border-border bg-muted p-1 max-sm:w-full", className)}>
       {options.map((o) => {
         const active = current === o.value;
         return (
@@ -35,8 +35,8 @@ export function FilterTabs({
             key={o.value}
             onClick={() => select(o.value)}
             className={cn(
-              "rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
-              active ? "bg-brand-700 text-white shadow-soft" : "text-muted-foreground hover:bg-muted hover:text-foreground",
+              "whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium transition-colors max-sm:flex-1",
+              active ? "bg-card font-semibold text-brand-700 shadow-soft ring-1 ring-border" : "text-muted-foreground hover:text-foreground",
             )}
           >
             {o.label}

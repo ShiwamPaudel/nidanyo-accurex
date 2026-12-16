@@ -32,7 +32,7 @@ export function LogCallButton({ entryId, summary, suggested }: { entryId: string
           <Field label="Called to" required hint="Name and role, e.g. Dr. Ramesh Adhikari / ward nurse, Valley Care">
             <Input value={calledTo} onChange={(e) => setCalledTo(e.target.value)} autoFocus />
           </Field>
-          <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-[#075323]" checked={readBack} onChange={(e) => setReadBack(e.target.checked)} /> Value was read back by the receiver</label>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4" checked={readBack} onChange={(e) => setReadBack(e.target.checked)} /> Value was read back by the receiver</label>
           <Field label="Notes"><Textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Advice given, patient to be recalled…" /></Field>
         </div>
       </Modal>

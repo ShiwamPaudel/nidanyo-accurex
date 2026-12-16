@@ -1,0 +1,1 @@
+ALTER TABLE `bill_items` ADD `ref_id` text;

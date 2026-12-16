@@ -33,7 +33,7 @@ export default async function HistoCasePage({ params }: { params: Promise<{ id: 
         description={`${data.patientName} · ${data.patientCode} · ${data.gender}, ${ageLabel(data.ageValue, data.ageUnit)} · ${c.specimen ?? data.testName}${data.clientName ? ` · ${data.clientName}` : ""}`}
         actions={
           <div className="flex flex-wrap gap-2">
-            <Link href="/histopathology" className={buttonVariants({ variant: "outline" })}><ArrowLeft className="size-4" /> Cases</Link>
+            <Link href="/histopathology" className={buttonVariants({ variant: "outline", className: "max-lg:hidden" })}><ArrowLeft className="size-4" /> Cases</Link>
             {approved ? (
               <Link href={`/print/report/${c.visitId}`} target="_blank" className={buttonVariants({ variant: "outline" })}><Printer className="size-4" /> Print report</Link>
             ) : (

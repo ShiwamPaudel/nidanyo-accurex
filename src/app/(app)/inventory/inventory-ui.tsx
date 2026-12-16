@@ -39,7 +39,7 @@ function Footer({ onClose, onSave, pending, label = "Save" }: { onClose: () => v
 }
 
 const Check = ({ checked, onChange, children }: { checked: boolean; onChange: (v: boolean) => void; children: React.ReactNode }) => (
-  <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-[#075323]" checked={checked} onChange={(e) => onChange(e.target.checked)} /> {children}</label>
+  <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4" checked={checked} onChange={(e) => onChange(e.target.checked)} /> {children}</label>
 );
 
 // ── Item ──────────────────────────────────────────────────────────────────
@@ -141,7 +141,7 @@ export function ExpiryInput({ value, noExpiry, onChange, disabled, className }: 
   return (
     <div className="space-y-1">
       <Input type="date" aria-label="Expiry date" value={noExpiry ? "" : value} disabled={disabled || noExpiry} onChange={(e) => onChange({ expiry: e.target.value, noExpiry: false })} className={className} />
-      <label className="flex items-center gap-1.5 text-xs text-muted-foreground"><input type="checkbox" className="size-3.5 accent-[#075323]" checked={noExpiry} disabled={disabled} onChange={(e) => onChange({ expiry: value, noExpiry: e.target.checked })} /> No expiry</label>
+      <label className="flex items-center gap-1.5 text-xs text-muted-foreground"><input type="checkbox" className="!size-4" checked={noExpiry} disabled={disabled} onChange={(e) => onChange({ expiry: value, noExpiry: e.target.checked })} /> No expiry</label>
     </div>
   );
 }

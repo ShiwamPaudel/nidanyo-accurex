@@ -28,7 +28,7 @@ export default async function TatPage() {
         title="TAT & Critical Values"
         actions={<Link href="/print/tat?days=7" target="_blank" className={buttonVariants({ variant: "outline" })}><FileDown className="size-4" /> TAT report</Link>}
       />
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-2.5 sm:gap-4 xl:grid-cols-4">
         <StatCard label="On time today" value={d.today.onTimePct == null ? "—" : `${Math.round(d.today.onTimePct)}%`} sub={`of ${d.today.n} tests approved · 7 days ${d.week.onTimePct == null ? "—" : Math.round(d.week.onTimePct) + "%"}`} icon={Timer} tone="brand" />
         <StatCard label="Overdue now" value={d.overdue.length} sub="samples past promised time" icon={AlarmClock} tone="danger" />
         <StatCard label={`Average TAT · ${top?.testName ?? "—"}`} value={top ? fmtMinutes(top.avg) : "—"} sub={top?.tatHours ? `target ${top.tatHours} h · last 7 days` : "last 7 days"} icon={Gauge} tone="info" />

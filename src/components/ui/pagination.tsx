@@ -39,13 +39,13 @@ export function Pagination({
         <span className="font-medium text-foreground">{total}</span>
       </p>
       <div className="flex items-center gap-1">
-        <PageLink href={makeHref(page - 1)} disabled={page <= 1}>
+        <PageLink href={makeHref(page - 1)} label="Previous page" disabled={page <= 1}>
           <ChevronLeft className="size-4" />
         </PageLink>
         <span className="px-2 text-muted-foreground">
           Page {page} of {totalPages}
         </span>
-        <PageLink href={makeHref(page + 1)} disabled={page >= totalPages}>
+        <PageLink href={makeHref(page + 1)} label="Next page" disabled={page >= totalPages}>
           <ChevronRight className="size-4" />
         </PageLink>
       </div>
@@ -53,14 +53,14 @@ export function Pagination({
   );
 }
 
-function PageLink({ href, disabled, children }: { href: string; disabled?: boolean; children: React.ReactNode }) {
+function PageLink({ href, label, disabled, children }: { href: string; label: string; disabled?: boolean; children: React.ReactNode }) {
   const cls = cn(
-    "inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-card transition-colors",
+    "inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-card transition-colors",
     disabled ? "pointer-events-none opacity-40" : "hover:bg-muted",
   );
   if (disabled) return <span className={cls}>{children}</span>;
   return (
-    <Link href={href} className={cls}>
+    <Link href={href} className={cls} aria-label={label}>
       {children}
     </Link>
   );

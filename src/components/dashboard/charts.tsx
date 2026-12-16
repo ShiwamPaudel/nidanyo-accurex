@@ -3,11 +3,11 @@
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { money } from "@/lib/utils";
 
-// Checked for colour-blind separation and contrast on white.
-const GREEN = "#1A7A3C";
-const BLUE = "#144FCA";
-const GRID = "#E9EDEA";
-const MUTED = "#647067";
+// Set in globals.css, with their own values for dark mode.
+const GREEN = "hsl(var(--chart-1))";
+const BLUE = "hsl(var(--chart-2))";
+const GRID = "hsl(var(--chart-grid))";
+const MUTED = "hsl(var(--muted-foreground))";
 
 const compact = new Intl.NumberFormat("en-IN", { notation: "compact", maximumFractionDigits: 1 });
 
@@ -33,9 +33,9 @@ function Columns({
           <YAxis tickLine={false} axisLine={false} fontSize={11} stroke={MUTED} width={40} allowDecimals={false} tickFormatter={(v: number) => (isMoney ? compact.format(v) : String(v))} />
           <Tooltip
             formatter={(v: number, name) => [isMoney ? money(v) : v, name]}
-            contentStyle={{ borderRadius: 12, border: "1px solid #DFE2E2", fontSize: 12 }}
-            itemStyle={{ color: "#0E1B14" }}
-            cursor={{ fill: "#0E1B140A" }}
+            contentStyle={{ borderRadius: 10, border: "1px solid hsl(var(--border))", background: "hsl(var(--popover))", fontSize: 12 }}
+            itemStyle={{ color: "hsl(var(--foreground))" }}
+            cursor={{ fill: "hsl(var(--foreground) / 0.05)" }}
           />
           {series.length > 1 && <Legend iconType="square" iconSize={9} wrapperStyle={{ fontSize: 12, paddingTop: 6 }} formatter={(v: string) => <span style={{ color: MUTED }}>{v}</span>} />}
           {series.map((s, i) => (
@@ -45,8 +45,8 @@ function Columns({
               name={s.name}
               fill={s.color}
               stackId={stacked ? "all" : undefined}
-              // White gap between stacked parts.
-              stroke={stacked ? "#fff" : undefined}
+              // Gap between stacked parts.
+              stroke={stacked ? "hsl(var(--card))" : undefined}
               strokeWidth={stacked ? 1 : 0}
               radius={!stacked || i === series.length - 1 ? [4, 4, 0, 0] : 0}
               maxBarSize={20}

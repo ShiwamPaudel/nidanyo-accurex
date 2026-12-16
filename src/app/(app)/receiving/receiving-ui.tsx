@@ -44,7 +44,7 @@ export function ScanBox({ manifestId, placeholder = "Scan barcode or manifest nu
   }
 
   return (
-    <form onSubmit={submit} className="flex items-center gap-2 rounded-xl border-2 border-brand-600 bg-card px-3 py-2 shadow-[0_0_0_4px_rgba(7,83,35,0.12)]">
+    <form onSubmit={submit} className="flex items-center gap-2 rounded-xl border-2 border-brand-600 bg-card px-3 py-2 shadow-[0_0_0_4px_hsl(var(--brand-600)/0.15)]">
       <ScanBarcode className="size-6 shrink-0 text-brand-700" />
       <input
         ref={ref}
@@ -52,7 +52,7 @@ export function ScanBox({ manifestId, placeholder = "Scan barcode or manifest nu
         value={code}
         onChange={(e) => setCode(e.target.value)}
         placeholder={placeholder}
-        className="h-10 flex-1 bg-transparent font-mono text-lg font-semibold tracking-wide outline-none placeholder:font-sans placeholder:text-base placeholder:font-normal placeholder:tracking-normal placeholder:text-muted-foreground"
+        className="h-10 w-full min-w-0 flex-1 bg-transparent ring-offset-0 focus-visible:ring-0 font-mono text-lg font-semibold tracking-wide outline-none placeholder:font-sans placeholder:text-base placeholder:font-normal placeholder:tracking-normal placeholder:text-muted-foreground"
         aria-label="Scan barcode"
       />
       <Button type="submit" size="sm" loading={pending}>Go</Button>

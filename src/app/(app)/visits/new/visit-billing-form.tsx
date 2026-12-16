@@ -454,10 +454,10 @@ function HomeCollectionCard({ home, collectors, onToggle, onChange }: { home: Ho
   const set = (k: keyof HomeCollection, v: string) => home && onChange({ ...home, [k]: v });
   return (
     <Card>
-      <CardHeader className="flex-row items-center justify-between">
+      <CardHeader className="flex-row flex-wrap items-center justify-between gap-y-2">
         <CardTitle className="flex items-center gap-2"><Bike className="size-4 text-brand-700" /> Home / collection-point visit</CardTitle>
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={!!home} onChange={(e) => onToggle(e.target.checked)} className="size-4 rounded border-border accent-[#075323]" />
+          <input type="checkbox" checked={!!home} onChange={(e) => onToggle(e.target.checked)} className="size-4 rounded border-border" />
           Send a collector
         </label>
       </CardHeader>

@@ -3,63 +3,162 @@
 @tailwind utilities;
 
 /* ───────────────────────────────────────────────────────────
-   Nidanyo brand theme — LIGHT ONLY.
+   Nidanyo brand theme.
    Brand: Green #075323 · Red #FF3131 · Blue #144FCA
-   Colors expressed as HSL channels for Tailwind alpha support.
+   HSL channels, so Tailwind can add alpha. Light is the default; `.dark` is
+   put on <html> by components/theme for users who choose it, and only on the
+   app's own screens: printed sheets, also when previewed, and public pages are
+   always light.
    ─────────────────────────────────────────────────────────── */
 @layer base {
-  :root {
-    --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-
-    /* Brand green #075323 -> hsl(146 85% 18%) */
+  :root,
+  .a4-sheet,
+  .label-face {
     --brand: 146 85% 18%;
     --brand-foreground: 0 0% 100%;
-    --brand-50: 146 45% 96%;
-    --brand-100: 146 40% 90%;
+    --brand-50: 146 42% 95%;
+    --brand-100: 146 36% 88%;
     --brand-600: 146 85% 20%;
     --brand-700: 146 88% 15%;
+    --brand-fill-600: 146 80% 21%;
+    --brand-fill-700: 146 88% 15%;
 
-    /* Accent red #FF3131 -> hsl(0 100% 60%) */
     --danger: 0 100% 60%;
     --danger-foreground: 0 0% 100%;
     --danger-50: 0 100% 97%;
 
-    /* Secondary blue #144FCA -> hsl(222 82% 43%) */
     --info: 222 82% 43%;
+    --info-fill: 222 82% 43%;
     --info-foreground: 0 0% 100%;
     --info-50: 222 82% 97%;
 
-    /* Neutral surfaces */
-    --background: 0 0% 100%;               /* #FFFFFF */
-    --foreground: 146 33% 8%;              /* #0E1B14 dark text */
-    --surface: 140 20% 98%;                /* #F8FAF8 soft surface */
+    --background: 0 0% 100%;
+    --foreground: 150 30% 9%;
+    --surface: 150 18% 95%;
     --card: 0 0% 100%;
-    --card-foreground: 146 33% 8%;
+    --card-foreground: 150 30% 9%;
     --popover: 0 0% 100%;
-    --popover-foreground: 146 33% 8%;
+    --popover-foreground: 150 30% 9%;
 
-    --primary: 146 85% 18%;                /* brand green */
+    --primary: 146 85% 18%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 222 82% 43%;              /* brand blue */
+    --secondary: 222 82% 43%;
     --secondary-foreground: 0 0% 100%;
 
-    --muted: 140 18% 96%;
-    --muted-foreground: 145 7% 42%;        /* #647067 muted text */
-    --accent: 146 45% 95%;
+    --muted: 150 16% 94%;
+    --muted-foreground: 150 8% 38%;
+    --accent: 146 42% 94%;
     --accent-foreground: 146 85% 16%;
 
-    --destructive: 0 100% 60%;             /* red */
+    --destructive: 0 85% 50%;
+    --destructive-fill: 0 80% 50%;
     --destructive-foreground: 0 0% 100%;
     --success: 146 70% 30%;
     --success-foreground: 0 0% 100%;
     --warning: 38 92% 50%;
     --warning-foreground: 38 92% 12%;
 
-    --border: 160 7% 88%;                  /* #DFE2E2 */
-    --input: 160 7% 88%;
-    --ring: 146 85% 22%;
+    --border: 150 11% 86%;
+    --input: 150 10% 80%;
+    --ring: 146 70% 30%;
+    --tick: 150 8% 62%;
 
-    --radius: 0.75rem;
+    --amber-50: 48 100% 96%;
+    --amber-100: 48 96% 89%;
+    --amber-200: 46 88% 76%;
+    --amber-300: 46 97% 65%;
+    --amber-400: 43 96% 56%;
+    --amber-500: 38 92% 50%;
+    --amber-600: 32 95% 44%;
+    --amber-700: 26 90% 37%;
+    --amber-800: 23 83% 31%;
+    --amber-900: 22 78% 26%;
+    --red-50: 0 86% 97%;
+    --red-200: 0 90% 88%;
+    --red-500: 0 84% 60%;
+    --red-700: 0 74% 42%;
+    --green-50: 138 76% 97%;
+    --green-100: 141 70% 91%;
+    --green-200: 141 60% 80%;
+    --green-500: 142 71% 45%;
+    --green-700: 142 72% 29%;
+    --green-800: 143 64% 24%;
+    --green-900: 144 61% 20%;
+    --blue-200: 218 85% 87%;
+
+    --chart-1: 142 65% 29%;
+    --chart-2: 221 82% 44%;
+    --chart-grid: 150 10% 91%;
+
+    --radius: 0.625rem;
+    color-scheme: light;
+  }
+
+  .dark {
+    --brand: 146 45% 45%;
+    --brand-50: 148 30% 15%;
+    --brand-100: 148 30% 22%;
+    --brand-600: 146 42% 50%;
+    --brand-700: 146 48% 63%;
+    --brand-fill-600: 147 58% 31%;
+    --brand-fill-700: 147 62% 26%;
+
+    --danger: 0 88% 66%;
+    --danger-50: 0 38% 15%;
+
+    --info: 217 92% 73%;
+    --info-fill: 221 66% 50%;
+    --info-50: 220 40% 17%;
+
+    --background: 155 14% 7%;
+    --foreground: 140 14% 92%;
+    --surface: 155 14% 7%;
+    --card: 155 11% 11%;
+    --card-foreground: 140 14% 92%;
+    --popover: 155 11% 13%;
+    --popover-foreground: 140 14% 92%;
+
+    --primary: 147 60% 29%;
+    --secondary: 221 66% 50%;
+
+    --muted: 155 9% 16%;
+    --muted-foreground: 150 7% 66%;
+    --accent: 148 25% 16%;
+    --accent-foreground: 146 48% 70%;
+
+    --destructive: 0 88% 69%;
+    --destructive-fill: 0 62% 47%;
+    --success: 146 50% 45%;
+
+    --border: 155 8% 20%;
+    --input: 155 8% 27%;
+    --ring: 146 45% 50%;
+    --tick: 150 7% 45%;
+
+    --amber-50: 36 45% 12%;
+    --amber-100: 36 50% 17%;
+    --amber-200: 36 45% 25%;
+    --amber-300: 38 50% 34%;
+    --amber-600: 40 88% 58%;
+    --amber-700: 42 88% 64%;
+    --amber-800: 44 88% 72%;
+    --amber-900: 45 85% 80%;
+    --red-50: 0 38% 15%;
+    --red-200: 0 38% 29%;
+    --red-700: 0 88% 74%;
+    --green-50: 146 32% 13%;
+    --green-100: 146 34% 17%;
+    --green-200: 146 32% 25%;
+    --green-700: 142 52% 62%;
+    --green-800: 142 55% 70%;
+    --green-900: 142 55% 78%;
+    --blue-200: 219 38% 31%;
+
+    --chart-1: 145 45% 48%;
+    --chart-2: 219 90% 68%;
+    --chart-grid: 155 8% 19%;
+
+    color-scheme: dark;
   }
 
   * {
@@ -68,13 +167,71 @@
 
   html {
     -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
     scroll-behavior: smooth;
   }
 
   body {
     @apply bg-surface text-foreground antialiased;
-    font-family: var(--font-sans);
+    font-family: var(--font-sans), ui-sans-serif, system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     text-rendering: optimizeLegibility;
+    word-spacing: 0.08em;
+  }
+
+  /* Bills, reports and other sheets keep the plain system letters they were laid out with. */
+  .print-root,
+  .pagedjs_pages {
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    word-spacing: normal;
+  }
+
+  /* Tick boxes and choices, the same everywhere. */
+  input[type="checkbox"],
+  input[type="radio"] {
+    appearance: none;
+    display: inline-block;
+    width: 1.125rem;
+    height: 1.125rem;
+    flex-shrink: 0;
+    vertical-align: middle;
+    cursor: pointer;
+    border: 1.5px solid hsl(var(--tick));
+    border-radius: 0.3rem;
+    background: hsl(var(--card)) center / 100% 100% no-repeat;
+    transition: background-color 0.12s, border-color 0.12s;
+  }
+  input[type="radio"] {
+    border-radius: 9999px;
+  }
+  input[type="checkbox"]:hover:not(:disabled),
+  input[type="radio"]:hover:not(:disabled) {
+    border-color: hsl(var(--brand-600));
+  }
+  input[type="checkbox"]:checked,
+  input[type="checkbox"]:indeterminate,
+  input[type="radio"]:checked {
+    background-color: hsl(var(--primary));
+    border-color: hsl(var(--primary));
+  }
+  .dark input[type="checkbox"]:checked,
+  .dark input[type="checkbox"]:indeterminate,
+  .dark input[type="radio"]:checked {
+    background-color: hsl(147 50% 38%);
+    border-color: hsl(147 50% 38%);
+  }
+  input[type="checkbox"]:checked {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.6 8.4l2.9 2.9 5.9-6.2'/%3E%3C/svg%3E");
+  }
+  input[type="checkbox"]:indeterminate {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' stroke='white' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M4 8h8'/%3E%3C/svg%3E");
+  }
+  input[type="radio"]:checked {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='white'%3E%3Ccircle cx='8' cy='8' r='3.2'/%3E%3C/svg%3E");
+  }
+  input[type="checkbox"]:disabled,
+  input[type="radio"]:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
   }
 
   /* Focus visibility */
@@ -89,6 +246,13 @@
 }
 
 @layer components {
+  .select-arrow {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%237d8a82' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+    background-position: right 0.6rem center;
+    background-size: 18px;
+    background-repeat: no-repeat;
+  }
+
   /* Subtle scrollbar */
   .scroll-thin {
     scrollbar-width: thin;
@@ -113,9 +277,192 @@
     background-image: linear-gradient(
       90deg,
       transparent,
-      hsl(0 0% 100% / 0.55),
+      hsl(var(--card) / 0.6),
       transparent
     );
+  }
+}
+
+/* ───────────────────────────────────────────────────────────
+   Phones: the app's screens behave like an installed app.
+   ─────────────────────────────────────────────────────────── */
+.scroll-none {
+  scrollbar-width: none;
+}
+.scroll-none::-webkit-scrollbar {
+  display: none;
+}
+
+@media (max-width: 639.98px) {
+  /* Under 16px, iPhones zoom the page when a box is tapped. */
+  .app-ui input:not([type="checkbox"]):not([type="radio"]),
+  .app-ui select,
+  .app-ui textarea {
+    font-size: 16px;
+  }
+
+  /*
+   * Lists. components/ui/table.tsx copies each column heading onto its cells
+   * (data-label), and every row becomes a card: first cell as the title, the
+   * rest two to a line, buttons along the bottom.
+   */
+  .list-cards,
+  .list-cards > tbody {
+    display: block;
+    width: 100%;
+    min-width: 0 !important;
+  }
+  .list-cards > thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .list-cards > tbody > tr {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0.5rem 1rem;
+    padding: 0.875rem 1rem;
+  }
+  .list-cards > tbody > tr > td {
+    display: block;
+    width: auto !important;
+    min-width: 0;
+    max-width: none;
+    padding: 0 !important;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+  .list-cards > tbody > tr > td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 0.0625rem;
+    font-size: 0.6875rem;
+    font-weight: 500;
+    line-height: 1rem;
+    color: hsl(var(--muted-foreground));
+  }
+  .list-cards > tbody > tr > td:is([data-role="title"], [data-role="status"], [data-role="actions"], [data-role="open"], [data-role="tick"])::before {
+    display: none;
+  }
+  .list-cards > tbody > tr > td:is([data-role="title"], [data-role="wide"], [data-role="actions"]) {
+    grid-column: 1 / -1;
+  }
+  .list-cards > tbody > tr > td[data-role="title"] {
+    order: -2;
+    font-size: 0.9375rem;
+    font-weight: 600;
+  }
+  .list-cards > tbody > tr > td[data-role="status"] {
+    position: absolute;
+    right: 1rem;
+    top: 0.875rem;
+  }
+  .list-cards > tbody > tr:has(> td[data-role="status"]) > td[data-role="title"] {
+    padding-right: 8rem !important;
+  }
+  .list-cards > tbody > tr > td[data-role="empty"] {
+    display: none;
+  }
+  .list-cards > tbody > tr > td[data-role="tick"] {
+    position: absolute;
+    left: 1rem;
+    top: 0.875rem;
+    z-index: 1;
+  }
+  .list-cards > tbody > tr:has(> td[data-role="tick"]) {
+    padding-left: 2.75rem;
+  }
+  .list-cards > tbody > tr > td[data-role="actions"] {
+    order: 9;
+    text-align: right;
+  }
+  .list-cards > tbody > tr > td[data-role="actions"] > * {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .list-cards > tbody > tr > td[data-role="actions"] :is(a, button) {
+    background-color: hsl(var(--muted));
+  }
+  .list-cards > tbody > tr > td[data-role="actions"] :is(a, button):is(.bg-primary, .bg-destructive, .bg-secondary) {
+    background-color: hsl(var(--primary));
+  }
+  .list-cards > tbody > tr > td[data-role="actions"] button.bg-destructive {
+    background-color: hsl(var(--destructive-fill));
+  }
+  /* The whole card is the link; anything else that can be tapped stays above it. */
+  .list-cards > tbody > tr > td[data-role="open"],
+  .list-cards > tbody > tr > td[data-role="open"] a {
+    position: absolute;
+    inset: 0;
+    width: auto !important;
+    height: auto !important;
+    border-radius: 0;
+  }
+  .list-cards > tbody > tr > td[data-role="open"] svg {
+    display: none;
+  }
+  .list-cards > tbody > tr > td[data-role="open"] a:active {
+    background-color: hsl(var(--foreground) / 0.05);
+  }
+  .list-cards > tbody > tr:has(> td[data-role="open"]) > td:not([data-role="open"]) :is(a, button, input, select) {
+    position: relative;
+    z-index: 1;
+  }
+
+  /* Result rows: name with its range under it, the box to type in, then unit and flag. */
+  .result-rows,
+  .result-rows > tbody {
+    display: block;
+  }
+  .result-rows > thead {
+    display: none;
+  }
+  .result-rows > tbody > tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 8rem 3.25rem;
+    grid-template-areas: "name value unit" "range value flag";
+    column-gap: 0.75rem;
+    align-items: center;
+    padding: 0.625rem 0;
+  }
+  .result-rows > tbody > tr > td {
+    padding: 0 !important;
+    overflow-wrap: anywhere;
+  }
+  .result-rows > tbody > tr > td[colspan] {
+    grid-column: 1 / -1;
+  }
+  .result-rows > tbody > tr > td:not([colspan]):nth-child(1) {
+    grid-area: name;
+    color: hsl(var(--foreground));
+  }
+  .result-rows > tbody > tr > td:nth-child(2) {
+    grid-area: value;
+  }
+  .result-rows > tbody > tr > td:nth-child(2) > * {
+    width: 100%;
+    height: 2.75rem;
+  }
+  .result-rows > tbody > tr > td:nth-child(3) {
+    grid-area: unit;
+    font-size: 0.75rem;
+  }
+  .result-rows > tbody > tr > td:nth-child(4) {
+    grid-area: range;
+    font-size: 0.75rem;
+  }
+  .result-rows > tbody > tr > td:nth-child(5) {
+    grid-area: flag;
+  }
+}
+
+@media (max-width: 1023.98px) {
+  /* Wide contents scroll or wrap inside their card instead of stretching the screen. */
+  .app-ui .grid > * {
+    min-width: 0;
   }
 }
 

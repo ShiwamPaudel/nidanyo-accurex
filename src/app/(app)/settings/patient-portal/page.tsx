@@ -1,4 +1,6 @@
+import { notFound } from "next/navigation";
 import { requireProvider } from "@/lib/auth/guard";
+import { SHOW_PATIENT_PORTAL } from "@/lib/features";
 import { getLab } from "@/lib/queries/lab";
 import { publicBaseUrl } from "@/lib/report-engine";
 import { Badge } from "@/components/ui/badge";
@@ -8,6 +10,7 @@ import { PortalKey } from "./portal-key";
 export const metadata = { title: "Patient Portal" };
 
 export default async function PatientPortalPage() {
+  if (!SHOW_PATIENT_PORTAL) notFound();
   const me = await requireProvider();
   const [{ settings }, base] = await Promise.all([getLab(me.labId), publicBaseUrl()]);
   const hint = settings?.portalKeyHint ?? null;

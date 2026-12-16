@@ -7,6 +7,7 @@ import { sessions, users, roles, labSettings } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import type { PermissionKey } from "@/lib/rbac/permissions";
 import { setServerCalendar } from "@/lib/datetime";
+import type { Theme } from "@/components/theme/theme";
 
 const COOKIE_NAME = "nidanyo_session";
 const SESSION_DAYS = 7;
@@ -33,6 +34,8 @@ export interface SessionUser {
   roleName: string;
   designation: string | null;
   permissions: PermissionKey[];
+  /** The user's own screen colours. */
+  theme: Theme;
 }
 
 /** Create a server-side session row + signed cookie. */
@@ -134,6 +137,7 @@ export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
       roleName: row.roleName ?? user.roleKey,
       designation: user.designation ?? null,
       permissions: (row.rolePermissions ?? []) as PermissionKey[],
+      theme: user.theme,
     };
   } catch {
     return null;

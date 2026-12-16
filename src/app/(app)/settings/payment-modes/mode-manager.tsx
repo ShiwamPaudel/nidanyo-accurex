@@ -29,7 +29,7 @@ export function NewModeButton() {
       <Modal open={open} onClose={() => setOpen(false)} title="Add payment mode" size="sm"
         footer={<><Button variant="outline" onClick={() => setOpen(false)} disabled={pending}>Cancel</Button><Button onClick={submit} loading={pending}>Save</Button></>}>
         <div className="space-y-3">
-          <Field label="Name" required><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. IME Pay" autoFocus /></Field>
+          <Field label="Name" required><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Mobile wallet" autoFocus /></Field>
           <Field label="Category">
             <Select value={category} onChange={(e) => setCategory(e.target.value)}>
               <option value="cash">Cash</option><option value="digital">Digital / Wallet / QR</option><option value="card">Card</option><option value="bank">Bank</option><option value="other">Other</option>

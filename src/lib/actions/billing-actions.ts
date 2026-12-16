@@ -238,6 +238,7 @@ export async function createVisitWithBill(input: NewVisitInput): Promise<ActionR
         billId: bill.id,
         label: l.label,
         kind: l.kind,
+        refId: l.refId,
         qty: 1,
         unitPrice: l.lineTotal,
         lineTotal: l.lineTotal,

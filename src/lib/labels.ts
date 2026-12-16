@@ -50,7 +50,7 @@ export async function loadLabels(labId: string, sel: { visitId?: string | null; 
     .where(and(inArray(visitTests.visitId, [...new Set(rows.map((r) => r.visitId))]), ne(visitTests.status, "cancelled")));
   return rows.map((r) => {
     const forTube = vt.filter((t) => t.visitId === r.visitId && t.sampleTypeId === r.sampleTypeId);
-    const codes = [...new Set(forTube.map((t) => t.groupName ?? t.shortCode ?? t.name))];
+    const codes = [...new Set(forTube.map((t) => t.groupName ?? (t.shortCode || t.name)))];
     return {
       code: r.code,
       patientName: r.patientName,

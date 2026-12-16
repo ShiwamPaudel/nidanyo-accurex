@@ -217,7 +217,7 @@ export const interfaceBridges = sqliteTable("interface_bridges", {
 export const analyzers = sqliteTable("analyzers", {
   id: idCol(),
   labId: text("lab_id").notNull().references(() => labs.id),
-  name: text("name").notNull(), // Mindray BS-240
+  name: text("name").notNull(), // as the lab calls it
   departmentId: text("department_id"),
   protocol: text("protocol", { enum: ["astm", "hl7", "file"] }).notNull().default("astm"),
   connection: text("connection", { enum: ["connected", "idle", "offline"] }).notNull().default("idle"),
@@ -251,7 +251,7 @@ export const analyzers = sqliteTable("analyzers", {
 
 /**
  * analyzer_test_maps — the analyzer's own channel code for each LIS test or
- * parameter (BS-240 "GLU" ↔ Glucose (F)). Used both ways: orders go down as
+ * parameter ("GLU" ↔ Glucose (F)). Used both ways: orders go down as
  * analyzer codes, results come back and land on the mapped parameter.
  */
 export const analyzerTestMaps = sqliteTable(

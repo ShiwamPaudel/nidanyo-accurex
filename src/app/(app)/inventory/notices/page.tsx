@@ -23,7 +23,7 @@ export default async function NoticesPage({ searchParams }: { searchParams: Prom
     <>
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <h2 className="mr-auto text-base font-semibold">Goods Not Received notices</h2>
-        <SearchBar placeholder="Search GNR, bill no. or supplier" className="max-w-[280px]" />
+        <SearchBar placeholder="Search GNR, bill no. or supplier" className="sm:max-w-[280px]" />
         <FilterTabs param="status" options={[{ value: "all", label: "All" }, { value: "open", label: "Pending" }, { value: "closed", label: "Closed" }, { value: "cancelled", label: "Cancelled" }]} />
       </div>
       {rows.length === 0 ? (

@@ -34,7 +34,7 @@ export default async function PurchasePage({ params }: { params: Promise<{ id: s
 
   return (
     <>
-      <Link href="/inventory/purchases" className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" /> Purchases</Link>
+      <Link href="/inventory/purchases" className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground max-lg:hidden hover:text-foreground"><ArrowLeft className="size-4" /> Purchases</Link>
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <h2 className="text-xl font-bold">{p.code}</h2>
         <PurchaseStatus status={p.status} notice={open ?? notices.find((n) => n.status === "credited") ?? null} />

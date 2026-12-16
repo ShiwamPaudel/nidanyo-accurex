@@ -54,7 +54,7 @@ export function RoleEditor({ role }: { role: { id: string; name: string; key: st
                 <div className="space-y-1.5">
                   {group.items.map((item) => (
                     <label key={item.key} className="flex items-center gap-2 text-sm">
-                      <input type="checkbox" checked={selected.has(item.key)} onChange={() => toggle(item.key)} className="size-4 rounded border-border accent-[#075323]" />
+                      <input type="checkbox" checked={selected.has(item.key)} onChange={() => toggle(item.key)} className="size-4 rounded border-border" />
                       {item.label}
                     </label>
                   ))}

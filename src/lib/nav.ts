@@ -30,10 +30,16 @@ import { PERMISSIONS, type PermissionKey } from "@/lib/rbac/permissions";
 
 export interface NavItem {
   label: string;
+  /** For the phone's bottom tabs, where space is short. */
+  shortLabel?: string;
   href: string;
   icon: LucideIcon;
   /** Any of these permissions grants visibility. */
   permissions: PermissionKey[];
+  /** Open to every signed-in user (the permission list is then not checked). */
+  everyone?: boolean;
+  /** Screens outside `href` that belong to this item. */
+  also?: string[];
   /** Infobytes (super_admin) only; hidden from every lab role. */
   providerOnly?: boolean;
   /** Optional badge counter key resolved server-side. */
@@ -50,6 +56,7 @@ export const NAV: NavSection[] = [
     items: [
       {
         label: "Dashboard",
+        shortLabel: "Home",
         href: "/dashboard",
         icon: LayoutDashboard,
         permissions: [PERMISSIONS.DASHBOARD_VIEW],
@@ -60,7 +67,7 @@ export const NAV: NavSection[] = [
     title: "Front Desk",
     items: [
       { label: "Patients", href: "/patients", icon: Users, permissions: [PERMISSIONS.PATIENT_VIEW] },
-      { label: "Visits & Billing", href: "/billing", icon: ReceiptText, permissions: [PERMISSIONS.BILL_VIEW, PERMISSIONS.VISIT_VIEW] },
+      { label: "Visits & Billing", shortLabel: "Billing", also: ["/visits"], href: "/billing", icon: ReceiptText, permissions: [PERMISSIONS.BILL_VIEW, PERMISSIONS.VISIT_VIEW] },
       { label: "Due Collection", href: "/dues", icon: Wallet, permissions: [PERMISSIONS.DUE_VIEW], badgeKey: "dues" },
       { label: "Home Collection", href: "/home-collection", icon: Bike, permissions: [PERMISSIONS.HOME_COLLECTION_MANAGE], badgeKey: "homeCollection" },
       { label: "Client Accounts", href: "/clients", icon: Building2, permissions: [PERMISSIONS.CLIENT_VIEW] },
@@ -69,10 +76,10 @@ export const NAV: NavSection[] = [
   {
     title: "Laboratory",
     items: [
-      { label: "Sample Collection", href: "/sample-collection", icon: TestTube, permissions: [PERMISSIONS.SAMPLE_VIEW], badgeKey: "samples" },
-      { label: "Sample Receiving", href: "/receiving", icon: ScanBarcode, permissions: [PERMISSIONS.SAMPLE_RECEIVE], badgeKey: "receiving" },
+      { label: "Sample Collection", shortLabel: "Samples", href: "/sample-collection", icon: TestTube, permissions: [PERMISSIONS.SAMPLE_VIEW], badgeKey: "samples" },
+      { label: "Sample Receiving", shortLabel: "Receiving", href: "/receiving", icon: ScanBarcode, permissions: [PERMISSIONS.SAMPLE_RECEIVE], badgeKey: "receiving" },
       { label: "Worklists", href: "/worklists", icon: ListChecks, permissions: [PERMISSIONS.WORKLIST_VIEW] },
-      { label: "Result Entry", href: "/results", icon: FlaskConical, permissions: [PERMISSIONS.RESULT_VIEW], badgeKey: "results" },
+      { label: "Result Entry", shortLabel: "Results", href: "/results", icon: FlaskConical, permissions: [PERMISSIONS.RESULT_VIEW], badgeKey: "results" },
       { label: "Approval", href: "/approval", icon: CheckCircle2, permissions: [PERMISSIONS.APPROVAL_VIEW], badgeKey: "approval" },
       { label: "Reports", href: "/reports", icon: FileText, permissions: [PERMISSIONS.REPORT_VIEW] },
       { label: "Histopathology", href: "/histopathology", icon: Microscope, permissions: [PERMISSIONS.HISTO_VIEW], badgeKey: "histo" },
@@ -107,16 +114,30 @@ export const NAV: NavSection[] = [
     title: "Administration",
     items: [
       { label: "Interfacing", href: "/analyzers", icon: Cable, permissions: [PERMISSIONS.ANALYZER_MANAGE], providerOnly: true },
-      { label: "Settings", href: "/settings/lab-profile", icon: Settings, permissions: [PERMISSIONS.SETTINGS_VIEW, PERMISSIONS.USERS_MANAGE] },
+      { label: "Settings", href: "/settings", icon: Settings, permissions: [], everyone: true },
     ],
   },
 ];
 
 /** Flattened items visible to a user given their permission set. */
 export function visibleNav(permissions: PermissionKey[], provider = false): NavSection[] {
-  const has = (perms: PermissionKey[]) => perms.some((p) => permissions.includes(p));
+  const has = (i: NavItem) => i.everyone || i.permissions.some((p) => permissions.includes(p));
   return NAV.map((section) => ({
     ...section,
-    items: section.items.filter((i) => has(i.permissions) && (provider || !i.providerOnly)),
+    items: section.items.filter((i) => has(i) && (provider || !i.providerOnly)),
   })).filter((section) => section.items.length > 0);
+}
+
+/** The menu item a screen belongs to. */
+export function navItemFor(pathname: string, sections: NavSection[]): NavItem | undefined {
+  const under = (base: string) => pathname === base || pathname.startsWith(base + "/");
+  return sections.flatMap((s) => s.items).find((i) => [i.href, ...(i.also ?? [])].some(under));
+}
+
+/** Screens for the phone's bottom tabs, most used first; each user gets the first four they can open. */
+const PHONE_TABS = ["/dashboard", "/billing", "/sample-collection", "/results", "/approval", "/reports", "/receiving", "/patients", "/dispatch", "/worklists", "/inventory"];
+
+export function phoneTabs(sections: NavSection[]): NavItem[] {
+  const items = sections.flatMap((s) => s.items);
+  return PHONE_TABS.map((href) => items.find((i) => i.href === href)).filter((i) => i !== undefined).slice(0, 4);
 }

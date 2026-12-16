@@ -42,7 +42,7 @@ function MachineModal({ machine, departments, onClose }: { machine?: MachineForm
   return (
     <Modal open onClose={onClose} title={machine ? "Edit machine" : "New machine"} footer={<><Button variant="outline" onClick={onClose} disabled={pending}>Cancel</Button><Button onClick={save} loading={pending}>Save</Button></>}>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Machine name" required className="sm:col-span-2"><Input value={f.name} onChange={(e) => set("name", e.target.value)} placeholder="Mindray BS-240" autoFocus /></Field>
+        <Field label="Machine name" required className="sm:col-span-2"><Input value={f.name} onChange={(e) => set("name", e.target.value)} placeholder="e.g. Chemistry analyzer 1" autoFocus /></Field>
         <Field label="Department">
           <Select value={f.departmentId ?? ""} onChange={(e) => set("departmentId", e.target.value || null)}>
             <option value="">Not set</option>
@@ -52,7 +52,7 @@ function MachineModal({ machine, departments, onClose }: { machine?: MachineForm
         <Field label="Serial no."><Input value={f.serialNo ?? ""} onChange={(e) => set("serialNo", e.target.value)} /></Field>
         <Field label="Service contact" className="sm:col-span-2"><Input value={f.serviceContact ?? ""} onChange={(e) => set("serviceContact", e.target.value)} placeholder="Engineer's name and phone" /></Field>
         <Field label="Remarks" className="sm:col-span-2"><Input value={f.notes ?? ""} onChange={(e) => set("notes", e.target.value)} /></Field>
-        {machine && <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-[#075323]" checked={f.isActive} onChange={(e) => set("isActive", e.target.checked)} /> In use</label>}
+        {machine && <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4" checked={f.isActive} onChange={(e) => set("isActive", e.target.checked)} /> In use</label>}
       </div>
     </Modal>
   );

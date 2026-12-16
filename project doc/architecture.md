@@ -37,7 +37,12 @@ public/sw.js           service worker (push, offline collector pages)
 | Report text and signature placement | `report-layout.ts`, `components/print/report-sheet.tsx` |
 | Dashboard | `queries/dashboard.ts`, `components/dashboard/*` |
 | Patient portal API | `portal.ts`, `app/api/portal/v1` |
-| App icon and badge | `public/icons`, `components/brand/logo.tsx`. The login page and loading screen keep the Nidanyo droplet, not the badge (user's choice) |
+| Logo and app icon | `components/brand/logo.tsx`, `public/brand` (normal and light-lettered logo), `public/icons`. Nidanyo only; the joint Accurex badge was dropped 16 Dec 2026 |
+| Theme | `components/theme/*`, colours in `globals.css` (`:root` and `.dark`), `users.theme`, `actions/theme-actions.ts` |
+| Menu, phone bar and tabs | `components/shell/app-shell.tsx`, `nav.ts` (`phoneTabs`), `components/shell/page-title.tsx` (sets the phone title) |
+| Settings list | `settings/sections.ts` |
+| Sync | `catalog-sync.ts`, `actions/sync-actions.ts`, `components/catalog/sync-button.tsx` |
+| Screens built but hidden | `features.ts` |
 | Report images | `report-images.ts` (signed links), `actions/report-image-actions.ts`, `queries/report-images.ts`, `shrink-image.ts`, `components/report-images.tsx` |
 | File storage | `storage/index.ts` (Blob or database, chosen automatically) |
 | QC | `qc.ts` (Westgard), `qc-record.ts`, `qc-hold.ts` |

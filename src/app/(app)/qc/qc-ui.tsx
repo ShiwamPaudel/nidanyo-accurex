@@ -126,7 +126,7 @@ export function MaterialButton({ material, analyzers, tests }: { material?: Mate
           <Field label="Target mean" required><Input inputMode="decimal" value={f.mean} onChange={(e) => set("mean", Number(e.target.value))} /></Field>
           <Field label="SD" required><Input inputMode="decimal" value={f.sd} onChange={(e) => set("sd", Number(e.target.value))} /></Field>
           <Field label="Lot expiry"><Input type="date" value={f.expiry} onChange={(e) => set("expiry", e.target.value)} /></Field>
-          <label className="mt-6 flex items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-[#075323]" checked={f.isActive} onChange={(e) => set("isActive", e.target.checked)} /> In use</label>
+          <label className="mt-6 flex items-center gap-2 text-sm"><input type="checkbox" className="size-4" checked={f.isActive} onChange={(e) => set("isActive", e.target.checked)} /> In use</label>
         </div>
       </Modal>
     </>

@@ -215,7 +215,7 @@ export function RatesEditor({
       </TableWrap>
 
       {canManage && (
-        <div className="sticky bottom-4 z-10 flex items-center justify-between gap-3 rounded-xl border border-border bg-card/95 px-4 py-3 shadow-lift backdrop-blur">
+        <div className="sticky bottom-[calc(env(safe-area-inset-bottom)+4.5rem)] lg:bottom-4 z-10 flex items-center justify-between gap-3 rounded-xl border border-border bg-card/95 px-4 py-3 shadow-lift backdrop-blur">
           <p className="text-sm text-muted-foreground">
             {dirty ? (
               <>

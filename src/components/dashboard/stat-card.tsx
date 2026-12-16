@@ -27,15 +27,15 @@ export function StatCard({
   href?: string;
 }) {
   const inner = (
-    <div className={cn("flex h-full items-start justify-between gap-3 rounded-xl border border-border bg-card p-5 shadow-card", href && "transition-shadow hover:shadow-lift")}>
+    <div className={cn("flex h-full items-start justify-between gap-2 rounded-xl border border-border bg-card p-3.5 shadow-card sm:gap-3 sm:p-4", href && "transition-colors hover:border-brand-600/50")}>
       <div className="min-w-0 space-y-1">
-        <p className="text-sm font-medium text-muted-foreground">{label}</p>
-        <p className="truncate text-2xl font-bold tracking-tight">{value}</p>
+        <p className="text-[13px] font-medium leading-snug text-muted-foreground sm:text-sm">{label}</p>
+        <p className="tabular text-lg font-bold leading-tight tracking-tight [overflow-wrap:anywhere] sm:text-2xl">{value}</p>
         {sub && <p className="text-xs text-muted-foreground">{sub}</p>}
       </div>
       {Icon && (
-        <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-lg", TONES[tone])}>
-          <Icon className="size-5" />
+        <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-lg sm:size-10", TONES[tone])}>
+          <Icon className="size-4 sm:size-5" />
         </span>
       )}
     </div>

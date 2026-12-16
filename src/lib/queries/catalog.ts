@@ -7,9 +7,10 @@ import { and, asc, eq } from "drizzle-orm";
 /**
  * Orderable items for the billing selector: active tests, profiles and
  * packages. Group prices are the catalogue (walk-in) price, and `testIds` is
- * every test the group orders (a package's profiles included).
+ * every test the group orders (a package's profiles included). A profile with
+ * no tests yet has nothing to order, so it is left out unless asked for.
  */
-export async function getOrderableCatalog(labId: string) {
+export async function getOrderableCatalog(labId: string, opts: { includeEmpty?: boolean } = {}) {
   const ctx = await loadCatalogCtx(labId);
   const testRows = [...ctx.testById.values()]
     .sort((a, b) => a.name.localeCompare(b.name))
@@ -26,7 +27,8 @@ export async function getOrderableCatalog(labId: string) {
       departmentId: g.departmentId,
       testIds: groupMembers(ctx, g).map((m) => m.testId),
       childGroupIds: g.childGroupIds ?? [],
-    }));
+    }))
+    .filter((g) => opts.includeEmpty || g.testIds.length > 0);
   return { tests: testRows, groups };
 }
 

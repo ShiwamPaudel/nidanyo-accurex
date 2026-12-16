@@ -30,7 +30,7 @@ const blank = (): TestInput & { id?: string } => ({
   refRangeText: null,
   criticalLow: null,
   criticalHigh: null,
-  tatHours: 24,
+  tatHours: null,
   parameters: [],
 });
 
@@ -196,7 +196,7 @@ function TestFormModal({ departments, sampleTypes, initial, onClose }: { departm
       <div className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Test name" required><Input value={form.name} onChange={(e) => set("name", e.target.value)} autoFocus /></Field>
-          <Field label="Short code" required><Input value={form.shortCode} onChange={(e) => set("shortCode", e.target.value.toUpperCase())} /></Field>
+          <Field label="Short code" hint="Printed on tube labels. Empty prints the test name."><Input value={form.shortCode} onChange={(e) => set("shortCode", e.target.value.toUpperCase())} /></Field>
         </div>
         <div className="grid gap-3 sm:grid-cols-3">
           <Field label="Department"><Select value={form.departmentId ?? ""} onChange={(e) => set("departmentId", e.target.value || null)}><option value="">—</option>{departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</Select></Field>
@@ -207,7 +207,7 @@ function TestFormModal({ departments, sampleTypes, initial, onClose }: { departm
         <Field label="Method (optional)"><Input value={form.method ?? ""} onChange={(e) => set("method", e.target.value || null)} placeholder="e.g. Flow cytometry" /></Field>
 
         <Field label="Report note / description" hint="Printed under this test on the report">
-          <Textarea value={form.description ?? ""} onChange={(e) => set("description", e.target.value || null)} placeholder="e.g. This test is performed on an advanced hematology analyzer with ScatterFlow technology." className="min-h-[60px]" />
+          <Textarea value={form.description ?? ""} onChange={(e) => set("description", e.target.value || null)} placeholder="e.g. This test is performed on an automated analyzer. Correlate clinically." className="min-h-[60px]" />
         </Field>
 
         {!multi && (

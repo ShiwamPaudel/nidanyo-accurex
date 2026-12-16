@@ -35,7 +35,7 @@ export default async function ReceivingPage({ searchParams }: { searchParams: Pr
         actions={<NewManifestButton clients={clients.filter((c) => c.type === "collection_centre" || c.type === "hospital" || c.type === "clinic").map((c) => ({ id: c.id, name: c.name }))} />}
       />
 
-      <div className="mb-6 grid gap-4 lg:grid-cols-[2fr_1fr_1fr_1fr]">
+      <div className="mb-6 grid grid-cols-3 gap-2.5 sm:gap-4 lg:grid-cols-[2fr_1fr_1fr_1fr] max-lg:[&>*:first-child]:col-span-3 max-sm:[&_.rounded-lg:has(>svg)]:hidden">
         <Card><CardContent className="pt-5"><p className="mb-2 text-sm font-medium text-muted-foreground">Scan a tube or manifest barcode</p><ScanBox /></CardContent></Card>
         <StatCard label="Boxes in transit" value={open.length} sub={`${open.reduce((s, m) => s + m.expected, 0)} tubes on the way`} icon={Truck} tone="info" />
         <StatCard label="Received today" value={today.received} sub="tubes checked in" icon={CheckCircle2} />

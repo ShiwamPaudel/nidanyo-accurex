@@ -60,7 +60,7 @@ export function LabelSettingsForm({ initial, canManage, isProvider, sampleBarcod
 
   const Toggle = ({ k, label }: { k: "showPatient" | "showAgeSex" | "showVisit" | "showTests" | "showDate" | "autoPrintOnBill" | "extraVisitLabel"; label: string }) => (
     <label className="flex items-center gap-2 text-sm">
-      <input type="checkbox" checked={c[k]} onChange={(e) => set(k, e.target.checked)} disabled={!canManage} className="size-4 accent-[#075323]" /> {label}
+      <input type="checkbox" checked={c[k]} onChange={(e) => set(k, e.target.checked)} disabled={!canManage} className="size-4" /> {label}
     </label>
   );
 
@@ -126,8 +126,8 @@ export function LabelSettingsForm({ initial, canManage, isProvider, sampleBarcod
                 <div className="grid gap-3 sm:grid-cols-3">
                   <Field label="Printer language">
                     <Select value={c.language} onChange={(e) => set("language", e.target.value as "zpl" | "tspl")} disabled={!canManage}>
-                      <option value="zpl">ZPL — Zebra (GK420, ZD220, ZD421…)</option>
-                      <option value="tspl">TSPL — TSC, Xprinter, Gprinter…</option>
+                      <option value="zpl">ZPL printers</option>
+                      <option value="tspl">TSPL printers</option>
                     </Select>
                   </Field>
                   <Field label="Bridge address" hint="On the PC at the counter"><Input value={c.bridgeUrl} onChange={(e) => set("bridgeUrl", e.target.value)} disabled={!canManage} /></Field>

@@ -33,7 +33,7 @@ export default async function ClientRatesPage({ params }: { params: Promise<{ id
         description="An agreed rate replaces the flat discount for that item."
         actions={
           <>
-            <Link href={`/clients/${id}`} className={buttonVariants({ variant: "outline" })}><ArrowLeft className="size-4" /> Client</Link>
+            <Link href={`/clients/${id}`} className={buttonVariants({ variant: "outline", className: "max-lg:hidden" })}><ArrowLeft className="size-4" /> Client</Link>
             <a href={`/print/rate-card/${id}`} target="_blank" rel="noreferrer" className={buttonVariants({ variant: "outline" })}><Printer className="size-4" /> Print rate card</a>
           </>
         }

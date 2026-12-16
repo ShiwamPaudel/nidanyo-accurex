@@ -50,6 +50,8 @@ export const users = sqliteTable(
     mustChangePassword: integer("must_change_password", { mode: "boolean" })
       .notNull()
       .default(false),
+    // The person's own screen colours: light | dark | system (follow the device).
+    theme: text("theme", { enum: ["light", "dark", "system"] }).notNull().default("light"),
     ...timestamps,
     ...actorColumns,
   },

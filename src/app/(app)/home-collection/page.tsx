@@ -6,6 +6,8 @@ import { listJobs, listCollectors, pendingAddons, recentAddonDecisions } from "@
 import { getLab } from "@/lib/queries/lab";
 import { PageHeader } from "@/components/ui/page";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/input";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { TableWrap, Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
@@ -81,7 +83,7 @@ export default async function HomeCollectionPage({ searchParams }: { searchParam
         </Card>
       )}
 
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-2.5 sm:gap-4 xl:grid-cols-4">
         <StatCard label="Booked" value={String(allDay.filter((j) => j.job.status !== "cancelled").length)} sub={fmtDate(day)} icon={Bike} />
         <StatCard label="Out in the field" value={String(count(["assigned", "en_route", "arrived"]))} sub={`${count(["en_route"])} on the way · ${count(["arrived"])} at patient`} icon={Clock} tone="warning" />
         <StatCard label="Collected, not at lab" value={String(count(["collected"]))} sub="waiting for hand-over" icon={TestTube} tone="info" />
@@ -95,13 +97,13 @@ export default async function HomeCollectionPage({ searchParams }: { searchParam
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <DayPicker value={sp.day ?? ""} />
-          <form className="flex items-center gap-2">
+          <form className="flex items-center gap-2 max-sm:flex-1">
             {sp.day && <input type="hidden" name="day" value={sp.day} />}
-            <select name="collector" defaultValue={collectorId ?? ""} className="h-10 rounded-lg border border-border bg-card px-3 text-sm" aria-label="Collector">
+            <Select name="collector" defaultValue={collectorId ?? ""} className="sm:w-44" aria-label="Collector">
               <option value="">All collectors</option>
               {collectors.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select>
-            <button className="h-10 rounded-lg border border-border px-3 text-sm hover:bg-muted">Filter</button>
+            </Select>
+            <Button type="submit" variant="outline">Filter</Button>
           </form>
         </div>
         <FilterTabs

@@ -19,7 +19,7 @@ export function DeviceSettings({ vapidKey, showLocation }: { vapidKey: string | 
 
 function Panel({ icon: Icon, title, status, on, children }: { icon: typeof Bell; title: string; status: string; on: boolean; children: React.ReactNode }) {
   return (
-    <section className="rounded-2xl bg-card p-4 shadow-card">
+    <section className="rounded-xl border border-border bg-card p-4 shadow-card">
       <div className="flex items-center gap-3">
         <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-full", on ? "bg-brand-50 text-brand-700" : "bg-muted text-muted-foreground")}>
           <Icon className="size-5" />

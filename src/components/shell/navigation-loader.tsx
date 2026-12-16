@@ -62,7 +62,7 @@ export function NavigationLoader() {
   if (!active) return null;
 
   return (
-    <div className="fixed inset-0 top-16 z-40 flex items-start justify-center bg-surface/85 backdrop-blur-[2px] lg:left-64" aria-busy="true" role="status">
+    <div className="fixed inset-x-0 bottom-0 top-14 z-40 flex items-start justify-center bg-surface/85 backdrop-blur-[2px] lg:left-[var(--side)] lg:top-16" aria-busy="true" role="status">
       {/* top progress shimmer for extra instant feedback */}
       <div className="absolute inset-x-0 top-0 h-0.5 overflow-hidden bg-brand-100">
         <div className="h-full w-1/3 bg-brand-700" style={{ animation: "nav-bar 1.1s ease-in-out infinite" }} />

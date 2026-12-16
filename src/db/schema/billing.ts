@@ -169,6 +169,8 @@ export const billItems = sqliteTable(
     visitTestId: text("visit_test_id"),
     label: text("label").notNull(),
     kind: text("kind", { enum: ["test", "group"] }).notNull().default("test"),
+    /** The test, profile or package this line was billed for. Lets Sync compare a visit with its package. */
+    refId: text("ref_id"),
     qty: integer("qty").notNull().default(1),
     unitPrice: real("unit_price").notNull().default(0),
     lineTotal: real("line_total").notNull().default(0),

@@ -238,7 +238,7 @@ export function AddonRequestCard({ request: r, currency }: { request: AddonReq; 
           return (
             <li key={k} className="flex items-center justify-between gap-2 text-sm">
               <label className="flex items-center gap-2">
-                <input type="checkbox" checked={keep.has(k)} onChange={(e) => setKeep((s) => { const n = new Set(s); if (e.target.checked) n.add(k); else n.delete(k); return n; })} className="size-4 accent-[#075323]" />
+                <input type="checkbox" checked={keep.has(k)} onChange={(e) => setKeep((s) => { const n = new Set(s); if (e.target.checked) n.add(k); else n.delete(k); return n; })} className="size-4" />
                 {i.name}{i.kind === "group" && <Badge tone="info">profile</Badge>}
               </label>
               <span className="tabular">{money(i.price)}</span>

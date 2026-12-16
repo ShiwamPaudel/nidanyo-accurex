@@ -5,6 +5,7 @@ import { PERMISSIONS } from "@/lib/rbac/permissions";
 import { getLab } from "@/lib/queries/lab";
 import { vapidPublicKey } from "@/lib/push";
 import { PushSync } from "@/components/profile/push-sync";
+import { ThemeProvider } from "@/components/theme/theme-provider";
 import { MobileShell } from "./m-shell";
 
 export const metadata: Metadata = {
@@ -27,9 +28,11 @@ export default async function CollectorLayout({ children }: { children: React.Re
   if (!hasAny(user, [PERMISSIONS.FIELD_COLLECT, PERMISSIONS.HOME_COLLECTION_MANAGE])) redirect("/no-access");
   const { lab } = await getLab(user.labId);
   return (
+    <ThemeProvider initial={user.theme}>
     <MobileShell userName={user.name} labName={lab?.name ?? "Nidanyo"} isDesk={!user.permissions.includes(PERMISSIONS.FIELD_COLLECT)}>
       <PushSync userId={user.id} vapidKey={vapidPublicKey()} />
       {children}
     </MobileShell>
+    </ThemeProvider>
   );
 }

@@ -1,44 +1,21 @@
+/* eslint-disable @next/next/no-img-element */
 import { cn } from "@/lib/utils";
 
-/** The badge with the Nidanyo name beside it. `droplet` shows the Nidanyo droplet instead of the badge. */
-export function Logo({
-  className,
-  showTagline = false,
-  size = "md",
-  droplet = false,
-}: {
-  className?: string;
-  showTagline?: boolean;
-  size?: "sm" | "md" | "lg";
-  droplet?: boolean;
-}) {
+const HEIGHTS = { sm: "h-9", md: "h-12", lg: "h-16" } as const;
+
+/** The Nidanyo logo. `onDark` is the light-lettered version for green or dark backgrounds; otherwise it follows the theme. */
+export function Logo({ className, size = "md", onDark }: { className?: string; size?: keyof typeof HEIGHTS; onDark?: boolean }) {
+  const cls = cn("w-auto max-w-none shrink-0", HEIGHTS[size], className);
+  if (onDark) return <img src="/brand/nidanyo-logo-dark.png" alt="Nidanyo" width={589} height={191} className={cls} />;
   return (
-    <div className={cn("flex items-center gap-2.5", className)}>
-      {droplet ? (
-        <DropletMark size={size === "sm" ? 28 : size === "lg" ? 44 : 34} />
-      ) : (
-        <BrandMark size={size === "sm" ? 36 : size === "lg" ? 56 : 44} />
-      )}
-      <div className="leading-none">
-        <div
-          className={cn(
-            "font-bold tracking-tight text-brand-700",
-            size === "sm" ? "text-lg" : size === "lg" ? "text-2xl" : "text-xl",
-          )}
-        >
-          Nidanyo
-        </div>
-        {showTagline && (
-          <div className="mt-0.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
-            From Liquid to Logic
-          </div>
-        )}
-      </div>
-    </div>
+    <>
+      <img src="/brand/nidanyo-logo.png" alt="Nidanyo" width={589} height={191} className={cn(cls, "dark:hidden")} />
+      <img src="/brand/nidanyo-logo-dark.png" alt="Nidanyo" width={589} height={191} className={cn(cls, "hidden dark:block")} />
+    </>
   );
 }
 
-/** Nidanyo's own mark (red drop with inverted white triangle): login page and loading screen. */
+/** Nidanyo's own mark (red drop with inverted white triangle): loading screen. */
 export function DropletMark({ size = 32, className }: { size?: number; className?: string }) {
   return (
     <svg width={size} height={size} viewBox="0 0 48 48" fill="none" className={className} aria-hidden>
@@ -48,10 +25,7 @@ export function DropletMark({ size = 32, className }: { size?: number; className
   );
 }
 
-/** The round badge, the same picture as the app icon (public/icons). */
+/** The round Nidanyo mark, the same picture as the app icon (public/icons). */
 export function BrandMark({ size = 32, className }: { size?: number; className?: string }) {
-  return (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img src="/icons/badge-192.png" alt="" width={size} height={size} className={cn("shrink-0", className)} />
-  );
+  return <img src="/icons/nidanyo-192.png" alt="" width={size} height={size} className={cn("shrink-0", className)} />;
 }

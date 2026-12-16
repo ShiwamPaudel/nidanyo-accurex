@@ -2,14 +2,14 @@
    Static assets are cached. Pages hold patient data, so the only ones kept are
    the collector's own jobs (/m), for use without signal, and the app deletes
    those at sign-out and on the sign-in page (src/lib/offline-pages.ts). */
-const VERSION = "nidanyo-v2"; // changing this deletes every older cache
+const VERSION = "nidanyo-v3"; // changing this deletes every older cache
 const STATIC_CACHE = `${VERSION}-static`;
 const PAGE_CACHE = `${VERSION}-pages`;
 
 self.addEventListener("install", (event) => {
   self.skipWaiting();
   event.waitUntil(
-    caches.open(STATIC_CACHE).then((cache) => cache.addAll(["/icons/badge-192.png", "/manifest.webmanifest"]).catch(() => {})),
+    caches.open(STATIC_CACHE).then((cache) => cache.addAll(["/icons/nidanyo-192.png", "/manifest.webmanifest"]).catch(() => {})),
   );
 });
 
@@ -72,8 +72,8 @@ self.addEventListener("push", (event) => {
     (async () => {
       await self.registration.showNotification(msg.title || "Nidanyo", {
         body: msg.body || "",
-        icon: "/icons/badge-192.png",
-        badge: "/icons/badge-192.png",
+        icon: "/icons/nidanyo-192.png",
+        badge: "/icons/nidanyo-192.png",
         tag: msg.tag || undefined,
         renotify: !!msg.tag,
         requireInteraction: !!msg.urgent,

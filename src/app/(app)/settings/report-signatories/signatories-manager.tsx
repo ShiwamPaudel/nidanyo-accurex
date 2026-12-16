@@ -169,10 +169,10 @@ function SignatoryForm({ initial, departments, mode, onClose }: { initial: Signa
         <fieldset className="space-y-2">
           <legend className="mb-1.5 text-sm font-medium">Print on</legend>
           <label className="flex items-center gap-2 text-sm">
-            <input type="radio" name="scope" checked={allReports} onChange={() => setAllReports(true)} className="size-4 accent-[#075323]" /> Every report
+            <input type="radio" name="scope" checked={allReports} onChange={() => setAllReports(true)} className="size-4" /> Every report
           </label>
           <label className="flex items-center gap-2 text-sm">
-            <input type="radio" name="scope" checked={!allReports} onChange={() => setAllReports(false)} className="size-4 accent-[#075323]" /> Only reports with tests from these departments
+            <input type="radio" name="scope" checked={!allReports} onChange={() => setAllReports(false)} className="size-4" /> Only reports with tests from these departments
           </label>
           {!allReports && (
             <div className="grid grid-cols-2 gap-1.5 pl-6">
@@ -182,7 +182,7 @@ function SignatoryForm({ initial, departments, mode, onClose }: { initial: Signa
                     type="checkbox"
                     checked={departmentIds.includes(d.id)}
                     onChange={(e) => setDepartmentIds((ids) => (e.target.checked ? [...ids, d.id] : ids.filter((x) => x !== d.id)))}
-                    className="size-4 rounded border-border accent-[#075323]"
+                    className="size-4 rounded border-border"
                   />
                   {d.name}
                 </label>

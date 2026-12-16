@@ -51,9 +51,9 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
         <DateRangeFilter cal={(settings?.calendarSystem as "AD" | "BS") ?? "AD"} />
       </div>
 
-      <div className="mb-4 grid gap-4 sm:grid-cols-3">
-        <Card><CardContent className="pt-5"><p className="text-sm text-muted-foreground">Gross sales (range)</p><p className="text-2xl font-bold text-brand-700 tabular">{formatMoney(sales.totals.gross, currency)}</p></CardContent></Card>
-        <Card><CardContent className="pt-5"><p className="text-sm text-muted-foreground">Transactions</p><p className="text-2xl font-bold tabular">{rows.length}</p></CardContent></Card>
+      <div className="mb-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-4">
+        <Card><CardContent className="pt-5"><p className="text-sm text-muted-foreground">Gross sales (range)</p><p className="text-lg font-bold sm:text-2xl text-brand-700 tabular">{formatMoney(sales.totals.gross, currency)}</p></CardContent></Card>
+        <Card><CardContent className="pt-5"><p className="text-sm text-muted-foreground">Transactions</p><p className="text-lg font-bold sm:text-2xl tabular">{rows.length}</p></CardContent></Card>
       </div>
 
       {rows.length === 0 ? (

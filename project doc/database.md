@@ -26,6 +26,8 @@ Money is `real`, times are Unix seconds, ids are text UUIDs, people see codes (V
 edit src/db/schema → npm run db:generate → read drizzle/NNNN_*.sql → test on a scratch file → npm run db:migrate (production)
 ```
 
+Latest: `0020_bill_item_ref` (`bill_items.ref_id`: which profile or package a line came from, needed by Sync) and `0021_user_theme` (`users.theme`). Both additive.
+
 Migrations are **not** run by Vercel. `db:migrate` uses `.env.local`, i.e. production. After a bulk import run `ANALYZE;`.
 
 ## Usage limits (checked 7 Dec 2026)

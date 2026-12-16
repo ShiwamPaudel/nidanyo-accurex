@@ -1,8 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
-import { Toaster } from "sonner";
 import { PwaRegister } from "@/components/pwa-register";
+import { AppToaster } from "@/components/theme/app-toaster";
 
 const sans = Plus_Jakarta_Sans({
   subsets: ["latin"],
@@ -16,7 +16,7 @@ export const metadata: Metadata = {
     template: "%s · Nidanyo",
   },
   description: "Nidanyo — From Liquid to Logic. Laboratory Information & Operations Management System by Infobytes Nepal.",
-  icons: { icon: "/icons/badge-192.png", apple: "/icons/badge-apple-180.png" },
+  icons: { icon: "/favicon.png", apple: "/icons/nidanyo-apple-180.png" },
   applicationName: "Nidanyo",
   manifest: "/manifest.webmanifest",
   appleWebApp: { capable: true, statusBarStyle: "default", title: "Nidanyo" },
@@ -33,20 +33,11 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={sans.variable}>
+    <html lang="en" className={sans.variable} suppressHydrationWarning>
       <body>
         <PwaRegister />
         {children}
-        <Toaster
-          position="top-right"
-          richColors
-          closeButton
-          toastOptions={{
-            classNames: {
-              toast: "rounded-xl border border-border shadow-card",
-            },
-          }}
-        />
+        <AppToaster />
       </body>
     </html>
   );

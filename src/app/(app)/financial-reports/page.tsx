@@ -48,7 +48,7 @@ export default async function FinancialReportsPage({ searchParams }: { searchPar
 
       <div className="mb-4"><DateRangeFilter cal={(settings?.calendarSystem as "AD" | "BS") ?? "AD"} /></div>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-4 xl:grid-cols-4">
         <StatCard label="Total billed" value={formatMoney(eod.billed, currency)} sub={`${eod.billCount} bills`} icon={TrendingUp} tone="brand" />
         <StatCard label="Net collected" value={formatMoney(eod.net, currency)} sub={`Refunds ${money(eod.refunded)}`} icon={Wallet} tone="info" />
         <StatCard label="Due generated" value={formatMoney(eod.dueGenerated, currency)} tone="warning" />

@@ -160,7 +160,7 @@ export function ResultEntryForm({ visitId, initialEntries, histoTemplates = [] }
     <div ref={formRef} className="space-y-4" onKeyDown={handleEnterAdvance}>
       {byDept.map(({ dept, items }) => (
         <div key={dept} className="space-y-2">
-          <p className="rounded bg-[#F1F5F2] px-2 py-1 text-[13px] font-extrabold uppercase tracking-wide text-brand-700">{dept}</p>
+          <p className="rounded bg-muted px-2 py-1 text-[13px] font-extrabold uppercase tracking-wide text-brand-700">{dept}</p>
           {items.filter(({ entry }) => entry.special).map(({ entry, ei }) => (
             <Card key={entry.entryId}>
               <CardContent className="space-y-3 p-5">
@@ -180,8 +180,8 @@ export function ResultEntryForm({ visitId, initialEntries, histoTemplates = [] }
               the top of the department, not repeated for every test. */}
           {items.some(({ entry }) => !entry.special) && (
           <Card>
-            <CardContent className="overflow-x-auto p-5">
-              <table className="w-full text-sm">
+            <CardContent className="overflow-x-auto p-5 max-sm:px-4 max-sm:py-2">
+              <table className="result-rows w-full text-sm">
                 <thead>
                   <tr className="border-b border-border text-left text-xs uppercase text-muted-foreground">
                     <th className="py-2 font-semibold">Parameter</th>
@@ -252,7 +252,7 @@ export function ResultEntryForm({ visitId, initialEntries, histoTemplates = [] }
         </div>
       ))}
 
-      <div className="sticky bottom-4 flex items-center justify-end gap-2 rounded-xl border border-border bg-card/90 p-3 shadow-lift backdrop-blur">
+      <div className="sticky bottom-[calc(env(safe-area-inset-bottom)+4.5rem)] lg:bottom-4 z-10 flex items-center justify-end gap-2 rounded-xl border border-border bg-card p-3 shadow-lift max-sm:[&>button]:flex-1 max-sm:[&>button]:px-2">
         <Button variant="outline" onClick={() => save("draft")} loading={pending}>
           <Save className="size-4" /> Save draft
         </Button>
@@ -317,8 +317,8 @@ function ParamRow({
           />
         )}
       </td>
-      <td className="py-2 pr-3 text-muted-foreground">{row.unit ?? "—"}</td>
-      <td className="py-2 pr-3 text-muted-foreground">{row.refText}</td>
+      <td className={cn("py-2 pr-3 text-muted-foreground", !row.unit && "max-sm:invisible")}>{row.unit ?? "—"}</td>
+      <td className={cn("py-2 pr-3 text-muted-foreground", (!row.refText || row.refText === "—") && "max-sm:hidden")}>{row.refText}</td>
       <td className="py-2">
         {flag !== "normal" && (
           <Badge tone={critical ? "danger" : "warning"}>

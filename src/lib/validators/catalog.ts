@@ -32,7 +32,7 @@ export const testParameterSchema = z.object({
 
 export const testSchema = z.object({
   name: z.string().trim().min(2, "Test name is required").max(160),
-  shortCode: z.string().trim().min(1, "Short code is required").max(40),
+  shortCode: z.string().trim().max(40).default(""),
   departmentId: z.string().optional().nullable(),
   sampleTypeId: z.string().optional().nullable(),
   price: z.coerce.number().min(0, "Price cannot be negative"),

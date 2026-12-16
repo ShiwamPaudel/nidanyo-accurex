@@ -61,7 +61,7 @@ export default async function SampleCollectionPage({ searchParams }: { searchPar
                 <TR key={s.id}>
                   <TD>
                     <Badge tone="neutral">{s.code}</Badge>
-                    <Link href={`/visits/${s.visitId}`} className="ml-2 text-xs text-info hover:underline">{s.visitCode}</Link>
+                    <Link href={`/visits/${s.visitId}`} className="ml-2 whitespace-nowrap text-xs text-info hover:underline">{s.visitCode}</Link>
                     {s.priority === "urgent" && <Badge tone="danger" className="ml-1">Urgent</Badge>}
                   </TD>
                   <TD>

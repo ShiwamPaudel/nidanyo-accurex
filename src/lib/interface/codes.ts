@@ -1,6 +1,6 @@
 /**
  * Usual channel codes on chemistry, haematology and immunoassay analyzers
- * (Mindray, Sysmex, Erba, Roche, Beckman…). Used only to pre-fill the mapping;
+ * of any make. Used only to pre-fill the mapping;
  * the lab checks them against the instrument's own test list.
  */
 const KNOWN: [RegExp, string][] = [

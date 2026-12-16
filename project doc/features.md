@@ -36,8 +36,25 @@
 | Send-outs | Tests sent to partner labs |
 | Microbiology, Histopathology | Structured culture/sensitivity and biopsy reports (result types `culture`, `histopathology`) |
 | Transactions, Financial Reports | Money in, sales, PDF/CSV export. Due shown is the due *now* |
-| Tests, Profiles & Packages | Catalogue. A profile groups tests; a package groups profiles and tests under one price |
-| Settings | Lab profile, letterhead, signatures, labels, departments, sample types, doctors, payment modes, users, roles, audit log |
+| Tests, Profiles & Packages | Catalogue. A profile groups tests; a package groups profiles and tests under one price. The short code is optional. A profile with no tests is marked "No tests yet" and can't be billed. **Sync:** see below |
+| Settings | Appearance (everyone, own account only), lab profile, letterhead, signatures, labels, departments, sample types, doctors, payment modes, users, roles, audit log |
+
+## Sync (added 16 Dec 2026)
+
+A visit keeps its own copy of test names, units, ranges and order. After editing tests, profiles or packages, an admin presses **Sync** on Tests or Profiles & Packages (or **Sync tests** on one visit).
+
+- Pending entries and approved reports take the new names, units, ranges, order and High/Low marks. A changed mark on an approved report is listed so it can be checked. The earlier version is kept.
+- Result values are never changed. **Bills are never changed.**
+- Tests added to a profile or package go only into **unfinished** visits; removed tests leave only if nothing was entered.
+- Tubes are created or moved when a test's sample type was set or changed, only while waiting for collection.
+
+## Look and theme (added 16 Dec 2026)
+
+- **Light, Dark or Device**, per user: Settings → Appearance, Profile, or the name menu. Printed sheets, sign-in and public report pages are always light.
+- The left menu collapses to icons; remembered per browser.
+- **On a phone:** green title bar with back, bottom tabs (the first four the user may open, plus Menu), tables as cards, dialogs from the bottom.
+- Sign-in shows the lab's logo (Settings → Report Letterhead), or its name until one is uploaded, and the support numbers.
+- Examples in boxes never name an analyzer, printer or wallet company.
 
 ## Inventory (rebuilt 15 Dec 2026)
 
@@ -64,7 +81,7 @@ Web push, all defined in `src/lib/notify.ts`: new/changed/cancelled collection, 
 
 ## Patient portal connection (added 7 Dec 2026)
 
-The portal itself is not built. `/api/portal/v1` lets one sign patients in and list reports. Off until Super Admin creates a key in Settings → Patient Portal. Guide: `docs/patient-portal-api.md`.
+**Hidden since 16 Dec 2026** (user's choice: not needed for now). Set `SHOW_PATIENT_PORTAL` in `src/lib/features.ts` to true to bring back its settings page and the "Results portal" field on Client Accounts. The portal itself is not built. `/api/portal/v1` lets one sign patients in and list reports. Off until Super Admin creates a key in Settings → Patient Portal. Guide: `docs/patient-portal-api.md`.
 
 ## Graph images on reports (added 7 Dec 2026)
 

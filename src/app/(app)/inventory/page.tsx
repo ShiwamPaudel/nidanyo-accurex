@@ -43,7 +43,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
 
   return (
     <>
-      <div className="mb-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mb-5 grid grid-cols-2 gap-2.5 sm:gap-4 xl:grid-cols-4">
         <StatCard label="Items" value={active.length} icon={Package} tone="brand" />
         <StatCard label="Low stock" value={low.length} icon={TriangleAlert} tone="danger" />
         <StatCard label="Expired or expiring in 30 days" value={expiring.length} icon={CalendarX} tone="warning" />
@@ -51,10 +51,10 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
       </div>
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <SearchBar placeholder="Search item, lot or supplier" className="max-w-[260px]" />
+        <SearchBar placeholder="Search item, lot or supplier" className="sm:max-w-[260px]" />
         <UrlSelect param="machine" label="Machine" options={[{ value: "all", label: "All machines" }, ...machines.map((m) => ({ value: m.id, label: m.name })), { value: "general", label: GENERAL_USE }]} />
         <FilterTabs param="show" options={[{ value: "all", label: "All" }, { value: "low", label: "Low stock" }, { value: "expiring", label: "Expiring" }, { value: "inactive", label: "Inactive" }]} />
-        <div className="ml-auto flex flex-wrap gap-2">
+        <div className="ml-auto flex flex-wrap gap-2 max-sm:w-full max-sm:[&>*]:flex-1">
           <Link href="/print/purchase-order" target="_blank" className={buttonVariants({ variant: "outline" })}><ClipboardList className="size-4" /> Order list</Link>
           {canManage && <ItemButton machines={machineOpts} suppliers={supplierOpts} defaultMachineId={machineOpts.some((m) => m.id === machine) ? machine : null} />}
           {canManage && <Link href="/inventory/purchases/new" className={buttonVariants()}><PackagePlus className="size-4" /> New purchase</Link>}
@@ -72,7 +72,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
             <TBody>
               {list.map((r) => (
                 <TR key={r.item.id}>
-                  <TD className="min-w-[200px]">
+                  <TD className="min-w-[170px]">
                     <span className="font-medium">{r.item.name}</span>
                     <span className="block text-xs text-muted-foreground">{[CATEGORY_LABEL[r.item.category], r.item.packSize, r.supplierName].filter(Boolean).join(" · ")}</span>
                   </TD>

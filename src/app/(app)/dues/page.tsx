@@ -34,17 +34,17 @@ export default async function DuesPage({ searchParams }: { searchParams: Promise
     <>
       <PageHeader title="Due Collection" />
 
-      <div className="mb-4 grid gap-4 sm:grid-cols-3">
+      <div className="mb-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-4">
         <Card>
           <CardContent className="pt-5">
             <p className="text-sm text-muted-foreground">Total outstanding</p>
-            <p className="text-2xl font-bold text-destructive tabular">{formatMoney(totalDue, currency)}</p>
+            <p className="text-lg font-bold sm:text-2xl text-destructive tabular">{formatMoney(totalDue, currency)}</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="pt-5">
             <p className="text-sm text-muted-foreground">Bills with due</p>
-            <p className="text-2xl font-bold tabular">{total}</p>
+            <p className="text-lg font-bold sm:text-2xl tabular">{total}</p>
           </CardContent>
         </Card>
       </div>

@@ -39,8 +39,8 @@ export function MobileShell({ userName, labName, isDesk, children }: { userName:
   ];
 
   return (
-    <div className="mx-auto flex min-h-[100dvh] max-w-md flex-col bg-surface">
-      <header className="sticky top-0 z-20 bg-brand-700 px-4 pb-3 text-white" style={{ paddingTop: "max(env(safe-area-inset-top), 0.75rem)" }}>
+    <div className="mx-auto app-ui flex min-h-[100dvh] max-w-md flex-col bg-surface">
+      <header className="sticky top-0 z-20 bg-[#075323] px-4 pb-3 text-white" style={{ paddingTop: "max(env(safe-area-inset-top), 0.75rem)" }}>
         <p className="truncate text-xs text-white/70">{labName}</p>
         <p className="truncate text-base font-semibold">{userName}</p>
         {isDesk && <p className="mt-2 rounded bg-white/10 px-2 py-1 text-xs">Front-desk preview — you see every collector&apos;s jobs.</p>}

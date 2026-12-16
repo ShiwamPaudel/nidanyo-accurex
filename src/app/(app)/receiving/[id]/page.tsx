@@ -40,7 +40,7 @@ export default async function ManifestPage({ params, searchParams }: { params: P
         description={`${client?.name ?? "—"} · ${items.length} tube${items.length === 1 ? "" : "s"}`}
         actions={
           <>
-            <Link href="/receiving" className={buttonVariants({ variant: "outline" })}><ArrowLeft className="size-4" /> Receiving</Link>
+            <Link href="/receiving" className={buttonVariants({ variant: "outline", className: "max-lg:hidden" })}><ArrowLeft className="size-4" /> Receiving</Link>
             <a href={`/print/manifest/${m.id}`} target="_blank" rel="noreferrer" className={buttonVariants({ variant: "outline" })}><Printer className="size-4" /> Print receipt</a>
             {!closed && <CloseManifestButton manifestId={m.id} temperatureC={m.temperatureC} />}
             {!closed && <AcceptAllButton manifestId={m.id} pendingCount={stats.pending} />}

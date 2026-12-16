@@ -81,7 +81,7 @@ function Choices<T extends string>({
               value === o.value ? "border-brand-700 bg-brand-50" : "border-border hover:bg-surface",
             )}
           >
-            <input type="radio" name={name} checked={value === o.value} onChange={() => onChange(o.value)} className="mt-0.5 size-4 shrink-0 accent-[#075323]" />
+            <input type="radio" name={name} checked={value === o.value} onChange={() => onChange(o.value)} className="mt-0.5 size-4 shrink-0" />
             <span>
               <span className="block text-sm font-medium">{o.label}</span>
               <span className="block text-xs text-muted-foreground">{o.hint}</span>

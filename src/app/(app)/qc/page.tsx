@@ -52,7 +52,7 @@ export default async function QcPage({ searchParams }: { searchParams: Promise<{
           </div>
         }
       />
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-2.5 sm:gap-4 xl:grid-cols-4">
         <StatCard label="Controls run today" value={`${stats.doneToday} / ${stats.total}`} sub="control levels" icon={FlaskConical} tone="brand" />
         <StatCard label="Accepted today" value={grid.reduce((s, g) => s + g.levels.filter((l) => l.run?.status === "accepted").length, 0)} sub="all rules pass" icon={CheckCircle2} tone="info" />
         <StatCard label="Warnings today" value={grid.reduce((s, g) => s + g.levels.filter((l) => l.run?.status === "warning").length, 0)} sub="review needed" icon={TriangleAlert} tone="warning" />

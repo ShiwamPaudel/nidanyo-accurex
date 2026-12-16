@@ -3,10 +3,17 @@ import { db } from "@/db/client";
 import { tests, testParameters, testGroups, testGroupItems, departments, sampleTypes } from "@/db/schema";
 import { and, asc, eq, like, or, sql } from "drizzle-orm";
 
-export async function listTestsAdmin(labId: string, q?: string) {
+export const TESTS_PER_PAGE = 100;
+
+export async function listTestsAdmin(labId: string, { q, departmentId, page = 1 }: { q?: string; departmentId?: string; page?: number } = {}) {
   const term = q?.trim() ? `%${q.trim()}%` : null;
-  const where = and(eq(tests.labId, labId), term ? or(like(tests.name, term), like(tests.shortCode, term)) : undefined);
-  return (
+  const where = and(
+    eq(tests.labId, labId),
+    departmentId ? eq(tests.departmentId, departmentId) : undefined,
+    term ? or(like(tests.name, term), like(tests.shortCode, term)) : undefined,
+  );
+  const total = Number((await db.select({ n: sql<number>`count(*)` }).from(tests).where(where)).at(0)?.n ?? 0);
+  const rows = (
     await db
       .select({
         id: tests.id,
@@ -23,9 +30,11 @@ export async function listTestsAdmin(labId: string, q?: string) {
       .leftJoin(departments, eq(tests.departmentId, departments.id))
       .leftJoin(sampleTypes, eq(tests.sampleTypeId, sampleTypes.id))
       .where(where)
-      .orderBy(asc(tests.name))
-      .limit(500)
+      .orderBy(asc(sql`lower(${tests.name})`))
+      .limit(TESTS_PER_PAGE)
+      .offset((page - 1) * TESTS_PER_PAGE)
   ).map((r) => ({ ...r, paramCount: Number(r.paramCount) }));
+  return { rows, total };
 }
 
 export async function getTestForEdit(labId: string, id: string) {
@@ -38,7 +47,7 @@ export async function getTestForEdit(labId: string, id: string) {
 export async function listGroupsAdmin(labId: string, q?: string) {
   const term = q?.trim() ? `%${q.trim()}%` : null;
   const where = and(eq(testGroups.labId, labId), term ? like(testGroups.name, term) : undefined);
-  const groups = await db.select().from(testGroups).where(where).orderBy(asc(testGroups.name)).limit(300);
+  const groups = await db.select().from(testGroups).where(where).orderBy(asc(sql`lower(${testGroups.name})`)).limit(500);
   const items = await db.select().from(testGroupItems);
   const itemsByGroup = new Map<string, number>();
   for (const it of items) itemsByGroup.set(it.groupId, (itemsByGroup.get(it.groupId) ?? 0) + 1);

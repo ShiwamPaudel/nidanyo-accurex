@@ -37,7 +37,7 @@ export default async function SendoutsPage({ searchParams }: { searchParams: Pro
         title="Send-outs"
         actions={canManage && <NewSendoutButton partners={partners.filter((p) => p.isActive).map((p) => ({ id: p.id, name: p.name, turnaroundDays: p.turnaroundDays }))} />}
       />
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-2.5 sm:gap-4 xl:grid-cols-4">
         <StatCard label="To dispatch" value={stats.toSend} sub="packed, waiting for courier" icon={PackageOpen} tone="warning" />
         <StatCard label="At partner labs" value={stats.sent} sub="awaiting results" icon={Truck} tone="info" />
         <StatCard label="Overdue" value={stats.overdue} sub="past expected return" icon={AlarmClock} tone="danger" />

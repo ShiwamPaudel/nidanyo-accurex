@@ -74,7 +74,7 @@ export function SampleRowActions({ sampleId, status, labelMode = "browser" }: { 
             <Textarea value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Hemolysed / insufficient quantity" autoFocus />
           </Field>
           <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={recollect} onChange={(e) => setRecollect(e.target.checked)} className="size-4 rounded border-border accent-[#075323]" />
+            <input type="checkbox" checked={recollect} onChange={(e) => setRecollect(e.target.checked)} className="size-4 rounded border-border" />
             Mark for recollection (patient needs to give sample again)
           </label>
         </div>

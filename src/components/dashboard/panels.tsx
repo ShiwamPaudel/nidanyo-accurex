@@ -52,7 +52,7 @@ export function RankBars({ rows, format = String }: { rows: { label: string; val
             <span className="shrink-0 font-medium tabular">{format(r.value)}</span>
           </div>
           <div className="h-2 rounded bg-muted">
-            <div className="h-2 rounded bg-[#1A7A3C]" style={{ width: `${Math.max(0, (r.value / max) * 100)}%` }} />
+            <div className="h-2 rounded bg-[hsl(var(--chart-1))]" style={{ width: `${Math.max(0, (r.value / max) * 100)}%` }} />
           </div>
         </li>
       ))}
@@ -71,7 +71,7 @@ export function Attention({ items }: { items: { icon: LucideIcon; text: string; 
           key={text}
           href={href}
           className={cn(
-            "inline-flex items-center gap-1.5 rounded-lg border bg-card px-2.5 py-1.5 text-sm font-medium hover:shadow-soft",
+            "inline-flex items-center gap-1.5 rounded-lg border bg-card px-2.5 py-1.5 text-sm font-medium hover:border-current",
             urgent ? "border-red-200 text-red-700" : "border-amber-200 text-amber-900",
           )}
         >

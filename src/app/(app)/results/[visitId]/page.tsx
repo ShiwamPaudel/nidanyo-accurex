@@ -116,7 +116,7 @@ export default async function ResultEntryPage({ params }: { params: Promise<{ vi
         title={`Results · ${visit.code}`}
         description={`${patient?.fullName} · ${patient?.code} · ${patient?.gender}, ${ageLabel(patient?.ageValue, patient?.ageUnit)}`}
         actions={
-          <Link href="/results" className={buttonVariants({ variant: "outline" })}>
+          <Link href="/results" className={buttonVariants({ variant: "outline", className: "max-lg:hidden" })}>
             <ArrowLeft className="size-4" /> Back to queue
           </Link>
         }

@@ -4,24 +4,24 @@ import { cn } from "@/lib/utils";
 import { Loader2 } from "lucide-react";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 active:scale-[0.98] [&_svg]:size-4 [&_svg]:shrink-0",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-semibold transition-[background-color,border-color,color,opacity,transform] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 active:scale-[0.98] [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
         primary: "bg-primary text-primary-foreground shadow-soft hover:bg-brand-700",
         secondary: "bg-secondary text-secondary-foreground shadow-soft hover:opacity-90",
         danger: "bg-destructive text-destructive-foreground shadow-soft hover:opacity-90",
-        outline: "border border-border bg-card text-foreground hover:bg-muted",
+        outline: "border border-input bg-card text-foreground shadow-soft hover:bg-muted",
         ghost: "text-foreground hover:bg-muted",
-        link: "text-secondary underline-offset-4 hover:underline",
+        link: "text-info underline-offset-4 hover:underline",
         subtle: "bg-brand-50 text-brand-700 hover:bg-brand-100",
       },
       size: {
-        sm: "h-8 px-3 text-xs",
-        md: "h-10 px-4",
+        sm: "h-8 px-3 text-xs max-sm:h-9",
+        md: "h-10 px-4 max-sm:h-11",
         lg: "h-11 px-6 text-base",
         icon: "h-10 w-10",
-        "icon-sm": "h-8 w-8",
+        "icon-sm": "h-8 w-8 max-sm:h-9 max-sm:w-9",
       },
     },
     defaultVariants: { variant: "primary", size: "md" },

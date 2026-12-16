@@ -21,7 +21,7 @@ export default async function AnalyzerDetailPage({ params }: { params: Promise<{
 
   return (
     <>
-      <Link href="/analyzers" className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" /> Interfacing</Link>
+      <Link href="/analyzers" className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground max-lg:hidden hover:text-foreground"><ArrowLeft className="size-4" /> Interfacing</Link>
       <PageHeader
         title={a.name}
         description={a.protocol === "file" ? "Results imported by file" : `${a.protocol.toUpperCase()} · ${a.direction === "bi" ? "bi-directional" : "results only"} · ${bridge ? `via ${bridge.name}` : "no bridge assigned"}`}

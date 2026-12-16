@@ -27,7 +27,7 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
   return (
     <>
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <SearchBar placeholder="Search bill no. or supplier" className="max-w-[240px]" />
+        <SearchBar placeholder="Search bill no. or supplier" className="sm:max-w-[240px]" />
         <UrlSelect param="machine" label="Machine" options={[{ value: "all", label: "All machines" }, ...machines.map((m) => ({ value: m.id, label: m.name })), { value: "general", label: GENERAL_USE }]} />
         <UrlSelect param="status" label="Status" className="min-w-[140px]" options={[{ value: "all", label: "All statuses" }, { value: "complete", label: "Complete" }, { value: "short", label: "Goods missing" }, { value: "cancelled", label: "Cancelled" }]} />
         <DateRangeFilter cal={(settings?.calendarSystem as "AD" | "BS") ?? "AD"} />

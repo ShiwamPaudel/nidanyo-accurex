@@ -3,6 +3,8 @@ import { FilterTabs } from "@/components/ui/filter-tabs";
 import { requirePermission, hasPermission } from "@/lib/auth/guard";
 import { PERMISSIONS } from "@/lib/rbac/permissions";
 import { listGroupsAdmin } from "@/lib/queries/catalog-admin";
+import { getSyncState } from "@/lib/catalog-sync";
+import { SyncButton } from "@/components/catalog/sync-button";
 import { getDepartments, getOrderableCatalog } from "@/lib/queries/catalog";
 import { getLab } from "@/lib/queries/lab";
 import { PageHeader } from "@/components/ui/page";
@@ -20,13 +22,15 @@ export default async function TestGroupsPage({ searchParams }: { searchParams: P
   const sp = await searchParams;
   const q = typeof sp.q === "string" ? sp.q : undefined;
   const kind = sp.kind === "package" || sp.kind === "profile" ? sp.kind : "all";
-  const [allRows, departments, catalog, { settings }] = await Promise.all([
+  const canManage = hasPermission(user, PERMISSIONS.CATALOG_MANAGE);
+  const canSync = canManage && hasPermission(user, PERMISSIONS.APPROVAL_ACT);
+  const [allRows, departments, catalog, { settings }, sync] = await Promise.all([
     listGroupsAdmin(user.labId, q),
     getDepartments(user.labId),
-    getOrderableCatalog(user.labId),
+    getOrderableCatalog(user.labId, { includeEmpty: true }),
     getLab(user.labId),
+    canSync ? getSyncState(user.labId) : null,
   ]);
-  const canManage = hasPermission(user, PERMISSIONS.CATALOG_MANAGE);
   const deptOpts = departments.map((d) => ({ id: d.id, name: d.name }));
   const testOpts = catalog.tests.map((t) => ({ id: t.id, name: t.name, price: t.price, shortCode: t.shortCode }));
   const profileOpts = catalog.groups.filter((g) => g.kind === "profile").map((g) => ({ id: g.id, name: g.name, price: g.price, testCount: g.testIds.length }));
@@ -36,7 +40,7 @@ export default async function TestGroupsPage({ searchParams }: { searchParams: P
 
   return (
     <>
-      <PageHeader title="Profiles & Packages" actions={canManage && <NewGroupButton departments={deptOpts} tests={testOpts} profiles={profileOpts} />} />
+      <PageHeader title="Profiles & Packages" actions={canManage && <>{sync && <SyncButton changes={sync.changes} syncedAt={sync.syncedAt} />}<NewGroupButton departments={deptOpts} tests={testOpts} profiles={profileOpts} /></>} />
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <SearchBar placeholder="Search profile or package…" />
         <FilterTabs param="kind" options={[{ value: "all", label: "All" }, { value: "profile", label: "Profiles" }, { value: "package", label: "Packages" }]} />
@@ -63,9 +67,9 @@ export default async function TestGroupsPage({ searchParams }: { searchParams: P
                 <TR key={g.id}>
                   <TD className="font-medium">{g.kind === "package" && <Gift className="mr-1.5 inline size-3.5 text-brand-700" />}{g.name}{g.kind === "package" && <Badge tone="brand" className="ml-2">Package</Badge>}</TD>
                   <TD>{g.shortCode ? <Badge tone="neutral">{g.shortCode}</Badge> : "—"}</TD>
-                  <TD><Badge tone="info">{g.kind === "package" ? `${g.profileCount} profiles + ${g.memberCount} tests` : `${g.memberCount} tests`}</Badge></TD>
+                  <TD>{g.memberCount + g.profileCount === 0 ? <Badge tone="warning">No tests yet</Badge> : <Badge tone="info">{g.kind === "package" ? `${g.profileCount} profiles + ${g.memberCount} tests` : `${g.memberCount} tests`}</Badge>}</TD>
                   <TD className="capitalize text-muted-foreground">{g.pricingMode === "sum" ? "Sum of tests" : "Fixed"}</TD>
-                  <TD className="text-right tabular">{currency} {money(priceById.get(g.id) ?? g.groupPrice)}</TD>
+                  <TD className="whitespace-nowrap text-right tabular">{currency} {money(priceById.get(g.id) ?? g.groupPrice)}</TD>
                   <TD>{g.isActive ? <Badge tone="success">Active</Badge> : <Badge tone="neutral">Inactive</Badge>}</TD>
                   {canManage && (
                     <TD>

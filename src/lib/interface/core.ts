@@ -45,7 +45,8 @@ export async function authenticateBridge(req: Request): Promise<Bridge | null> {
 
 /** The identity results are entered under: "<analyzer> (interface)". */
 export function interfaceActor(analyzer: Analyzer): SessionUser {
-  return { id: `analyzer:${analyzer.id}`, labId: analyzer.labId, name: `${analyzer.name} (interface)`, email: "", roleKey: "system", roleName: "Analyzer interface", designation: null, permissions: [] };
+  return { id: `analyzer:${analyzer.id}`, labId: analyzer.labId, name: `${analyzer.name} (interface)`, email: "", roleKey: "system", roleName: "Analyzer interface", designation: null, permissions: [],
+    theme: "light" };
 }
 
 export async function bridgeAnalyzer(bridge: Bridge, analyzerId: string | null | undefined) {

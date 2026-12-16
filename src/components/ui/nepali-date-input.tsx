@@ -103,14 +103,14 @@ export function NepaliDateInput({
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-label={ariaLabel}
-        className="flex h-9 items-center gap-2 rounded-lg border border-border bg-card px-3 text-sm text-foreground hover:border-brand-600"
+        className="flex h-10 w-full items-center gap-2 whitespace-nowrap rounded-lg border border-input bg-card px-3 text-sm text-foreground hover:border-brand-600 max-sm:h-11"
       >
         <Calendar className="size-4 text-muted-foreground" />
         <span className={label ? "" : "text-muted-foreground"}>{label || placeholder}</span>
       </button>
 
       {open && (
-        <div className="absolute z-30 mt-1 w-[248px] rounded-xl border border-border bg-card p-2 shadow-lift">
+        <div className="absolute z-30 mt-1 w-[264px] rounded-xl border border-border bg-card p-2 shadow-lift">
           <div className="mb-2 flex items-center justify-between gap-1">
             <button type="button" onClick={() => shiftMonth(-1)} className="rounded p-1 hover:bg-surface" aria-label="Previous month"><ChevronLeft className="size-4" /></button>
             <div className="flex items-center gap-1">
@@ -147,7 +147,7 @@ export function NepaliDateInput({
                   type="button"
                   onClick={() => pick(day)}
                   className={cn(
-                    "flex size-8 items-center justify-center rounded-md text-xs tabular hover:bg-brand-50",
+                    "flex size-[34px] items-center justify-center rounded-md text-xs tabular hover:bg-brand-50",
                     isSelected ? "bg-brand-700 font-semibold text-white hover:bg-brand-700" : isToday ? "border border-brand-600 font-medium text-brand-700" : "text-foreground",
                   )}
                 >

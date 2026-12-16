@@ -85,7 +85,7 @@ export function ImportResultsButton({ analyzers }: { analyzers: { id: string; na
             <input type="file" accept=".csv,.txt" onChange={(e) => onFile(e.target.files?.[0])} className="text-sm" />
           </Field>
           <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={autoVerify} onChange={(e) => setAutoVerify(e.target.checked)} className="size-4 accent-[#075323]" />
+            <input type="checkbox" checked={autoVerify} onChange={(e) => setAutoVerify(e.target.checked)} className="size-4" />
             Send all-normal results straight to approval
           </label>
         </div>

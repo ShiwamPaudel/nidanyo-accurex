@@ -59,13 +59,13 @@ export default async function AnalyzersPage({ searchParams }: { searchParams: Pr
                         <span className={cn("flex size-10 items-center justify-center rounded-lg", live && a.connection === "connected" ? "bg-brand-50 text-brand-700" : state === "idle" ? "bg-amber-50 text-amber-700" : "bg-muted text-muted-foreground")}>
                           <Cpu className="size-5" />
                         </span>
-                        <div className="min-w-0 flex-1">
+                        <div className="min-w-0 flex-1 max-sm:basis-[70%]">
                           <p className="font-semibold">{a.name} {!a.isActive && <Badge>not in use</Badge>}</p>
                           <p className="text-xs text-muted-foreground">
                             {a.departmentName ?? "No bench"} · {a.protocol === "file" ? "CSV import" : `${a.protocol.toUpperCase()} · ${a.direction === "bi" ? (a.orderMode === "query" ? "bi-directional (host query)" : "bi-directional (batch)") : "results only"} · ${TRANSPORT[a.transport]}${a.transport === "serial" ? ` ${a.serialPort ?? ""}` : a.host ? ` ${a.host}:${a.port ?? ""}` : a.port ? ` :${a.port}` : ""}`}
                           </p>
                         </div>
-                        <div className="text-right text-xs text-muted-foreground">
+                        <div className="text-xs sm:text-right text-muted-foreground">
                           <p>{a.channels} channel{a.channels === 1 ? "" : "s"} · {a.resultsToday} today</p>
                           <p>{a.lastResultAt ? `last result ${fmtRelative(a.lastResultAt)}` : "no results yet"}</p>
                         </div>

@@ -71,7 +71,7 @@ export function NewSendoutButton({ partners }: { partners: { id: string; name: s
               <div className="space-y-1.5">
                 {cand.tests.map((t) => (
                   <label key={t.id} className="flex items-center gap-2 text-sm">
-                    <input type="checkbox" className="size-4 accent-[#075323]" checked={picked.includes(t.id)} onChange={(e) => setPicked((p) => (e.target.checked ? [...p, t.id] : p.filter((x) => x !== t.id)))} />
+                    <input type="checkbox" className="size-4" checked={picked.includes(t.id)} onChange={(e) => setPicked((p) => (e.target.checked ? [...p, t.id] : p.filter((x) => x !== t.id)))} />
                     {t.testName}
                   </label>
                 ))}
@@ -87,7 +87,7 @@ export function NewSendoutButton({ partners }: { partners: { id: string; name: s
             <Field label="Cost per test"><Input type="number" min={0} value={cost || ""} onChange={(e) => setCost(Number(e.target.value))} /></Field>
             <Field label="Courier / tracking no."><Input value={tracking} onChange={(e) => setTracking(e.target.value)} /></Field>
           </div>
-          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={sendNow} onChange={(e) => setSendNow(e.target.checked)} className="size-4 accent-[#075323]" /> Dispatched now (otherwise it waits in “To send”)</label>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={sendNow} onChange={(e) => setSendNow(e.target.checked)} className="size-4" /> Dispatched now (otherwise it waits in “To send”)</label>
         </div>
       </Modal>
     </>

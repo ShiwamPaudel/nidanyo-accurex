@@ -175,7 +175,7 @@ export function AnalyzerForm({ initial, departments, bridges, onSaved, compact }
   return (
     <div className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-3">
-        <Field label="Analyzer" required><Input value={v.name} onChange={(e) => set("name", e.target.value)} placeholder="Mindray BS-240" /></Field>
+        <Field label="Analyzer" required><Input value={v.name} onChange={(e) => set("name", e.target.value)} placeholder="e.g. Chemistry analyzer 1" /></Field>
         <Field label="Bench">
           <Select value={v.departmentId ?? ""} onChange={(e) => set("departmentId", e.target.value || null)}>
             <option value="">—</option>
@@ -244,7 +244,7 @@ export function AnalyzerForm({ initial, departments, bridges, onSaved, compact }
       )}
 
       <label className="flex items-start gap-2 text-sm">
-        <input type="checkbox" className="mt-0.5 size-4 accent-[#075323]" checked={v.autoVerify} onChange={(e) => set("autoVerify", e.target.checked)} />
+        <input type="checkbox" className="mt-0.5 size-4" checked={v.autoVerify} onChange={(e) => set("autoVerify", e.target.checked)} />
         <span>
           <b>Auto-verify</b> — a complete test with every value in range, no critical value and no instrument flag skips technician review and goes straight to approval. Failed QC still holds results.
         </span>
@@ -257,7 +257,7 @@ export function AnalyzerForm({ initial, departments, bridges, onSaved, compact }
           </Field>
           <div className="space-y-3">
             <Field label="Notes"><Input value={v.notes ?? ""} onChange={(e) => set("notes", e.target.value || null)} placeholder="Serial no., service engineer…" /></Field>
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-[#075323]" checked={v.isActive} onChange={(e) => set("isActive", e.target.checked)} /> In use</label>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4" checked={v.isActive} onChange={(e) => set("isActive", e.target.checked)} /> In use</label>
           </div>
         </div>
       )}
@@ -317,8 +317,8 @@ function MapEditor({ analyzerId, tests, initial, onDone }: { analyzerId: string;
       <td className="p-2">
         <Select value={d.testId} onChange={(e) => setD({ ...d, testId: e.target.value, parameterId: "" })} className="h-8">
           <option value="">Choose test…</option>
-          <optgroup label="On this bench">{tests.filter((t) => t.onBench).map((t) => <option key={t.id} value={t.id}>{t.name} ({t.shortCode})</option>)}</optgroup>
-          <optgroup label="Other benches">{tests.filter((t) => !t.onBench).map((t) => <option key={t.id} value={t.id}>{t.name} ({t.shortCode})</option>)}</optgroup>
+          <optgroup label="On this bench">{tests.filter((t) => t.onBench).map((t) => <option key={t.id} value={t.id}>{t.name}{t.shortCode ? ` (${t.shortCode})` : ""}</option>)}</optgroup>
+          <optgroup label="Other benches">{tests.filter((t) => !t.onBench).map((t) => <option key={t.id} value={t.id}>{t.name}{t.shortCode ? ` (${t.shortCode})` : ""}</option>)}</optgroup>
         </Select>
       </td>
       <td className="p-2">
@@ -331,7 +331,7 @@ function MapEditor({ analyzerId, tests, initial, onDone }: { analyzerId: string;
       </td>
       <td className="p-2"><Input value={d.factor} onChange={(e) => setD({ ...d, factor: e.target.value })} className="h-8 w-20" inputMode="decimal" /></td>
       <td className="p-2"><Input value={d.decimals} onChange={(e) => setD({ ...d, decimals: e.target.value })} className="h-8 w-16" placeholder="as is" inputMode="numeric" /></td>
-      <td className="p-2 text-center"><input type="checkbox" className="size-4 accent-[#075323]" checked={d.sendInOrders} onChange={(e) => setD({ ...d, sendInOrders: e.target.checked })} /></td>
+      <td className="p-2 text-center"><input type="checkbox" className="size-4" checked={d.sendInOrders} onChange={(e) => setD({ ...d, sendInOrders: e.target.checked })} /></td>
       <td className="p-2">
         <div className="flex justify-end gap-1">
           <Button size="icon-sm" variant="ghost" onClick={onDone} aria-label="Cancel"><X /></Button>
@@ -406,7 +406,7 @@ export function ChannelMap({ analyzerId, maps, tests }: { analyzerId: string; ma
               ) : (
                 <tr key={m.id} className={cn(!m.isActive && "opacity-50")}>
                   <td className="p-2 pl-3 font-mono font-semibold">{m.analyzerCode}</td>
-                  <td className="p-2">{m.testName} <span className="text-xs text-muted-foreground">({m.testCode})</span></td>
+                  <td className="p-2">{m.testName}{m.testCode && <span className="text-xs text-muted-foreground"> ({m.testCode})</span>}</td>
                   <td className="p-2">{m.paramName ?? <span className="text-xs text-muted-foreground">—</span>}{m.unit && <span className="ml-1 text-xs text-muted-foreground">{m.unit}</span>}</td>
                   <td className="p-2">{m.factor === 1 ? <span className="text-muted-foreground">1</span> : <b>×{m.factor}</b>}</td>
                   <td className="p-2">{m.decimals ?? <span className="text-muted-foreground">as is</span>}</td>

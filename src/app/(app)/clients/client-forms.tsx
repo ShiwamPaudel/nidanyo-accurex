@@ -1,5 +1,6 @@
 "use client";
 
+import { SHOW_PATIENT_PORTAL } from "@/lib/features";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -102,6 +103,7 @@ export function ClientFormButton({ client }: { client?: Partial<ClientValues> & 
           <Field label="Discount on catalogue rates (%)"><Input type="number" min={0} max={100} value={v.discountPercent} onChange={(e) => set("discountPercent", Number(e.target.value))} /></Field>
           <Field label="Credit limit"><Input type="number" min={0} value={v.creditLimit} onChange={(e) => set("creditLimit", Number(e.target.value))} /></Field>
           <Field label="Payment terms (days)"><Input type="number" min={0} value={v.paymentTermsDays} onChange={(e) => set("paymentTermsDays", Number(e.target.value))} /></Field>
+          {SHOW_PATIENT_PORTAL && (
           <Field label="Results portal">
             <Select value={v.portalStatus} onChange={(e) => set("portalStatus", e.target.value as ClientValues["portalStatus"])}>
               <option value="none">Not set up</option>
@@ -109,8 +111,9 @@ export function ClientFormButton({ client }: { client?: Partial<ClientValues> & 
               <option value="active">Active</option>
             </Select>
           </Field>
+          )}
           <label className="flex items-center gap-2 self-end pb-2 text-sm">
-            <input type="checkbox" checked={v.isActive} onChange={(e) => set("isActive", e.target.checked)} className="size-4 accent-[#075323]" /> Active account
+            <input type="checkbox" checked={v.isActive} onChange={(e) => set("isActive", e.target.checked)} className="size-4" /> Active account
           </label>
         </div>
       </Modal>

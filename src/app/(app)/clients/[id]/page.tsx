@@ -1,3 +1,4 @@
+import { SHOW_PATIENT_PORTAL } from "@/lib/features";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Wallet, ReceiptText, TrendingUp, ShieldCheck, Printer, Phone, Mail, MapPin, User, Tags } from "lucide-react";
@@ -35,7 +36,7 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
         description={`${c.code} · ${CLIENT_TYPE_LABEL[c.type] ?? c.type} · ${c.priceListName ?? "Standard"}${c.discountPercent > 0 ? ` (–${c.discountPercent}%)` : ""} · ${c.paymentTermsDays}-day terms`}
         actions={
           <>
-            <Link href="/clients" className={buttonVariants({ variant: "outline" })}><ArrowLeft className="size-4" /> All clients</Link>
+            <Link href="/clients" className={buttonVariants({ variant: "outline", className: "max-lg:hidden" })}><ArrowLeft className="size-4" /> All clients</Link>
             <Link href={`/clients/${c.id}/rates`} className={buttonVariants({ variant: "outline" })}><Tags className="size-4" /> Rate card</Link>
             {canManage && (
               <>
@@ -64,11 +65,11 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
         }
       />
 
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className={`mb-6 grid grid-cols-2 gap-2.5 sm:gap-4 ${SHOW_PATIENT_PORTAL ? "xl:grid-cols-4" : "max-sm:[&>:last-child]:col-span-2 sm:grid-cols-3"}`}>
         <StatCard label="Outstanding" value={formatMoney(stats.outstanding, cur)} sub={c.creditLimit > 0 ? `${usedPct}% of ${money(c.creditLimit)} limit` : "No credit limit"} icon={Wallet} tone={c.creditLimit > 0 && stats.outstanding > c.creditLimit ? "danger" : "warning"} />
         <StatCard label="Billed this month" value={formatMoney(stats.month, cur)} sub={`${stats.monthVisits} visits`} icon={ReceiptText} tone="info" />
         <StatCard label="Lifetime billing" value={formatMoney(stats.lifetime, cur)} icon={TrendingUp} />
-        <StatCard label="Results portal" value={c.portalStatus === "active" ? "Active" : c.portalStatus === "invited" ? "Invited" : "Not set up"} sub="reports available to the client online" icon={ShieldCheck} tone="neutral" />
+        {SHOW_PATIENT_PORTAL && <StatCard label="Results portal" value={c.portalStatus === "active" ? "Active" : c.portalStatus === "invited" ? "Invited" : "Not set up"} sub="reports available to the client online" icon={ShieldCheck} tone="neutral" />}
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">

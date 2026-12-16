@@ -1,3 +1,4 @@
+import { SHOW_PATIENT_PORTAL } from "@/lib/features";
 import Link from "next/link";
 import { Building2, TestTube, Wallet, CalendarClock, AlertTriangle, Check } from "lucide-react";
 import { requirePermission, hasPermission } from "@/lib/auth/guard";
@@ -37,7 +38,7 @@ export default async function ClientsPage() {
         }
       />
 
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-2.5 sm:gap-4 xl:grid-cols-4">
         <StatCard label="Active clients" value={stats.active} sub={typeSummary || "No clients yet"} icon={Building2} />
         <StatCard label="Samples this month" value={stats.monthSamples.toLocaleString("en-IN")} sub="from client accounts" icon={TestTube} tone="info" />
         <StatCard label="Outstanding" value={formatMoney(stats.outstanding, cur)} sub="across all clients" icon={Wallet} tone="danger" />
@@ -57,7 +58,7 @@ export default async function ClientsPage() {
                 <TH className="text-right">Credit limit</TH>
                 <TH className="text-right">This month</TH>
                 <TH className="text-right">Outstanding</TH>
-                <TH>Portal</TH>
+                {SHOW_PATIENT_PORTAL && <TH>Portal</TH>}
                 <TH>Status</TH>
               </TR>
             </THead>
@@ -73,9 +74,11 @@ export default async function ClientsPage() {
                   <TD className="text-right tabular">{money(c.creditLimit)}</TD>
                   <TD className="text-right tabular">{money(c.monthBilled)}<span className="block text-xs text-muted-foreground">{c.monthVisits} visits</span></TD>
                   <TD className={`text-right tabular font-semibold ${c.outstanding > 0 ? "text-destructive" : ""}`}>{money(c.outstanding)}</TD>
+                  {SHOW_PATIENT_PORTAL && (
                   <TD>
                     {c.portalStatus === "active" ? <Badge tone="brand"><Check className="size-3" /> Active</Badge> : c.portalStatus === "invited" ? <Badge tone="neutral">Invited</Badge> : <span className="text-xs text-muted-foreground">—</span>}
                   </TD>
+                  )}
                   <TD>
                     {!c.isActive ? (
                       <Badge tone="neutral">Inactive</Badge>

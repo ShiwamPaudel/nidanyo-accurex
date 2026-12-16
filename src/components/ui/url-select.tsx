@@ -20,7 +20,7 @@ export function UrlSelect({ param, label, options, className }: { param: string;
         next.delete("page");
         router.replace(`${pathname}?${next.toString()}`);
       }}
-      className={cn("w-auto min-w-[170px]", className)}
+      className={cn("w-auto min-w-[170px]", className, "max-sm:min-w-[45%] max-sm:flex-1")}
     >
       {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
     </Select>

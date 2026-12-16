@@ -118,7 +118,7 @@ export async function importAnalyzerResults(input: { analyzerId: string; text: s
         for (const m of viaMap) items.push({ sampleCode: r.sample, testId: m.testId, parameterId: m.parameterId, value: r.value, instrumentFlag: r.flag || null });
         continue;
       }
-      const e = onTube.find((x) => (x.shortCode ?? "").toLowerCase() === r.test || x.testName.toLowerCase() === r.test);
+      const e = onTube.find((x) => (!!x.shortCode && x.shortCode.toLowerCase() === r.test) || x.testName.toLowerCase() === r.test);
       if (!e) { skipped.push(`${r.sample} ${r.test}: test not ordered`); continue; }
       const tp = params.filter((p) => p.testId === e.testId);
       let parameterId: string | null = null;

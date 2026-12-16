@@ -37,7 +37,7 @@ export default async function ApprovalReviewPage({ params }: { params: Promise<{
         description={`${patient?.fullName} · ${patient?.code} · ${patient?.gender}, ${ageLabel(patient?.ageValue, patient?.ageUnit)}`}
         actions={
           <>
-            <Link href="/approval" className={buttonVariants({ variant: "outline" })}><ArrowLeft className="size-4" /> Back</Link>
+            <Link href="/approval" className={buttonVariants({ variant: "outline", className: "max-lg:hidden" })}><ArrowLeft className="size-4" /> Back</Link>
             {hasSubmitted && <ApprovalActions visitId={visitId} dueRemaining={due} />}
           </>
         }
@@ -67,7 +67,7 @@ export default async function ApprovalReviewPage({ params }: { params: Promise<{
         {entries.map(({ entry, values }) => (
           <Card key={entry.id}>
             <CardHeader className="flex-row items-center justify-between">
-              <CardTitle className="flex items-center gap-2">
+              <CardTitle className="flex flex-wrap items-center gap-2">
                 {entry.testName}
                 <StatusChip status={entry.status} />
                 {entry.hasCritical && <Badge tone="danger"><AlertTriangle className="size-3" /> Critical</Badge>}

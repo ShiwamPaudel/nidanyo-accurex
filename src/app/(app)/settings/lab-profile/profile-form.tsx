@@ -89,7 +89,7 @@ export function LabProfileForm({ initial, isProvider }: { initial: LabProfileInp
               <Field label="Side (mm)"><Input type="number" min={0} max={40} value={form.reportMarginXMm} onChange={(e) => set("reportMarginXMm", Number(e.target.value))} /></Field>
             </div>
             <label className="flex items-start gap-2 text-sm">
-              <input type="checkbox" checked={form.restrictDuePrint} onChange={(e) => set("restrictDuePrint", e.target.checked)} className="mt-0.5 size-4 rounded border-border accent-[#075323]" />
+              <input type="checkbox" checked={form.restrictDuePrint} onChange={(e) => set("restrictDuePrint", e.target.checked)} className="mt-0.5 size-4 rounded border-border" />
               <span>
                 Block report printing when a bill has an outstanding due
                 <span className="mt-0.5 block text-xs text-muted-foreground">

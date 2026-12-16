@@ -183,6 +183,7 @@ export default async function DashboardPage() {
   return (
     <>
       <PageHeader
+        keepTitle
         title={`${greeting}, ${firstName}`}
         description={`${lab?.name ?? "Your laboratory"} · ${new Intl.DateTimeFormat("en-GB", { timeZone: LAB_TZ, weekday: "long" }).format(now)}, ${fmtDate(now)}`}
         actions={
@@ -197,7 +198,7 @@ export default async function DashboardPage() {
       <Attention items={attention} />
 
       {cash && (
-        <div className="mb-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="mb-4 grid grid-cols-2 gap-2.5 sm:gap-4 xl:grid-cols-4">
           <StatCard label="Billed today" value={amount(cash.billed)} sub={`${count(cash.bills, "bill")} · ${yesterday(amount(cash.billedYesterday))}`} icon={ReceiptText} />
           <StatCard label="Collected today" value={amount(cash.collected)} sub={yesterday(amount(cash.collectedYesterday))} icon={Banknote} tone="info" href={linkIf(P.TRANSACTIONS_VIEW, "/transactions")} />
           <StatCard label="Due from patients" value={amount(cash.patientDue)} sub={count(cash.patientBills, "bill")} icon={Wallet} tone="warning" href={linkIf(P.DUE_VIEW, "/dues")} />
@@ -205,7 +206,7 @@ export default async function DashboardPage() {
         </div>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-4 xl:grid-cols-4">
         {[...shown].map((t) => (
           <div key={t}>{tiles[t]}</div>
         ))}

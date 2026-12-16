@@ -45,12 +45,12 @@ export function Modal({
 
   if (!mounted || !open) return null;
 
-  const sizes = { sm: "max-w-md", md: "max-w-lg", lg: "max-w-2xl", xl: "max-w-4xl" };
+  const sizes = { sm: "sm:max-w-md", md: "sm:max-w-lg", lg: "sm:max-w-2xl", xl: "sm:max-w-4xl" };
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex">
+    <div className="app-ui fixed inset-0 z-50 flex max-sm:items-end">
       <div
-        className="absolute inset-0 bg-foreground/40 backdrop-blur-[2px] animate-fade-in"
+        className="absolute inset-0 bg-black/50 backdrop-blur-[2px] animate-fade-in"
         onClick={onClose}
         aria-hidden
       />
@@ -58,14 +58,15 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         className={cn(
-          "relative z-10 flex w-full flex-col bg-card shadow-lift animate-fade-in",
+          "relative z-10 flex w-full flex-col bg-card shadow-lift max-sm:max-h-[92dvh] max-sm:animate-sheet-up max-sm:rounded-t-2xl sm:animate-fade-in",
           variant === "center"
-            ? cn("m-auto max-h-[90vh] rounded-xl border border-border", sizes[size])
-            : cn("ml-auto h-full w-full border-l border-border", size === "xl" ? "max-w-2xl" : "max-w-md"),
+            ? cn("sm:m-auto sm:max-h-[90vh] sm:rounded-xl sm:border sm:border-border max-sm:max-w-none", sizes[size])
+            : cn("max-sm:max-w-none sm:ml-auto sm:h-full sm:border-l sm:border-border", size === "xl" ? "sm:max-w-2xl" : "sm:max-w-md"),
         )}
       >
+        <div className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-border sm:hidden" aria-hidden />
         {(title || description) && (
-          <div className="flex items-start justify-between gap-4 border-b border-border p-5">
+          <div className="flex items-start justify-between gap-4 border-b border-border px-4 pb-3 pt-2 sm:p-5">
             <div className="space-y-1">
               {title && <h2 className="text-lg font-semibold tracking-tight">{title}</h2>}
               {description && <p className="text-sm text-muted-foreground">{description}</p>}
@@ -75,8 +76,10 @@ export function Modal({
             </Button>
           </div>
         )}
-        <div className="scroll-thin flex-1 overflow-y-auto p-5">{children}</div>
-        {footer && <div className="flex items-center justify-end gap-2 border-t border-border p-4">{footer}</div>}
+        <div className="scroll-thin flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5">{children}</div>
+        {footer && (
+          <div className="flex items-center justify-end gap-2 border-t border-border p-4 max-sm:pb-[max(env(safe-area-inset-bottom),1rem)] max-sm:[&>button]:flex-1">{footer}</div>
+        )}
       </div>
     </div>,
     document.body,

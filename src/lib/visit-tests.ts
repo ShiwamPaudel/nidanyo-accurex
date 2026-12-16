@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, ne } from "drizzle-orm";
 import { db } from "@/db/client";
 import { newId } from "@/db/schema/_shared";
 import { visits, visitTests, bills, billItems, samples, sampleTypes, resultEntries, testGroupItems, reportLinks } from "@/db/schema";
@@ -7,7 +7,7 @@ import type { SessionUser } from "@/lib/auth/session";
 import { nextCode } from "@/lib/numbering";
 import { registerHistoCases } from "@/lib/histo";
 import { recomputeBill, round2 } from "@/lib/billing-engine";
-import { loadCatalogCtx, expandOrder, isReportable, type OrderItem } from "@/lib/catalog-expand";
+import { loadCatalogCtx, expandOrder, isReportable, type CatalogCtx, type OrderItem } from "@/lib/catalog-expand";
 import { loadRateCard } from "@/lib/pricing";
 
 export type AppendResult =
@@ -27,13 +27,14 @@ export type AppendResult =
  *   due are recomputed. With `bill: false` the bill is left untouched and the
  *   tests carry price 0 (the existing "add missing tests" correction).
  */
-export async function appendToVisit(user: SessionUser, visitId: string, items: OrderItem[], opts: { bill: boolean }): Promise<AppendResult> {
+export async function appendToVisit(user: SessionUser, visitId: string, items: OrderItem[], opts: { bill: boolean; ctx?: CatalogCtx }): Promise<AppendResult> {
   const visit = (await db.select().from(visits).where(and(eq(visits.id, visitId), eq(visits.labId, user.labId)))).at(0);
   if (!visit) return { ok: false, error: "Visit not found." };
   if (visit.status === "cancelled") return { ok: false, error: "This visit is cancelled — tests cannot be added to it." };
 
-  const existing = await db.select().from(visitTests).where(eq(visitTests.visitId, visit.id));
-  const ctx = await loadCatalogCtx(user.labId);
+  // A test taken off the visit can be ordered again.
+  const existing = await db.select().from(visitTests).where(and(eq(visitTests.visitId, visit.id), ne(visitTests.status, "cancelled")));
+  const ctx = opts.ctx ?? (await loadCatalogCtx(user.labId));
   const card = opts.bill ? await loadRateCard(user.labId, visit.clientId) : null;
   const { lines, members } = expandOrder(ctx, items, card, new Set(existing.map((e) => e.testId)));
   if (members.length === 0) return { ok: false, error: "Those tests are already on this visit." };
@@ -115,7 +116,7 @@ export async function appendToVisit(user: SessionUser, visitId: string, items: O
     if (bill) {
       billCode = bill.code;
       amountAdded = round2(lines.reduce((s, l) => s + l.lineTotal, 0));
-      await db.insert(billItems).values(lines.map((l) => ({ billId: bill.id, label: l.label, kind: l.kind, qty: 1, unitPrice: l.lineTotal, lineTotal: l.lineTotal })));
+      await db.insert(billItems).values(lines.map((l) => ({ billId: bill.id, label: l.label, kind: l.kind, refId: l.refId, qty: 1, unitPrice: l.lineTotal, lineTotal: l.lineTotal })));
       const subtotal = round2(bill.subtotal + amountAdded);
       const taxable = round2(subtotal - bill.discountAmount);
       const taxAmount = round2((taxable * bill.taxPercent) / 100);
