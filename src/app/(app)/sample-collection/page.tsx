@@ -25,7 +25,7 @@ export default async function SampleCollectionPage({ searchParams }: { searchPar
 
   return (
     <>
-      <PageHeader title="Sample Collection" description="Collect specimens, print labels, and manage rejections or recollections." />
+      <PageHeader title="Sample Collection" />
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <SearchBar placeholder="Search sample, visit, patient or phone…" />

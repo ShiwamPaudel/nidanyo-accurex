@@ -114,7 +114,7 @@ export function RatesEditor({
             <Input value={listName} onChange={(e) => setListName(e.target.value)} placeholder="e.g. Hospital rate 2083" disabled={!canManage} />
           </Field>
           {canManage && otherClients.length > 0 && (
-            <Field label="Start from another client's rate card" hint="Replaces this client's flat discount and agreed rates">
+            <Field label="Start from another client's rate card" hint="Replaces this client's current rates">
               <div className="flex gap-2">
                 <Select value={copyFrom} onChange={(e) => setCopyFrom(e.target.value)}>
                   <option value="">Choose a client…</option>

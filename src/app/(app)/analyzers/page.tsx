@@ -1,7 +1,6 @@
 import Link from "next/link";
-import { Cpu, Monitor, Activity, BookOpen, Download } from "lucide-react";
-import { requirePermission } from "@/lib/auth/guard";
-import { PERMISSIONS } from "@/lib/rbac/permissions";
+import { Cpu, Monitor, Activity } from "lucide-react";
+import { requireProvider } from "@/lib/auth/guard";
 import { listBridges, listInterfaceAnalyzers, recentMessages, benchOptions } from "@/lib/queries/interface";
 import { publicServerUrl } from "@/lib/interface/server-url";
 import { PageHeader } from "@/components/ui/page";
@@ -13,12 +12,12 @@ import { fmtDateTime, fmtRelative } from "@/lib/datetime";
 import { cn } from "@/lib/utils";
 import { RegisterBridgeButton, BridgeActions, AddAnalyzerButton, MessageLog } from "./interface-ui";
 
-export const metadata = { title: "Analyzers & Interface" };
+export const metadata = { title: "Interfacing" };
 
 const TRANSPORT = { tcp_client: "TCP → analyzer", tcp_server: "TCP ← analyzer", serial: "RS-232" } as const;
 
 export default async function AnalyzersPage({ searchParams }: { searchParams: Promise<{ log?: string }> }) {
-  const user = await requirePermission(PERMISSIONS.ANALYZER_MANAGE);
+  const user = await requireProvider();
   const sp = await searchParams;
   const [bridges, list, log, depts, serverUrl] = await Promise.all([
     listBridges(user.labId),
@@ -33,11 +32,9 @@ export default async function AnalyzersPage({ searchParams }: { searchParams: Pr
   return (
     <>
       <PageHeader
-        title="Analyzers & Interface"
-        description="Bi-directional ASTM / HL7 links: orders go to the instrument by barcode, results come back onto the right tube"
+        title="Interfacing"
         actions={
           <>
-            <Link href="/analyzers/setup" className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-medium hover:bg-muted"><Download className="size-4" /> Bridge setup</Link>
             <RegisterBridgeButton serverUrl={serverUrl} />
             <AddAnalyzerButton departments={depts} bridges={activeBridges} />
           </>
@@ -47,10 +44,10 @@ export default async function AnalyzersPage({ searchParams }: { searchParams: Pr
       <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
         <div className="space-y-6">
           <Card>
-            <CardHeader><CardTitle className="flex items-center gap-2"><Cpu className="size-5" /> Analyzers</CardTitle></CardHeader>
+            <CardHeader><CardTitle className="flex items-center gap-2"><Cpu className="size-5" /> Machines</CardTitle></CardHeader>
             <CardContent className="p-0">
               {list.length === 0 ? (
-                <div className="p-5"><EmptyState icon={Cpu} title="No analyzers yet" description="Add each instrument, connect it to a bridge PC and map its channels." /></div>
+                <div className="p-5"><EmptyState icon={Cpu} title="No machines yet" description="Add a machine to connect it." /></div>
               ) : (
                 <div className="divide-y divide-border">
                   {list.map((a) => {
@@ -105,7 +102,7 @@ export default async function AnalyzersPage({ searchParams }: { searchParams: Pr
           <Card>
             <CardHeader><CardTitle className="flex items-center gap-2"><Monitor className="size-5" /> Bridge PCs</CardTitle></CardHeader>
             <CardContent className="space-y-3">
-              {bridges.length === 0 && <p className="text-sm text-muted-foreground">No bridge registered. Register one, install Nidanyo Bridge on the PC the analyzers are cabled to, and paste the key into its config.</p>}
+              {bridges.length === 0 && <p className="text-sm text-muted-foreground">No bridge PC registered.</p>}
               {bridges.map((b) => (
                 <div key={b.id} className="rounded-xl border border-border p-3">
                   <div className="flex items-start justify-between gap-2">
@@ -121,17 +118,6 @@ export default async function AnalyzersPage({ searchParams }: { searchParams: Pr
                   <div className="mt-2"><BridgeActions bridge={b} serverUrl={serverUrl} /></div>
                 </div>
               ))}
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader><CardTitle className="flex items-center gap-2"><BookOpen className="size-5" /> How it works</CardTitle></CardHeader>
-            <CardContent className="space-y-2 text-sm text-muted-foreground">
-              <p><b className="text-foreground">1. Bridge.</b> Nidanyo Bridge runs as a Windows service on the PC next to the analyzers. It holds the serial / TCP links and calls this system over HTTPS — no inbound ports, works behind any router.</p>
-              <p><b className="text-foreground">2. Orders.</b> When the analyzer reads a tube barcode it asks for that tube&apos;s tests (host query), or the bridge pushes the bench&apos;s pending tubes ahead (batch).</p>
-              <p><b className="text-foreground">3. Results.</b> Values come back by barcode, are mapped to the LIS test, unit-converted, flagged against reference ranges and land as drafts — or go straight to approval with auto-verify.</p>
-              <p><b className="text-foreground">4. QC.</b> Control samples (IDs starting with the QC prefix or the lot number) go to Levey-Jennings with Westgard rules. A rejected run holds patient results.</p>
-              <p><b className="text-foreground">5. Offline.</b> If the internet drops, the bridge queues results on disk and sends them when it is back.</p>
             </CardContent>
           </Card>
         </div>

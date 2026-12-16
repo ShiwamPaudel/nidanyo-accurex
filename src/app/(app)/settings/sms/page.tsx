@@ -1,5 +1,5 @@
 import { eq, desc } from "drizzle-orm";
-import { requirePermission } from "@/lib/auth/guard";
+import { requirePermission, isProvider } from "@/lib/auth/guard";
 import { PERMISSIONS } from "@/lib/rbac/permissions";
 import { db } from "@/db/client";
 import { smsLogs } from "@/db/schema";
@@ -24,23 +24,15 @@ export default async function SmsSettingsPage() {
   return (
     <div className="space-y-6">
       <Card>
-        <CardHeader><CardTitle>SMS provider</CardTitle></CardHeader>
+        <CardHeader><CardTitle className="flex items-center gap-2">SMS <Badge tone={configured ? "success" : "neutral"}>{configured ? "On" : "Off"}</Badge></CardTitle></CardHeader>
         <CardContent className="space-y-3">
-          <div className="flex flex-wrap items-center gap-3 text-sm">
+          {isProvider(me) && <div className="flex flex-wrap items-center gap-3 text-sm">
             <span className="text-muted-foreground">Provider:</span>
             <Badge tone={configured ? "success" : "warning"}>{provider}</Badge>
             <span className="text-muted-foreground">Sender ID:</span>
             <Badge tone="neutral">{senderId}</Badge>
-          </div>
-          {!configured ? (
-            <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
-              SMS is turned off. Nothing is sent to patients and no new entries are recorded below. Past messages are kept. To turn it on, set the provider credentials in your environment configuration and restart the app.
-            </p>
-          ) : (
-            <p className="rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-700">
-              SMS is configured. Patients automatically receive a message when their report is ready and the payment is cleared.
-            </p>
-          )}
+          </div>}
+          <p className="text-sm text-muted-foreground">{configured ? "Patients get an SMS when their report is ready and the bill is paid." : "SMS is off. Contact Infobytes Nepal to turn it on."}</p>
           {configured && <SmsTest />}
         </CardContent>
       </Card>

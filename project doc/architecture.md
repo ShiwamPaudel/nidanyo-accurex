@@ -42,6 +42,8 @@ public/sw.js           service worker (push, offline collector pages)
 | File storage | `storage/index.ts` (Blob or database, chosen automatically) |
 | QC | `qc.ts` (Westgard), `qc-record.ts`, `qc-hold.ts` |
 | Analyzer interface | `interface/*` |
+| Super Admin-only screens | `isProvider`, `requireProvider`, `authorizeProvider` in `auth/guard.ts`; `providerOnly` in `nav.ts` |
+| Inventory, purchases, GNR | `inventory.ts`, `queries/inventory.ts`, `actions/inventory-actions.ts`, `app/print/gnr` |
 | Notifications | `notify.ts` (what), `push.ts` (how), `push-client.ts` (browser) |
 | Dates, Nepali calendar | `datetime.ts`, `nepali-date.ts` |
 | Codes like V-000123 | `numbering.ts` |

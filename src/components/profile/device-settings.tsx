@@ -66,10 +66,10 @@ type PushState = "loading" | "off" | "on" | "blocked" | "install" | "insecure" |
 const PUSH_HELP: Partial<Record<PushState, string>> = {
   blocked: "Notifications are blocked for this site. Open your browser's site settings, set Notifications to Allow, then reopen this page.",
   install: "On iPhone, add this app to your Home Screen first (Share, then Add to Home Screen), open it from there, and turn notifications on.",
-  insecure: "Notifications need a secure (https) address.",
-  dev: "Notifications work only in the production build.",
+  insecure: "Notifications are not available at this address.",
+  dev: "Notifications are not available here.",
   unsupported: "This browser can't receive notifications. Please use Chrome, Edge, Firefox or Safari.",
-  unconfigured: "Notifications are not set up on the server yet. Please tell your administrator.",
+  unconfigured: "Notifications are not available yet.",
 };
 
 /** How long to wait for a test notification to reach the device. */
@@ -149,8 +149,8 @@ function NotificationCard({ vapidKey }: { vapidKey: string | null }) {
       });
       const r = await sendTestPush({ endpoint: sub.endpoint, testId });
       if (!r.ok) setTest({ tone: "warn", text: r.error });
-      else if (await arrived) setTest({ tone: "ok", text: "Working. The test reached this device. If you didn't see it pop up, check your phone's notification and Do Not Disturb settings." });
-      else setTest({ tone: "warn", text: "Sent, but it hasn't reached this device yet. Check your internet connection, and turn off battery saver for this browser or app." });
+      else if (await arrived) setTest({ tone: "ok", text: "Working. If nothing popped up, check Do Not Disturb on this device." });
+      else setTest({ tone: "warn", text: "Not received yet. Check your internet connection and turn off battery saver." });
     } catch {
       setTest({ tone: "warn", text: "The test could not be sent. Check your connection and try again." });
     } finally {
@@ -166,7 +166,7 @@ function NotificationCard({ vapidKey }: { vapidKey: string | null }) {
         <Note tone="warn">{PUSH_HELP[state]}</Note>
       ) : (
         <>
-          <p className="text-sm text-muted-foreground">Get an alert on this device when there is work for you, even when the app is closed.</p>
+          <p className="text-sm text-muted-foreground">Alerts on this device when there is work for you.</p>
           {state === "off" && <Action busy={busy === "toggle"} onClick={turnOn}>Turn on notifications</Action>}
           {on && (
             <div className="grid grid-cols-2 gap-2">

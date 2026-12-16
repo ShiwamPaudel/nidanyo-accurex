@@ -191,7 +191,7 @@ export const PERMISSION_GROUPS: { label: string; items: { key: PermissionKey; la
     items: [
       { key: PERMISSIONS.SAMPLE_RECEIVE, label: "Receive samples & manifests" },
       { key: PERMISSIONS.WORKLIST_VIEW, label: "View worklists" },
-      { key: PERMISSIONS.ANALYZER_MANAGE, label: "Send to analyzers / import results" },
+      { key: PERMISSIONS.ANALYZER_MANAGE, label: "Send worklists to machines" },
       { key: PERMISSIONS.SENDOUT_VIEW, label: "View send-outs" },
       { key: PERMISSIONS.SENDOUT_MANAGE, label: "Manage send-outs" },
       { key: PERMISSIONS.HISTO_VIEW, label: "Histopathology cases" },

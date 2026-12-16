@@ -1,4 +1,4 @@
-import { requirePermission } from "@/lib/auth/guard";
+import { requirePermission, isProvider } from "@/lib/auth/guard";
 import { PERMISSIONS } from "@/lib/rbac/permissions";
 import { getLab } from "@/lib/queries/lab";
 import { LabProfileForm } from "./profile-form";
@@ -11,6 +11,7 @@ export default async function LabProfilePage() {
 
   return (
     <LabProfileForm
+      isProvider={isProvider(user)}
       initial={{
         name: lab?.name ?? "",
         address: settings?.address ?? "",

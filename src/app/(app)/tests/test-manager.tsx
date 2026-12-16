@@ -190,7 +190,6 @@ function TestFormModal({ departments, sampleTypes, initial, onClose }: { departm
       open
       onClose={onClose}
       title={form.id ? "Edit test" : "Add test"}
-      description="Define pricing, reference ranges, and parameters."
       size="lg"
       footer={<><Button variant="outline" onClick={onClose} disabled={pending}>Cancel</Button><Button onClick={submit} loading={pending}>Save test</Button></>}
     >
@@ -207,17 +206,17 @@ function TestFormModal({ departments, sampleTypes, initial, onClose }: { departm
 
         <Field label="Method (optional)"><Input value={form.method ?? ""} onChange={(e) => set("method", e.target.value || null)} placeholder="e.g. Flow cytometry" /></Field>
 
-        <Field label="Report note / description" hint="Printed under this test on the report (e.g. instrument & methodology statement)">
+        <Field label="Report note / description" hint="Printed under this test on the report">
           <Textarea value={form.description ?? ""} onChange={(e) => set("description", e.target.value || null)} placeholder="e.g. This test is performed on an advanced hematology analyzer with ScatterFlow technology." className="min-h-[60px]" />
         </Field>
 
         {!multi && (
           <div className="rounded-lg border border-border bg-surface p-3">
-            <p className="mb-2 text-xs font-semibold uppercase text-muted-foreground">Single-value reference (used when no parameters added)</p>
+            <p className="mb-2 text-xs font-semibold uppercase text-muted-foreground">Reference range</p>
             <div className="grid gap-3 sm:grid-cols-3">
               <Field label="Result type"><Select value={form.resultType} onChange={(e) => set("resultType", e.target.value as TestInput["resultType"])}><option value="numeric">Numeric</option><option value="text">Text</option><option value="select">Dropdown</option><option value="pos_neg">Positive/Negative</option><option value="culture">Culture &amp; sensitivity</option><option value="histopathology">Histopathology report</option></Select></Field>
               {form.resultType === "select" && (
-                <Field label="Choices" hint="Separate with commas — this is the dropdown the technician picks from">
+                <Field label="Choices" hint="Separate with commas">
                   <ChoicesInput value={form.selectOptions} onChange={(v) => set("selectOptions", v)} placeholder="e.g. Reactive, Non-reactive" />
                 </Field>
               )}
@@ -225,7 +224,7 @@ function TestFormModal({ departments, sampleTypes, initial, onClose }: { departm
               <Field label="Critical high"><Input type="number" value={num(form.criticalHigh)} onChange={(e) => set("criticalHigh", e.target.value === "" ? null : Number(e.target.value))} /></Field>
               <Field label="Ref low"><Input type="number" value={num(form.refLow)} onChange={(e) => setRefBound("refLow", e.target.value === "" ? null : Number(e.target.value))} /></Field>
               <Field label="Ref high"><Input type="number" value={num(form.refHigh)} onChange={(e) => setRefBound("refHigh", e.target.value === "" ? null : Number(e.target.value))} /></Field>
-              <Field label="Display reference range" hint="Shown on reports. Auto-filled from ref low/high — edit to override. Press Enter for multiple lines (e.g. age/sex bands)."><Textarea rows={2} value={form.refRangeText ?? ""} onChange={(e) => set("refRangeText", e.target.value || null)} placeholder={"e.g.\nMale: 40 – 80\nFemale: 35 – 70"} className="min-h-[38px] resize-y" /></Field>
+              <Field label="Display reference range" hint="Printed on reports. Filled from low and high unless you edit it."><Textarea rows={2} value={form.refRangeText ?? ""} onChange={(e) => set("refRangeText", e.target.value || null)} placeholder={"e.g.\nMale: 40 – 80\nFemale: 35 – 70"} className="min-h-[38px] resize-y" /></Field>
             </div>
           </div>
         )}
@@ -267,7 +266,7 @@ function TestFormModal({ departments, sampleTypes, initial, onClose }: { departm
                   {p.resultType === "select" && (
                     <>
                       <div className="col-span-12 sm:col-span-4">
-                        <Field label="Choices" hint="Separate with commas — this is the dropdown the technician picks from">
+                        <Field label="Choices" hint="Separate with commas">
                           <ChoicesInput value={p.selectOptions} onChange={(v) => updateParam(i, { selectOptions: v })} placeholder="e.g. Pale yellow, Yellow, Amber, Red" className="h-9" />
                         </Field>
                       </div>
@@ -285,7 +284,7 @@ function TestFormModal({ departments, sampleTypes, initial, onClose }: { departm
             </div>
           ) : (
             <p className="rounded-lg border border-dashed border-border p-3 text-sm text-muted-foreground">
-              <Beaker className="mr-1 inline size-4" /> This is a single-value test. Add parameters to make it multi-parameter (e.g. CBC).
+              <Beaker className="mr-1 inline size-4" /> Add parameters for tests with several values, e.g. CBC.
             </p>
           )}
         </div>

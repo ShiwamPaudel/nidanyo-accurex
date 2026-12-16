@@ -45,3 +45,5 @@ yarn-error.log*
 # data backups: real patient records, never commit
 /backups/
 *.csv
+Interfacing Setup Guide.pdf
+*.xlsx

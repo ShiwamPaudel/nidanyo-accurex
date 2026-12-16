@@ -41,7 +41,6 @@ export default async function BillingPage({
     <>
       <PageHeader
         title="Visits & Billing"
-        description="All visits and their bills. Open a visit to take payment, print, or manage tests."
         actions={
           canCreate && (
             <Link href="/visits/new" className={buttonVariants()}>

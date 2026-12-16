@@ -1,8 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Cable, ListTree, TestTube2, Activity } from "lucide-react";
-import { requirePermission } from "@/lib/auth/guard";
-import { PERMISSIONS } from "@/lib/rbac/permissions";
+import { requireProvider } from "@/lib/auth/guard";
 import { analyzerDetail, benchOptions, listBridges, recentMessages } from "@/lib/queries/interface";
 import { PageHeader } from "@/components/ui/page";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -13,7 +12,7 @@ import { AnalyzerForm, ChannelMap, TestConsole, MessageLog } from "../interface-
 export const metadata = { title: "Analyzer" };
 
 export default async function AnalyzerDetailPage({ params }: { params: Promise<{ id: string }> }) {
-  const user = await requirePermission(PERMISSIONS.ANALYZER_MANAGE);
+  const user = await requireProvider();
   const { id } = await params;
   const [detail, depts, bridges, log] = await Promise.all([analyzerDetail(user.labId, id), benchOptions(user.labId), listBridges(user.labId), recentMessages(user.labId, { analyzerId: id, limit: 80 })]);
   if (!detail) notFound();
@@ -22,10 +21,10 @@ export default async function AnalyzerDetailPage({ params }: { params: Promise<{
 
   return (
     <>
-      <Link href="/analyzers" className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" /> Analyzers & Interface</Link>
+      <Link href="/analyzers" className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" /> Interfacing</Link>
       <PageHeader
         title={a.name}
-        description={a.protocol === "file" ? "Results imported from the analyzer's export file" : `${a.protocol.toUpperCase()} · ${a.direction === "bi" ? "bi-directional" : "results only"} · ${bridge ? `via ${bridge.name}` : "no bridge assigned"}`}
+        description={a.protocol === "file" ? "Results imported by file" : `${a.protocol.toUpperCase()} · ${a.direction === "bi" ? "bi-directional" : "results only"} · ${bridge ? `via ${bridge.name}` : "no bridge assigned"}`}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {a.protocol !== "file" && (bridge?.online ? <Badge tone="success" dot>bridge online</Badge> : <Badge dot>bridge offline</Badge>)}
@@ -70,7 +69,6 @@ export default async function AnalyzerDetailPage({ params }: { params: Promise<{
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2"><ListTree className="size-5" /> Channel map</CardTitle>
-              <p className="text-sm text-muted-foreground">The analyzer&apos;s own code for each test or parameter. Used both ways — codes go down in orders, results come back onto the mapped parameter. One code may serve several tests (GLU for fasting, PP and random glucose); the result lands on whichever is ordered on the tube.</p>
             </CardHeader>
             <CardContent>
               <ChannelMap

@@ -39,7 +39,7 @@ export default async function DispatchPage({ searchParams }: { searchParams: Pro
 
   return (
     <>
-      <PageHeader title="Report Dispatch" description="Deliver approved reports and track how each was shared." />
+      <PageHeader title="Report Dispatch" />
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <SearchBar placeholder="Search visit, patient or phone…" />
         <div className="flex flex-wrap items-center gap-3">
@@ -50,7 +50,7 @@ export default async function DispatchPage({ searchParams }: { searchParams: Pro
 
       {hasMore && (
         <p className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
-          Showing the {REPORTS_PAGE_LIMIT} most recently updated reports. Narrow the date range or search to see the rest.
+          Showing the {REPORTS_PAGE_LIMIT} latest reports. Search or change the dates to see others.
         </p>
       )}
 

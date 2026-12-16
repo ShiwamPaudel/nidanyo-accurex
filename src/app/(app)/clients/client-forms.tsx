@@ -74,7 +74,7 @@ export function ClientFormButton({ client }: { client?: Partial<ClientValues> & 
         open={open}
         onClose={() => setOpen(false)}
         title={client ? "Edit client" : "New client account"}
-        description="Visits billed to this client are charged on credit at its price list and collected through monthly invoices."
+        description="Billed on credit and collected by monthly invoice."
         size="lg"
         footer={
           <>
@@ -147,7 +147,7 @@ export function GenerateInvoicesButton({ clientId, label = "Generate monthly inv
         open={open}
         onClose={() => setOpen(false)}
         title="Generate invoices"
-        description="Creates one statement per client for every credit bill in the month that is not on an invoice yet."
+        description="One invoice per client for the month's credit bills."
         size="sm"
         footer={
           <>
@@ -199,7 +199,7 @@ export function ClientPaymentButton({ clientId, outstanding, invoices }: { clien
         open={open}
         onClose={() => setOpen(false)}
         title="Receive client payment"
-        description="The amount is applied to this client's outstanding bills, oldest first."
+        description="Applied to the oldest bills first."
         size="sm"
         footer={
           <>

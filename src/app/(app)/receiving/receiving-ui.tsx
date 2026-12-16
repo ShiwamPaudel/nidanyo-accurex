@@ -87,7 +87,7 @@ export function ReceiveRowActions({ sampleId, code, received }: { sampleId: stri
         open={open}
         onClose={() => setOpen(false)}
         title={`Reject ${code}`}
-        description="The tube is marked for recollection and the sending centre is told why."
+        description="The tube is marked for recollection."
         size="sm"
         footer={
           <>
@@ -137,7 +137,7 @@ export function NewManifestButton({ clients }: { clients: { id: string; name: st
         open={open}
         onClose={() => setOpen(false)}
         title="Pack a courier manifest"
-        description="Used at the collection centre: every collected tube for this client that has not been sent yet goes into the box."
+        description="Packs every collected tube of this client that has not been sent."
         size="sm"
         footer={
           <>
@@ -203,7 +203,7 @@ export function CloseManifestButton({ manifestId, temperatureC }: { manifestId: 
         open={open}
         onClose={() => setOpen(false)}
         title="Close manifest"
-        description="Tubes not scanned are reported as missing; rejected tubes are listed for recollection."
+        description="Tubes not scanned are marked missing."
         size="sm"
         footer={
           <>

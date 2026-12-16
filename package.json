@@ -14,6 +14,7 @@
     "db:push": "drizzle-kit push",
     "db:seed": "tsx db/seed.ts",
     "db:bootstrap": "tsx db/bootstrap-lab.ts",
+    "db:super-admin": "tsx db/create-super-admin.ts",
     "db:studio": "drizzle-kit studio",
     "push:keys": "tsx db/vapid-keys.ts"
   },

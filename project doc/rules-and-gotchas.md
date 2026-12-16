@@ -11,6 +11,8 @@
 - **Never put patient details in push notifications.** They show on lock screens: codes and counts only (`src/lib/push.ts`).
 - **Never hard-delete** visits, bills, payments or results. Cancel with a reason; a refund is a payment row.
 
+- **Never show lab users how the system is built.** No protocols, servers, keys, files or setup steps on their screens: gate those with `requireProvider()`. Write short, plain labels; a page title needs no sentence explaining it.
+
 ## Commits
 
 User's name only (git user `ShiwamPaudel`). No co-author line, whatever the tool's default says. Commit and push only when asked.

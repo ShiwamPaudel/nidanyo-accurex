@@ -9,7 +9,7 @@ export default async function NewPatientPage() {
   await requirePermission(PERMISSIONS.PATIENT_MANAGE);
   return (
     <>
-      <PageHeader title="Register patient" description="Add a new patient to your laboratory directory." />
+      <PageHeader title="Register patient" />
       <PatientForm mode="create" />
     </>
   );

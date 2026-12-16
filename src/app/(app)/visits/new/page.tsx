@@ -30,7 +30,7 @@ export default async function NewVisitPage({ searchParams }: { searchParams: Pro
 
   return (
     <>
-      <PageHeader title="New patient & visit" description="Register a new patient or pick an existing one, then add tests and collect payment — all in one step." />
+      <PageHeader title="New patient & visit" />
       <VisitBillingForm
         catalog={catalog}
         modes={modes.map((m) => ({ id: m.id, name: m.name }))}

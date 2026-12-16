@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Cpu, ShieldCheck, Eye, Download, Loader, AlertTriangle, PencilLine, Clock3, Printer } from "lucide-react";
-import { requirePermission, hasPermission } from "@/lib/auth/guard";
+import { requirePermission, hasPermission, isProvider } from "@/lib/auth/guard";
 import { PERMISSIONS } from "@/lib/rbac/permissions";
 import { benchDepartments, getWorklist, listAnalyzers, type WorklistStatus } from "@/lib/queries/worklists";
 import { PageHeader } from "@/components/ui/page";
@@ -17,7 +17,7 @@ export const metadata = { title: "Worklists" };
 
 const STATUS: Record<WorklistStatus, { label: string; tone: "brand" | "warning" | "info" | "neutral" | "danger" | "success"; icon?: React.ComponentType<{ className?: string }> }> = {
   queued: { label: "Queued", tone: "neutral" },
-  on_analyzer: { label: "On analyzer", tone: "info", icon: Loader },
+  on_analyzer: { label: "On machine", tone: "info", icon: Loader },
   result_received: { label: "Result received", tone: "info", icon: Download },
   needs_review: { label: "Needs review", tone: "warning", icon: Eye },
   draft: { label: "Draft", tone: "neutral", icon: PencilLine },
@@ -34,6 +34,10 @@ export default async function WorklistsPage({ searchParams }: { searchParams: Pr
   const depts = await benchDepartments(user.labId);
   const dept = depts.find((d) => d.id === sp.dept) ?? depts.find((d) => d.name === "Biochemistry") ?? depts[0];
   const [rows, machines] = dept ? await Promise.all([getWorklist(user.labId, dept.id), listAnalyzers(user.labId, dept.id)]) : [[], []];
+  // Machines the lab adds have no data link until they are interfaced.
+  const linked = machines.filter((m) => m.isActive && m.bridgeId && m.protocol !== "file");
+  const sendable = linked.filter((m) => m.direction === "bi" && m.connection !== "offline");
+  const byFile = machines.filter((m) => m.isActive && m.protocol === "file");
   const queued = rows.filter((r) => r.status === "queued").length;
   const analyzerName = new Map(machines.map((m) => [m.id, m.name]));
 
@@ -41,14 +45,13 @@ export default async function WorklistsPage({ searchParams }: { searchParams: Pr
     <>
       <PageHeader
         title="Worklists"
-        description="Bench-wise work queues — orders go to the analyzer, results come back on their own"
         actions={
           dept && (
             <>
               <a href={`/print/worklist?dept=${dept.id}`} target="_blank" rel="noreferrer" className={buttonVariants({ variant: "outline" })}><Printer className="size-4" /> Print worklist</a>
-              <a href={`/api/worklist?dept=${dept.id}`} className={buttonVariants({ variant: "outline" })}><Download className="size-4" /> Order file</a>
-              {canRun && <ImportResultsButton analyzers={machines.map((m) => ({ id: m.id, name: m.name }))} />}
-              {canRun && <SendToAnalyzerButton departmentId={dept.id} analyzers={machines.filter((m) => m.connection !== "offline").map((m) => ({ id: m.id, name: m.name }))} queued={queued} />}
+              {byFile.length > 0 && <a href={`/api/worklist?dept=${dept.id}`} className={buttonVariants({ variant: "outline" })}><Download className="size-4" /> Order file</a>}
+              {canRun && byFile.length > 0 && <ImportResultsButton analyzers={byFile.map((m) => ({ id: m.id, name: m.name }))} />}
+              {canRun && sendable.length > 0 && <SendToAnalyzerButton departmentId={dept.id} analyzers={sendable.map((m) => ({ id: m.id, name: m.name }))} queued={queued} />}
             </>
           )
         }
@@ -66,8 +69,8 @@ export default async function WorklistsPage({ searchParams }: { searchParams: Pr
         ))}
       </div>
 
-      <div className="mb-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {machines.map((m) => (
+      {linked.length > 0 && <div className="mb-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        {linked.map((m) => (
           <Card key={m.id}>
             <CardContent className="flex items-center gap-3 pt-5">
               <span className={cn("flex size-10 items-center justify-center rounded-lg", m.connection === "connected" ? "bg-brand-50 text-brand-700" : m.connection === "idle" ? "bg-amber-50 text-amber-700" : "bg-muted text-muted-foreground")}>
@@ -81,19 +84,14 @@ export default async function WorklistsPage({ searchParams }: { searchParams: Pr
                 </p>
                 {m.notes && <p className="truncate text-xs text-muted-foreground">{m.notes}</p>}
               </div>
-              {canRun && <Link href={`/analyzers/${m.id}`} className={buttonVariants({ variant: "ghost", size: "sm" })}>Interface</Link>}
+              {isProvider(user) && <Link href={`/analyzers/${m.id}`} className={buttonVariants({ variant: "ghost", size: "sm" })}>Interfacing</Link>}
             </CardContent>
           </Card>
         ))}
-        {canRun && dept && (
-          <Card className="border-dashed">
-            <CardContent className="flex h-full items-center justify-center pt-5"><Link href="/analyzers" className={buttonVariants({ variant: "outline" })}><Cpu className="size-4" /> Analyzers & interface</Link></CardContent>
-          </Card>
-        )}
-      </div>
+      </div>}
 
       {rows.length === 0 ? (
-        <EmptyState icon={Cpu} title="Bench is clear" description={`No ${dept?.name ?? ""} tubes waiting. Collected samples appear here automatically.`} />
+        <EmptyState icon={Cpu} title="Bench is clear" description={`No ${dept?.name ?? ""} tubes waiting.`} />
       ) : (
         <TableWrap>
           <Table>

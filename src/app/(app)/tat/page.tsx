@@ -15,7 +15,7 @@ import { LogCallButton } from "./tat-ui";
 
 export const metadata = { title: "TAT & Critical Values" };
 
-const STAGE_TONE = { "Awaiting run": "neutral", "On analyzer": "info", "Result entry": "info", Correction: "danger", Approval: "warning" } as const;
+const STAGE_TONE = { "Awaiting run": "neutral", "On machine": "info", "Result entry": "info", Correction: "danger", Approval: "warning" } as const;
 
 export default async function TatPage() {
   const user = await requirePermission(PERMISSIONS.TAT_VIEW);
@@ -26,7 +26,6 @@ export default async function TatPage() {
     <>
       <PageHeader
         title="TAT & Critical Values"
-        description="Every sample is timed from receipt to approval; critical results are called and logged"
         actions={<Link href="/print/tat?days=7" target="_blank" className={buttonVariants({ variant: "outline" })}><FileDown className="size-4" /> TAT report</Link>}
       />
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

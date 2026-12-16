@@ -77,7 +77,7 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
             <CardHeader><CardTitle>Recent visits billed to this client</CardTitle></CardHeader>
             <CardContent>
               {bills.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No visits yet. Choose this client under “Bill to” when creating a visit.</p>
+                <p className="text-sm text-muted-foreground">No visits yet.</p>
               ) : (
                 <TableWrap className="border-0 shadow-none">
                   <Table>

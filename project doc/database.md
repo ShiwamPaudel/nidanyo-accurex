@@ -13,7 +13,7 @@ Turso (hosted SQLite), reached with Drizzle. Accurex has its own database, in Mu
 | `billing` | visits, visit_tests, bills, bill_items, payments |
 | `workflow` | samples, sample_events, result_entries, result_values, result_versions, result_approvals |
 | `reports` | report_links, report_access_logs, report_images, report_dispatches, report_templates |
-| `operations` | clients + invoices/payments/rates, collection_jobs, addon_requests, sample_manifests, interface_bridges, analyzers + maps, interface_messages, partner_labs, sendouts, qc_materials, qc_runs, critical_calls, inventory items/lots/txns, histo_cases, histo_templates |
+| `operations` | clients + invoices/payments/rates, collection_jobs, addon_requests, sample_manifests, interface_bridges, analyzers + maps, interface_messages, partner_labs, sendouts, qc_materials, qc_runs, critical_calls, inventory items/lots/txns, suppliers, purchases, purchase_items, goods_notices (GNR), histo_cases, histo_templates |
 | `system` | counters, rate_limits, sms_logs, email_logs, audit_logs, activity_logs, app_settings |
 
 Main chain: `patients` → `visits` → one `bills` → `payments`; `visits` → `visit_tests` → `result_entries` → `result_values`; `visits` → `samples`.

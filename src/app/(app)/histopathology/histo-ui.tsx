@@ -25,7 +25,7 @@ export function StageButtons({ id, stage }: { id: string; stage: HistoStage }) {
   return (
     <div className="flex flex-wrap gap-2 pt-3">
       {NEXT_LABEL[stage] && <Button size="sm" onClick={() => go(FLOW[i + 1])} loading={pending}><ChevronRight className="size-4" /> {NEXT_LABEL[stage]}</Button>}
-      {stage === "reporting" && <p className="text-xs text-muted-foreground">Sign-out happens when the pathologist approves the report.</p>}
+      {stage === "reporting" && <p className="text-xs text-muted-foreground">Closed when the report is approved.</p>}
       {i > 0 && <Button size="sm" variant="ghost" onClick={() => go(FLOW[i - 1])} disabled={pending}><Undo2 className="size-3.5" /> Back a step</Button>}
     </div>
   );

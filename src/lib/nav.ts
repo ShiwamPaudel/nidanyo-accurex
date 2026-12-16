@@ -23,6 +23,7 @@ import {
   Microscope,
   Bike,
   Cpu,
+  Cable,
   type LucideIcon,
 } from "lucide-react";
 import { PERMISSIONS, type PermissionKey } from "@/lib/rbac/permissions";
@@ -33,6 +34,8 @@ export interface NavItem {
   icon: LucideIcon;
   /** Any of these permissions grants visibility. */
   permissions: PermissionKey[];
+  /** Infobytes (super_admin) only; hidden from every lab role. */
+  providerOnly?: boolean;
   /** Optional badge counter key resolved server-side. */
   badgeKey?: string;
 }
@@ -69,7 +72,6 @@ export const NAV: NavSection[] = [
       { label: "Sample Collection", href: "/sample-collection", icon: TestTube, permissions: [PERMISSIONS.SAMPLE_VIEW], badgeKey: "samples" },
       { label: "Sample Receiving", href: "/receiving", icon: ScanBarcode, permissions: [PERMISSIONS.SAMPLE_RECEIVE], badgeKey: "receiving" },
       { label: "Worklists", href: "/worklists", icon: ListChecks, permissions: [PERMISSIONS.WORKLIST_VIEW] },
-      { label: "Analyzers & Interface", href: "/analyzers", icon: Cpu, permissions: [PERMISSIONS.ANALYZER_MANAGE] },
       { label: "Result Entry", href: "/results", icon: FlaskConical, permissions: [PERMISSIONS.RESULT_VIEW], badgeKey: "results" },
       { label: "Approval", href: "/approval", icon: CheckCircle2, permissions: [PERMISSIONS.APPROVAL_VIEW], badgeKey: "approval" },
       { label: "Reports", href: "/reports", icon: FileText, permissions: [PERMISSIONS.REPORT_VIEW] },
@@ -83,6 +85,7 @@ export const NAV: NavSection[] = [
     items: [
       { label: "Quality Control", href: "/qc", icon: Activity, permissions: [PERMISSIONS.QC_VIEW], badgeKey: "qc" },
       { label: "TAT & Criticals", href: "/tat", icon: Timer, permissions: [PERMISSIONS.TAT_VIEW], badgeKey: "criticals" },
+      { label: "Machines", href: "/machines", icon: Cpu, permissions: [PERMISSIONS.INVENTORY_VIEW, PERMISSIONS.ANALYZER_MANAGE] },
       { label: "Inventory", href: "/inventory", icon: Package, permissions: [PERMISSIONS.INVENTORY_VIEW], badgeKey: "inventory" },
     ],
   },
@@ -103,16 +106,17 @@ export const NAV: NavSection[] = [
   {
     title: "Administration",
     items: [
+      { label: "Interfacing", href: "/analyzers", icon: Cable, permissions: [PERMISSIONS.ANALYZER_MANAGE], providerOnly: true },
       { label: "Settings", href: "/settings/lab-profile", icon: Settings, permissions: [PERMISSIONS.SETTINGS_VIEW, PERMISSIONS.USERS_MANAGE] },
     ],
   },
 ];
 
 /** Flattened items visible to a user given their permission set. */
-export function visibleNav(permissions: PermissionKey[]): NavSection[] {
+export function visibleNav(permissions: PermissionKey[], provider = false): NavSection[] {
   const has = (perms: PermissionKey[]) => perms.some((p) => permissions.includes(p));
   return NAV.map((section) => ({
     ...section,
-    items: section.items.filter((i) => has(i.permissions)),
+    items: section.items.filter((i) => has(i.permissions) && (provider || !i.providerOnly)),
   })).filter((section) => section.items.length > 0);
 }

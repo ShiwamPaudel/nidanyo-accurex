@@ -28,10 +28,10 @@ export async function printLabels(sel: Sel, mode: "browser" | "bridge") {
       });
       const out = await r.json().catch(() => ({}));
       if (!r.ok || out.ok === false) throw new Error(out.error ?? `Bridge answered ${r.status}`);
-      toast.success(`${job.count} label${job.count === 1 ? "" : "s"} sent to ${out.printer ?? job.printer}`);
+      toast.success(`${job.count} label${job.count === 1 ? "" : "s"} sent to the printer`);
       return;
-    } catch (e) {
-      toast.error(`Label printer not reachable (${e instanceof Error ? e.message : "bridge offline"}). Opening the print page instead.`);
+    } catch {
+      toast.error("The label printer did not respond. Opening the print page instead.");
     }
   }
   window.open(`/print/labels?${query(sel)}&auto=1`, "_blank", "noopener");

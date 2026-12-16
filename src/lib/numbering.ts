@@ -4,7 +4,7 @@ import { counters, labSettings } from "@/db/schema";
 import { and, eq, sql } from "drizzle-orm";
 import { formatCode } from "@/lib/utils";
 
-type Entity = "patient" | "visit" | "bill" | "sample" | "payment" | "client" | "manifest" | "sendout" | "invoice" | "histo" | "job";
+type Entity = "patient" | "visit" | "bill" | "sample" | "payment" | "client" | "manifest" | "sendout" | "invoice" | "histo" | "job" | "purchase" | "gnr";
 
 const PREFIX_FALLBACK: Record<Entity, string> = {
   patient: "P",
@@ -18,10 +18,12 @@ const PREFIX_FALLBACK: Record<Entity, string> = {
   invoice: "INV",
   histo: "HP",
   job: "HC",
+  purchase: "PUR",
+  gnr: "GNR",
 };
 
 /** Digits per entity (reference-lab records use shorter numbers). */
-const WIDTH: Partial<Record<Entity, number>> = { client: 4, manifest: 5, sendout: 5, invoice: 5, histo: 4, job: 5 };
+const WIDTH: Partial<Record<Entity, number>> = { client: 4, manifest: 5, sendout: 5, invoice: 5, histo: 4, job: 5, purchase: 5, gnr: 5 };
 
 /**
  * Atomically increment the per-lab counter for an entity and return the next

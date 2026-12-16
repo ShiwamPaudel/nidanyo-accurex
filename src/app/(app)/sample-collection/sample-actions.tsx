@@ -61,7 +61,6 @@ export function SampleRowActions({ sampleId, status, labelMode = "browser" }: { 
         open={rejectOpen}
         onClose={() => setRejectOpen(false)}
         title="Reject sample"
-        description="Record why this sample cannot be processed."
         size="sm"
         footer={
           <>

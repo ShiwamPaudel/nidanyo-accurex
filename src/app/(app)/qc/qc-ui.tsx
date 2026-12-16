@@ -33,7 +33,7 @@ export function EnterQcButton({ materials }: { materials: Mat[] }) {
       <Button onClick={() => setOpen(true)} disabled={materials.length === 0}><ClipboardPen className="size-4" /> Enter today&apos;s QC</Button>
       <Modal open={open} onClose={() => setOpen(false)} title="Enter today's control values" size="md"
         footer={<><Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button><Button onClick={submit} loading={pending}>Evaluate &amp; save</Button></>}>
-        <p className="mb-3 text-sm text-muted-foreground">Each value is checked against its mean and SD and the Westgard rules. Leave a level blank if it was not run.</p>
+        <p className="mb-3 text-sm text-muted-foreground">Leave a level blank if it was not run.</p>
         <div className="max-h-[55vh] space-y-2 overflow-y-auto pr-1">
           {materials.map((m) => {
             const v = vals[m.id];
@@ -108,15 +108,15 @@ export function MaterialButton({ material, analyzers, tests }: { material?: Mate
         footer={<><Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button><Button onClick={submit} loading={pending}>Save</Button></>}>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Analyte" required><Input value={f.analyte} onChange={(e) => set("analyte", e.target.value)} placeholder="Glucose" /></Field>
-          <Field label="Patient test held on failure" hint="Results of this test are held when QC fails">
+          <Field label="Patient test held on failure" hint="Optional">
             <Select value={f.testId ?? ""} onChange={(e) => set("testId", e.target.value || null)}>
-              <option value="">— none —</option>
+              <option value="">None</option>
               {tests.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
             </Select>
           </Field>
-          <Field label="Analyzer">
+          <Field label="Machine">
             <Select value={f.analyzerId ?? ""} onChange={(e) => set("analyzerId", e.target.value || null)}>
-              <option value="">— manual —</option>
+              <option value="">None</option>
               {analyzers.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
             </Select>
           </Field>

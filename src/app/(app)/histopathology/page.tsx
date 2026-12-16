@@ -34,7 +34,7 @@ export default async function HistoPage({ searchParams }: { searchParams: Promis
 
   return (
     <>
-      <PageHeader title="Histopathology" description="Biopsies and cytology tracked from receipt through grossing, processing and slides to sign-out" />
+      <PageHeader title="Histopathology" />
       <div className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
         {HISTO_STAGES.map((s, i) => (
           <Link key={s} href={`/histopathology?stage=${s}`} className={cn("rounded-xl border bg-card p-3 shadow-card transition hover:border-brand-300", stage === s ? "border-brand-600" : "border-border")}>
@@ -49,7 +49,7 @@ export default async function HistoPage({ searchParams }: { searchParams: Promis
             <FilterTabs param="stage" options={[{ value: "open", label: "In progress" }, { value: "reporting", label: "Reporting" }, { value: "signed_out", label: "Signed out" }, { value: "all", label: "All" }]} />
           </div>
           {rows.length === 0 ? (
-            <EmptyState icon={Microscope} title="No cases here" description="A case opens automatically when a histopathology test is billed." />
+            <EmptyState icon={Microscope} title="No cases here" description="A case opens when a histopathology test is billed." />
           ) : (
             <TableWrap>
               <Table>
@@ -74,7 +74,7 @@ export default async function HistoPage({ searchParams }: { searchParams: Promis
         <Card>
           <CardHeader className="flex-row items-center justify-between"><CardTitle className="flex items-center gap-2"><FileText className="size-4" /> Report templates</CardTitle>{canEdit && <TemplateButton />}</CardHeader>
           <CardContent className="space-y-1.5">
-            {templates.length === 0 && <p className="text-sm text-muted-foreground">Save standard gross / microscopy / diagnosis text for common specimens.</p>}
+            {templates.length === 0 && <p className="text-sm text-muted-foreground">No templates yet.</p>}
             {templates.map((t) => (
               <div key={t.id} className="flex items-start justify-between gap-2 border-b border-border/60 pb-1.5 text-sm last:border-0">
                 <div><p className={cn("font-medium", !t.isActive && "text-muted-foreground line-through")}>{t.name}</p><p className="line-clamp-2 text-xs text-muted-foreground">{t.diagnosis}</p></div>

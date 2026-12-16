@@ -24,7 +24,7 @@ A small program that runs on the lab PC the analyzers and label printers are cab
 1. Install **Node.js 18 LTS or newer** from nodejs.org.
 2. Copy this `bridge` folder to `C:\nidanyo-bridge`.
 3. For serial (COM port) analyzers only, open a terminal in that folder and run `npm install serialport`.
-4. In Nidanyo LIS, go to **Analyzers & Interface → Register bridge** and copy the key. It is shown only once.
+4. In Nidanyo LIS, sign in as Super Admin, go to **Interfacing → Register bridge** and copy the key. It is shown only once.
 5. Copy `config.example.json` to `config.json`. Set `server` to the LIS address and `key` to the bridge key.
 6. Test it: `node src/index.js`. The bridge shows as **online** in the LIS within 30 seconds.
 7. Install it as a service so it starts with Windows, using [NSSM](https://nssm.cc):
@@ -72,7 +72,7 @@ Add printers to `config.json`:
 
 - **USB printer:** install its Windows driver, share it (*Printer properties → Sharing*), and use the share name.
 - **Network printer:** use its IP address on port 9100.
-- **In the LIS:** go to *Settings → Labels* and choose *Direct (Nidanyo Bridge)*, the printer language (ZPL for Zebra; TSPL for TSC, Xprinter or Gprinter) and the printer name.
+- **In the LIS:** signed in as Super Admin, go to *Settings → Labels & Printing* and choose *Direct (Nidanyo Bridge)*, the printer language (ZPL for Zebra; TSPL for TSC, Xprinter or Gprinter) and the printer name.
 
 `allowedOrigins` lists the web addresses allowed to print through this PC. The LIS server address is always allowed.
 

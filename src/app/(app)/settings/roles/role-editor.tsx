@@ -45,7 +45,7 @@ export function RoleEditor({ role }: { role: { id: string; name: string; key: st
         </div>
 
         {role.isAdmin ? (
-          <p className="rounded-lg bg-surface p-3 text-sm text-muted-foreground">Administrator roles always have access to every module and cannot be limited.</p>
+          <p className="rounded-lg bg-surface p-3 text-sm text-muted-foreground">Has access to everything.</p>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {PERMISSION_GROUPS.map((group) => (

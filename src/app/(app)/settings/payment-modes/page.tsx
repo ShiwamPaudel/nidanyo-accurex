@@ -16,7 +16,7 @@ export default async function PaymentModesPage() {
   return (
     <>
       <div className="mb-4 flex items-center justify-between">
-        <p className="text-sm text-muted-foreground">Payment methods available when receiving payments.</p>
+        <p className="text-sm text-muted-foreground">Ways patients can pay.</p>
         <NewModeButton />
       </div>
       <TableWrap>

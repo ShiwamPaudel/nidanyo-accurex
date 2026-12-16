@@ -16,9 +16,8 @@ export default async function AuditPage() {
 
   return (
     <>
-      <p className="mb-4 text-sm text-muted-foreground">A record of sensitive actions across the system, for accountability.</p>
       {rows.length === 0 ? (
-        <EmptyState title="No audit entries" description="Sensitive actions will be recorded here." />
+        <EmptyState title="No audit entries" description="Actions will be listed here." />
       ) : (
         <TableWrap>
           <Table>

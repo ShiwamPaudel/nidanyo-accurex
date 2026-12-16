@@ -62,7 +62,7 @@ export async function sendTestPush(input: { endpoint: string; testId: string }):
   return run(async () => {
     const user = await getCurrentUser();
     if (!user) return fail(EXPIRED);
-    if (!vapidPublicKey()) return fail("Notifications are not set up on the server yet.");
+    if (!vapidPublicKey()) return fail("Notifications are not available yet.");
     const limit = await rateLimit(`push-test:${user.id}`, 10, 60);
     if (!limit.ok) return fail(`Too many tests. Try again in ${limit.retryAfter} seconds.`);
     const device = (await db.select().from(pushSubscriptions).where(and(eq(pushSubscriptions.endpoint, input.endpoint), eq(pushSubscriptions.userId, user.id)))).at(0);
@@ -76,7 +76,7 @@ export async function sendTestPush(input: { endpoint: string; testId: string }):
       id: input.testId.slice(0, 64),
     });
     if (outcome === "gone") return fail("This device's registration has expired. Turn notifications off and on again.");
-    if (outcome === "failed") return fail("The notification service refused the message. Turn notifications off and on again; if it keeps failing, tell your administrator.");
+    if (outcome === "failed") return fail("The test could not be sent. Turn notifications off and on again.");
     return ok(undefined);
   });
 }

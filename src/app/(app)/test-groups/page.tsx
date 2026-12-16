@@ -36,7 +36,7 @@ export default async function TestGroupsPage({ searchParams }: { searchParams: P
 
   return (
     <>
-      <PageHeader title="Profiles & Packages" description="Profiles bundle tests (CBC, LFT); health packages bundle whole profiles and extra tests at one price." actions={canManage && <NewGroupButton departments={deptOpts} tests={testOpts} profiles={profileOpts} />} />
+      <PageHeader title="Profiles & Packages" actions={canManage && <NewGroupButton departments={deptOpts} tests={testOpts} profiles={profileOpts} />} />
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <SearchBar placeholder="Search profile or package…" />
         <FilterTabs param="kind" options={[{ value: "all", label: "All" }, { value: "profile", label: "Profiles" }, { value: "package", label: "Packages" }]} />

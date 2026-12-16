@@ -44,7 +44,6 @@ export default async function QcPage({ searchParams }: { searchParams: Promise<{
     <>
       <PageHeader
         title="Quality Control"
-        description="Daily controls on every analyzer, checked against Westgard rules — a failed run holds that analyte's patient results"
         actions={
           <div className="flex flex-wrap gap-2">
             <Link href={`/print/qc?month=${y}-${String(m).padStart(2, "0")}`} target="_blank" className={buttonVariants({ variant: "outline" })}><Printer className="size-4" /> Monthly QC report</Link>
@@ -56,12 +55,12 @@ export default async function QcPage({ searchParams }: { searchParams: Promise<{
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Controls run today" value={`${stats.doneToday} / ${stats.total}`} sub="control levels" icon={FlaskConical} tone="brand" />
         <StatCard label="Accepted today" value={grid.reduce((s, g) => s + g.levels.filter((l) => l.run?.status === "accepted").length, 0)} sub="all rules pass" icon={CheckCircle2} tone="info" />
-        <StatCard label="Warnings today" value={grid.reduce((s, g) => s + g.levels.filter((l) => l.run?.status === "warning").length, 0)} sub="1-2s — review, results not held" icon={TriangleAlert} tone="warning" />
-        <StatCard label="Analytes on hold" value={stats.heldAnalytes.length} sub={stats.heldAnalytes.length ? stats.heldAnalytes.join(", ") : "none — all released"} icon={OctagonX} tone="danger" />
+        <StatCard label="Warnings today" value={grid.reduce((s, g) => s + g.levels.filter((l) => l.run?.status === "warning").length, 0)} sub="review needed" icon={TriangleAlert} tone="warning" />
+        <StatCard label="Analytes on hold" value={stats.heldAnalytes.length} sub={stats.heldAnalytes.length ? stats.heldAnalytes.join(", ") : "none"} icon={OctagonX} tone="danger" />
       </div>
 
       {active.length === 0 ? (
-        <EmptyState icon={ShieldCheck} title="No control materials yet" description="Add the control lots you run (analyte, level, mean and SD) to start daily QC." />
+        <EmptyState icon={ShieldCheck} title="No control materials yet" description="Add a control lot to start daily QC." />
       ) : (
         <div className="grid gap-6 xl:grid-cols-[2.3fr_1fr]">
           <div className="space-y-6">
@@ -89,7 +88,7 @@ export default async function QcPage({ searchParams }: { searchParams: Promise<{
 
             <TableWrap>
               <Table>
-                <THead><TR><TH>Analyte</TH><TH>Analyzer</TH><TH>Level 1</TH><TH>Level 2</TH><TH>Level 3</TH><TH>Rule check</TH><TH>Today&apos;s run</TH></TR></THead>
+                <THead><TR><TH>Analyte</TH><TH>Machine</TH><TH>Level 1</TH><TH>Level 2</TH><TH>Level 3</TH><TH>Rule check</TH><TH>Today&apos;s run</TH></TR></THead>
                 <TBody>
                   {grid.map((g) => {
                     const lv = (n: number) => g.levels.find((l) => l.material.level === n);

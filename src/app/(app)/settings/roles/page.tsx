@@ -17,7 +17,7 @@ export default async function RolesPage() {
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-muted-foreground">Define what each role can access. Changes apply to all users with that role.</p>
+      <p className="text-sm text-muted-foreground">What each role can use.</p>
       {roleRows
         .filter((r) => r.key !== "super_admin")
         .map((r) => (

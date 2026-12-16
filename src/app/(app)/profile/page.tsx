@@ -10,7 +10,7 @@ export default async function ProfilePage() {
   const user = await requireUser();
   return (
     <div className="mx-auto max-w-xl">
-      <PageHeader title="Profile" description="Your account, and what this device is allowed to do." />
+      <PageHeader title="Profile" />
       <ProfileView
         user={{ name: user.name, email: user.email, roleName: user.roleName }}
         vapidKey={vapidPublicKey()}

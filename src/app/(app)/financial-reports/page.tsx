@@ -37,7 +37,7 @@ export default async function FinancialReportsPage({ searchParams }: { searchPar
     <>
       <PageHeader
         title="Financial Reports"
-        description={`End-of-day & revenue summary · ${rangeLabel}`}
+        description={rangeLabel}
         actions={canExport && (
           <>
             <a href={excelUrl} className={buttonVariants({ variant: "outline" })}><Download className="size-4" /> Export Excel</a>

@@ -13,7 +13,6 @@ export default async function DoctorsPage() {
   return (
     <MastersManager
       kind="doctor"
-      hint="Maintain referring doctors so reception can pick them on each visit."
       items={rows.map((r) => ({ id: r.id, name: r.name, isActive: r.isActive, qualification: r.qualification, clinic: r.clinic, phone: r.phone, commissionPercent: r.commissionPercent }))}
     />
   );

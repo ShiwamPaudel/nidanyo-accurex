@@ -57,7 +57,7 @@ export default async function HistoCasePage({ params }: { params: Promise<{ id: 
           <Card>
             <CardHeader className="flex-row items-center justify-between"><CardTitle>Report</CardTitle><Badge tone={approved ? "success" : data.entryStatus === "submitted" ? "warning" : "neutral"}>{approved ? "Signed out" : data.entryStatus === "submitted" ? "Awaiting sign-out" : reported.length ? "Draft" : "Not started"}</Badge></CardHeader>
             <CardContent className="space-y-3 text-sm">
-              {reported.length === 0 && <p className="text-muted-foreground">No report written yet. Use “Write report” — templates fill the gross, microscopy and diagnosis.</p>}
+              {reported.length === 0 && <p className="text-muted-foreground">No report written yet.</p>}
               {reported.map((v) => (
                 <div key={v.id}>
                   <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{v.label}</p>

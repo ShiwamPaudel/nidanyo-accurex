@@ -1,6 +1,6 @@
 # Deployment
 
-Push to `main` on GitHub → Vercel builds and deploys. **Vercel is not connected yet (7 Dec 2026).**
+Push to `main` on GitHub → Vercel builds and deploys. The site is live.
 
 ## First-time setup on Vercel
 
@@ -9,7 +9,7 @@ Push to `main` on GitHub → Vercel builds and deploys. **Vercel is not connecte
 3. **Environment variables**, copied from `.env.local`: the six in the table below. Not the `SEED_*` ones.
 4. **Deploy.**
 5. **Storage → Create → Blob.** Access **Private**, region **Mumbai (bom1)**: neither can be changed later. Connect it to the project, then **redeploy**. New uploads go to Blob; earlier files keep working.
-6. **Settings → Domains:** add `nidanyo-accurex.infobytesnepal.com` (temporary, until Accurex's own domain is ready). At infobytesnepal.com's DNS add the CNAME record Vercel shows (name `nidanyo-accurex`).
+6. **Settings → Domains:** add `lab.accurexdiagnostic.com.np`. At that domain's DNS add the CNAME record Vercel shows (name `lab`).
 7. **Check:** sign in, upload the logo, attach one report image, open a QR link on a phone, turn on notifications.
 
 ## Environment variables
@@ -25,14 +25,15 @@ Push to `main` on GitHub → Vercel builds and deploys. **Vercel is not connecte
 | `BLOB_STORE_ID` / `BLOB_READ_WRITE_TOKEN` | automatic | Set by Vercel when Blob is connected |
 | `SMS_PROVIDER`, `EMAIL_PROVIDER` + their keys | no | Unset = channel off |
 | `SEED_*` | first setup only | Read once by `db:bootstrap` |
+| `SUPER_ADMIN_EMAIL`, `SUPER_ADMIN_PASSWORD` | this PC only | Read by `npm run db:super-admin`, which creates the Infobytes login or resets its password |
 
 `STORAGE_PROVIDER` no longer exists. It only meant "keep uploads in Turso"; storage is now chosen automatically.
 
 ## Address
 
-**Now: `https://nidanyo-accurex.infobytesnepal.com`, temporary.** When Accurex's domain is ready: add it in Vercel, change `NEXT_PUBLIC_APP_URL` there and in `.env.local`, redeploy, and **keep the temporary address working**, because reports printed before then carry it in their QR codes. Staff will need to sign in, install the app and turn on notifications again.
+**`https://lab.accurexdiagnostic.com.np`** (since 15 Dec 2026). `NEXT_PUBLIC_APP_URL` must match it in Vercel and in `.env.local`.
 
-For the final address, `lab.accurexdiagnostic.com.np`: `lab.` was recommended over `nidanyo.`: short, it says what it is, and patients see it on QR codes. **Decide before going live:** printed QR codes keep the address they were printed with. If it changes later, keep the old one redirecting. Settings → Lab profile has a "short link base URL" that can override the address used in links.
+Printed QR codes keep the address they were printed with, so if it ever changes, keep the old one redirecting. Staff then sign in, install the app and turn on notifications again, and each bridge PC needs the new `server` in its `config.json`. Super Admin can override the address used in report links in Settings → Lab Profile.
 
 ## Ordinary release
 

@@ -21,18 +21,18 @@ export default async function ReportAssetsPage() {
       <Card>
         <CardHeader>
           <CardTitle>Report letterhead</CardTitle>
-          <p className="text-sm text-muted-foreground">These images are placed exactly as uploaded at the top and bottom of every A4 report. Use full-width images (recommended width ~1000px).</p>
+          <p className="text-sm text-muted-foreground">Printed full width on every A4 report. Use images about 1000 px wide.</p>
         </CardHeader>
         <CardContent className="grid gap-6 sm:grid-cols-2">
-          <AssetUploader kind="report_header" label="Report header" currentUrl={header?.url} currentId={header?.id} hint="Appears at the top of reports" />
-          <AssetUploader kind="report_footer" label="Report footer" currentUrl={footer?.url} currentId={footer?.id} hint="Appears at the bottom of reports" />
+          <AssetUploader kind="report_header" label="Report header" currentUrl={header?.url} currentId={header?.id} />
+          <AssetUploader kind="report_footer" label="Report footer" currentUrl={footer?.url} currentId={footer?.id} />
         </CardContent>
       </Card>
 
       <Card>
         <CardHeader>
           <CardTitle>Bill letterhead (optional)</CardTitle>
-          <p className="text-sm text-muted-foreground">If set, these are used on printed bills. Otherwise the report letterhead is used.</p>
+          <p className="text-sm text-muted-foreground">Leave empty to use the report letterhead.</p>
         </CardHeader>
         <CardContent className="grid gap-6 sm:grid-cols-2">
           <AssetUploader kind="bill_header" label="Bill header" currentUrl={billHeader?.url} currentId={billHeader?.id} />

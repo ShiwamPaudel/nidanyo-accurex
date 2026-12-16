@@ -16,7 +16,7 @@ type Key = keyof typeof REPORT_TEXT_LIMITS;
 const FIELDS: { key: Key; label: string; hint: string; placeholder: string; rows: number }[] = [
   { key: "textTop", label: "Top of every page", hint: "Under the letterhead", placeholder: "e.g. NPHL registered laboratory", rows: 2 },
   { key: "textBottom", label: "Bottom of every page", hint: "Above the footer", placeholder: "e.g. This report is not valid for medico-legal purposes.", rows: 2 },
-  { key: "textAfterSignature", label: "After the signatures", hint: "Follows the signatures, on every page or at the end", placeholder: "e.g. Electronically verified. No physical signature required.", rows: 2 },
+  { key: "textAfterSignature", label: "After the signatures", hint: "Below the signatures", placeholder: "e.g. Electronically verified. No physical signature required.", rows: 2 },
   { key: "textEnd", label: "End of the report", hint: "Once, after the last result", placeholder: "e.g. Results relate only to the sample received. Please consult your doctor.", rows: 4 },
 ];
 
@@ -68,7 +68,7 @@ export function ReportTextForm({
       <Card>
         <CardHeader>
           <CardTitle>Text on reports</CardTitle>
-          <p className="text-sm text-muted-foreground">Printed on every report and on the patient&rsquo;s online copy. Leave a box empty to print nothing there.</p>
+          <p className="text-sm text-muted-foreground">Printed on every report. Empty boxes print nothing.</p>
         </CardHeader>
         <CardContent>
           <form onSubmit={submit} className="space-y-4">

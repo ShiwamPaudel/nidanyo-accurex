@@ -27,7 +27,6 @@ export default async function ClientsPage() {
     <>
       <PageHeader
         title="Client Accounts"
-        description="Hospitals, clinics and collection centres that send samples on credit"
         actions={
           canManage && (
             <>
@@ -46,7 +45,7 @@ export default async function ClientsPage() {
       </div>
 
       {rows.length === 0 ? (
-        <EmptyState icon={Building2} title="No client accounts yet" description="Add the hospitals, clinics and collection centres that send you samples." action={canManage ? <ClientFormButton /> : undefined} />
+        <EmptyState icon={Building2} title="No client accounts yet" description="Add the hospitals and clinics that send you samples." action={canManage ? <ClientFormButton /> : undefined} />
       ) : (
         <TableWrap>
           <Table>

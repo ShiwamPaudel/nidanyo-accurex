@@ -35,7 +35,6 @@ export default async function SendoutsPage({ searchParams }: { searchParams: Pro
     <>
       <PageHeader
         title="Send-outs"
-        description="Tests referred to partner reference labs — tracked from dispatch until the result is back"
         actions={canManage && <NewSendoutButton partners={partners.filter((p) => p.isActive).map((p) => ({ id: p.id, name: p.name, turnaroundDays: p.turnaroundDays }))} />}
       />
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

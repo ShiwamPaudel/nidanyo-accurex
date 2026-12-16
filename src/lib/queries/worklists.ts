@@ -122,6 +122,8 @@ export async function listAnalyzers(labId: string, departmentId?: string) {
       name: analyzers.name,
       departmentId: analyzers.departmentId,
       protocol: analyzers.protocol,
+      bridgeId: analyzers.bridgeId,
+      direction: analyzers.direction,
       connection: analyzers.connection,
       lastResultAt: analyzers.lastResultAt,
       notes: analyzers.notes,

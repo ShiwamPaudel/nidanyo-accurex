@@ -40,3 +40,26 @@ export async function authorize(perm: PermissionKey): Promise<SessionUser> {
   }
   return user;
 }
+
+/**
+ * The software provider (Infobytes Nepal) signs in as super_admin. Interfacing,
+ * connection keys and message-provider setup are theirs alone: lab staff,
+ * Lab Admin included, never see those screens.
+ */
+export function isProvider(user: Pick<SessionUser, "roleKey"> | null): boolean {
+  return user?.roleKey === "super_admin";
+}
+
+export async function requireProvider(): Promise<SessionUser> {
+  const user = await requireUser();
+  if (!isProvider(user)) redirect("/no-access");
+  return user;
+}
+
+/** requireProvider for server actions. */
+export async function authorizeProvider(): Promise<SessionUser> {
+  const user = await getCurrentUser();
+  if (!user) throw new Error("Your session has expired. Please sign in again.");
+  if (!isProvider(user)) throw new Error("You do not have permission to perform this action.");
+  return user;
+}

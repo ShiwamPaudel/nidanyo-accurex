@@ -97,8 +97,8 @@ export function SignaturePicker({ signatories }: { signatories: ApprovalSignator
       <CardContent>
         {signatories.length === 0 ? (
           <EmptyState
-            title="No signatures configured"
-            description="An administrator must add signature blocks under Settings → Report Signatures before results can be approved."
+            title="No signatures added"
+            description="Add one in Settings → Report Signatures first."
           />
         ) : (
           <>
@@ -285,7 +285,7 @@ export function ApprovalActions({ visitId, dueRemaining }: { visitId: string; du
         open={backOpen}
         onClose={() => setBackOpen(false)}
         title="Send back for correction"
-        description="The technician will be asked to correct and resubmit."
+        description="The technician is asked to correct it."
         size="sm"
         footer={
           <>

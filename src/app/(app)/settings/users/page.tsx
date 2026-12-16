@@ -1,5 +1,5 @@
 import { eq, asc } from "drizzle-orm";
-import { requirePermission } from "@/lib/auth/guard";
+import { requirePermission, isProvider } from "@/lib/auth/guard";
 import { PERMISSIONS } from "@/lib/rbac/permissions";
 import { db } from "@/db/client";
 import { users, roles } from "@/db/schema";
@@ -14,12 +14,14 @@ export const metadata = { title: "Users" };
 
 export default async function UsersPage() {
   const me = await requirePermission(PERMISSIONS.USERS_MANAGE);
-  const [userRows, roleRows] = await Promise.all([
+  const provider = isProvider(me);
+  const [allUsers, roleRows] = await Promise.all([
     db.select().from(users).where(eq(users.labId, me.labId)).orderBy(asc(users.name)),
     db.select().from(roles).orderBy(asc(roles.name)),
   ]);
+  const userRows = provider ? allUsers : allUsers.filter((u) => u.roleKey !== "super_admin");
   const roleById = new Map(roleRows.map((r) => [r.id, r.name]));
-  const roleOpts = roleRows.filter((r) => r.key !== "super_admin").map((r) => ({ id: r.id, name: r.name }));
+  const roleOpts = roleRows.filter((r) => provider || r.key !== "super_admin").map((r) => ({ id: r.id, name: r.name }));
 
   return (
     <>

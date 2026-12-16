@@ -10,7 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { updateLabProfile } from "@/lib/actions/settings-actions";
 import type { LabProfileInput } from "@/lib/validators/settings";
 
-export function LabProfileForm({ initial }: { initial: LabProfileInput }) {
+export function LabProfileForm({ initial, isProvider }: { initial: LabProfileInput; isProvider: boolean }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [form, setForm] = useState<LabProfileInput>(initial);
@@ -47,9 +47,9 @@ export function LabProfileForm({ initial }: { initial: LabProfileInput }) {
 
       <div className="space-y-6">
         <Card>
-          <CardHeader><CardTitle>Display preferences</CardTitle></CardHeader>
+          <CardHeader><CardTitle>Calendar</CardTitle></CardHeader>
           <CardContent className="space-y-4">
-            <Field label="Calendar" hint="Applies system-wide, to every user — dates shown across the app, bills and reports">
+            <Field label="Dates shown in">
               <Select value={form.calendarSystem} onChange={(e) => set("calendarSystem", e.target.value as "AD" | "BS")}>
                 <option value="AD">English (AD / Gregorian)</option>
                 <option value="BS">Nepali (BS / Bikram Sambat)</option>
@@ -59,7 +59,7 @@ export function LabProfileForm({ initial }: { initial: LabProfileInput }) {
         </Card>
 
         <Card>
-          <CardHeader><CardTitle>Billing preferences</CardTitle></CardHeader>
+          <CardHeader><CardTitle>Billing</CardTitle></CardHeader>
           <CardContent className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Currency"><Input value={form.currency} onChange={(e) => set("currency", e.target.value)} /></Field>
@@ -75,31 +75,25 @@ export function LabProfileForm({ initial }: { initial: LabProfileInput }) {
         </Card>
 
         <Card>
-          <CardHeader><CardTitle>Report & link settings</CardTitle></CardHeader>
+          <CardHeader><CardTitle>Reports</CardTitle></CardHeader>
           <CardContent className="space-y-4">
-            <Field label="Public link base URL" hint="Used for QR codes & report links on bills">
+            {isProvider && <Field label="Web address for report links" hint="Leave empty to use this site">
               <Input value={form.shortLinkBaseUrl ?? ""} onChange={(e) => set("shortLinkBaseUrl", e.target.value)} placeholder="https://reports.yourlab.com" />
-            </Field>
+            </Field>}
             <p className="text-xs text-muted-foreground">
-              Minimum blank space kept on <span className="font-medium">every</span> printed page. When you print on a
-              pre-printed letter pad (header/footer turned off at print time), set the top margin to the height of your
-              pad&apos;s printed letterhead so nothing overprints it.
+              Blank space on every printed page. For a pre-printed letter pad, match its header and footer heights.
             </p>
             <div className="grid gap-4 sm:grid-cols-3">
-              <Field label="Top margin (mm)" hint="Height of your letter pad's header"><Input type="number" min={0} max={80} value={form.reportMarginTopMm} onChange={(e) => set("reportMarginTopMm", Number(e.target.value))} /></Field>
-              <Field label="Bottom (mm)" hint="Height of your letter pad's footer"><Input type="number" min={0} max={80} value={form.reportMarginBottomMm} onChange={(e) => set("reportMarginBottomMm", Number(e.target.value))} /></Field>
+              <Field label="Top margin (mm)"><Input type="number" min={0} max={80} value={form.reportMarginTopMm} onChange={(e) => set("reportMarginTopMm", Number(e.target.value))} /></Field>
+              <Field label="Bottom (mm)"><Input type="number" min={0} max={80} value={form.reportMarginBottomMm} onChange={(e) => set("reportMarginBottomMm", Number(e.target.value))} /></Field>
               <Field label="Side (mm)"><Input type="number" min={0} max={40} value={form.reportMarginXMm} onChange={(e) => set("reportMarginXMm", Number(e.target.value))} /></Field>
             </div>
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={form.requirePhoneVerification} onChange={(e) => set("requirePhoneVerification", e.target.checked)} className="size-4 rounded border-border accent-[#075323]" />
-              Ask patients to verify their phone before viewing public reports
-            </label>
             <label className="flex items-start gap-2 text-sm">
               <input type="checkbox" checked={form.restrictDuePrint} onChange={(e) => set("restrictDuePrint", e.target.checked)} className="mt-0.5 size-4 rounded border-border accent-[#075323]" />
               <span>
                 Block report printing when a bill has an outstanding due
                 <span className="mt-0.5 block text-xs text-muted-foreground">
-                  Only admins can print reports for visits that still have dues. Other staff can print once the bill is fully paid.
+                  Only admins can print these reports.
                 </span>
               </span>
             </label>

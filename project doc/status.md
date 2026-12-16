@@ -1,22 +1,23 @@
 # Status
 
-Last updated: **7 Dec 2026**
+Last updated: **15 Dec 2026**
 
 ## Where things stand
 
 | | State |
 |---|---|
-| Code | `main` pushed to `origin` (github.com/ShiwamPaudel/nidanyo-accurex), latest `57c34b0`. **Uncommitted on this PC:** Nidanyo droplet back on the login page and loading screen |
-| Database | New Turso database for Accurex (Mumbai). All 19 migrations (0000–0018) applied, basics loaded, **no tests and no patients yet** |
+| Code | `main` pushed to `origin` (github.com/ShiwamPaudel/nidanyo-accurex), latest `5e7da65`. **Uncommitted on this PC:** inventory rebuild, GNR, Super Admin gate, text clean-up (see `memory.md`, 15 Dec) |
+| Database | New Turso database for Accurex (Mumbai). All 20 migrations (0000–0019) applied. Demo entries deleted 15 Dec 2026 and numbering reset to 1; **no tests and no patients yet**. Backup from just before: `backups/accurex-before-demo-cleanup-2026-12-15.db` (this PC only) |
 | Admin login | `admin@accurexdiagnostic.com.np`, display name `adminaccurex`. Sign-in is by **email**. Password is in `.env.local` only |
-| Vercel | **Not set up yet.** The user is doing this. Steps in `deployment.md` |
-| Address | `https://nidanyo-accurex.infobytesnepal.com` for now (set in `.env.local`, DNS not added yet). Accurex's own domain is pending |
+| Super Admin login | Infobytes only. **Create it with `npm run db:super-admin` after the uncommitted version is live**: the older version would list it in Settings → Users. ID and password are in `.env.local` |
+| Vercel | Live |
+| Address | `https://lab.accurexdiagnostic.com.np`, answering since 15 Dec 2026. The earlier temporary address returns 404 |
 | File storage | Goes to Turso until a private Vercel Blob store is connected, then to Blob automatically |
 | SMS / email | Off. No provider configured |
 
 ## Waiting on the user
 
-1. Deploy on Vercel, connect a **private** Blob store, add the subdomain (`deployment.md`).
+1. Check `NEXT_PUBLIC_APP_URL` in Vercel is `https://lab.accurexdiagnostic.com.np` and redeploy if it was changed. Connect a **private** Blob store if not done.
 2. Fill in the lab: logo and letterhead, departments, tests with prices and ranges, profiles, report signatures, staff accounts. The app can't bill until tests exist.
 3. After deploying: check one image upload end to end. Blob could not be tested before it was connected.
 
@@ -34,6 +35,8 @@ Last updated: **7 Dec 2026**
 
 ## Known issues, left as they are
 
+- **"Ask patients to verify their phone" never did anything.** The setting was saved but no page read it, so it was taken off Lab Profile. The column `require_phone_verification` remains.
+- **No change-password screen.** Passwords are changed in Settings → Users.
 - The report footer sits right under the content on a short last page, not at the bottom of the sheet.
 - **"Page X of Y" doesn't appear on staff report prints.** `paged.js` fails because its target is `display:none`; the plain layout prints instead, correctly. Happens with or without images. Forcing it on gave a blank last page and a cut footer.
 - **Commits `354e50d` and `464c74c` still show Claude as co-author.** Removing that needs a force-push; not requested.

@@ -65,7 +65,7 @@ export function DispatchActions({
         <Send className="size-4" /> Dispatch
       </Button>
 
-      <Modal open={open} onClose={() => setOpen(false)} title="Mark report as dispatched" description="Record how the report was delivered to the patient." size="sm">
+      <Modal open={open} onClose={() => setOpen(false)} title="Mark report as dispatched" size="sm">
         <div className="grid grid-cols-2 gap-2">
           <DispatchBtn icon={Printer} label="Printed" onClick={() => mark("printed")} disabled={pending} />
           <DispatchBtn icon={UserCheck} label="Collected" onClick={() => mark("collected")} disabled={pending} />

@@ -128,10 +128,10 @@ export function PatientForm({
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Phone" htmlFor="phone" error={errors.phone} hint="Used for report SMS notifications">
+              <Field label="Phone" htmlFor="phone" error={errors.phone} hint="For report messages">
                 <Input id="phone" value={form.phone ?? ""} onChange={(e) => set("phone", e.target.value)} placeholder="98XXXXXXXX" inputMode="tel" />
               </Field>
-              <Field label="Date of birth" htmlFor="dob" hint="Optional — used if age not given">
+              <Field label="Date of birth" htmlFor="dob" hint="Optional">
                 <Input id="dob" type="date" value={form.dob ?? ""} onChange={(e) => set("dob", e.target.value)} />
               </Field>
             </div>

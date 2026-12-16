@@ -101,7 +101,7 @@ function JobModal({ collectors, initial, onClose }: { collectors: Collector[]; i
       open
       onClose={onClose}
       title={initial ? "Re-assign / re-schedule" : "Assign a home collection"}
-      description={initial ? "Change the collector, time or address. The collector's phone updates on its next refresh." : "Pick a visit that is billed and waiting for collection."}
+      description={initial ? "Change the collector, time or address." : "Pick a visit that is billed and waiting for collection."}
       size="lg"
       footer={<><Button variant="outline" onClick={onClose} disabled={pending}>Cancel</Button><Button onClick={submit} loading={pending}>{initial ? "Save" : "Assign"}</Button></>}
     >
@@ -175,7 +175,7 @@ export function CancelJobButton({ jobId }: { jobId: string }) {
         }
       >
         <Field label="Reason" required><Textarea value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Patient will come to the lab / not reachable…" autoFocus /></Field>
-        <p className="mt-2 text-xs text-muted-foreground">The visit and bill stay as they are; the tubes go back to the normal collection queue.</p>
+        <p className="mt-2 text-xs text-muted-foreground">The visit and bill do not change. Tubes return to Sample Collection.</p>
       </Modal>
     </>
   );

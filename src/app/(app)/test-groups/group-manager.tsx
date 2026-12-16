@@ -96,7 +96,7 @@ function GroupFormModal({ departments, tests, profiles, initial, onClose }: { de
   }
 
   return (
-    <Modal open onClose={onClose} title={`${form.id ? "Edit" : "Add"} ${noun}`} description={isPackage ? "A health package bundles whole profiles and extra tests at one price. On the report each profile keeps its own heading." : "Bundle tests into a profile with its own pricing."} size="lg"
+    <Modal open onClose={onClose} title={`${form.id ? "Edit" : "Add"} ${noun}`} description={isPackage ? "Profiles and extra tests at one price." : "A set of tests with its own price."} size="lg"
       footer={<><Button variant="outline" onClick={onClose} disabled={pending}>Cancel</Button><Button onClick={submit} loading={pending}>Save {noun}</Button></>}>
       <div className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-2">
@@ -139,7 +139,7 @@ function GroupFormModal({ departments, tests, profiles, initial, onClose }: { de
           {form.testIds.length > 0 && (
             <div className="mb-3 rounded-lg border border-border">
               <p className="border-b border-border px-2 py-1 text-xs text-muted-foreground">
-                Print order — tests appear on the report in this order
+                Order on the report
               </p>
               <div className="scroll-thin max-h-44 overflow-y-auto">
                 {form.testIds.map((id, i) => {

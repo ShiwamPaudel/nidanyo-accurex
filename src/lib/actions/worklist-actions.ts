@@ -2,7 +2,6 @@
 
 import { revalidatePath } from "next/cache";
 import { and, eq, inArray } from "drizzle-orm";
-import { z } from "zod";
 import { db } from "@/db/client";
 import { analyzers, analyzerTestMaps, resultEntries, samples, tests, testParameters } from "@/db/schema";
 import { authorize } from "@/lib/auth/guard";
@@ -17,8 +16,8 @@ export async function sendToAnalyzer(input: { departmentId: string; analyzerId: 
   return run(async () => {
     const user = await authorize(PERMISSIONS.ANALYZER_MANAGE);
     const an = (await db.select().from(analyzers).where(and(eq(analyzers.id, input.analyzerId), eq(analyzers.labId, user.labId)))).at(0);
-    if (!an) return fail("Analyzer not found.");
-    if (an.connection === "offline") return fail(`${an.name} is offline. Reconnect it or print the worklist for manual entry.`);
+    if (!an) return fail("Machine not found.");
+    if (an.connection === "offline") return fail(`${an.name} is offline. Print the worklist and enter results by hand.`);
     const wl = await getWorklist(user.labId, input.departmentId);
     const ids = wl.filter((w) => w.status === "queued").flatMap((w) => w.entryIds);
     if (ids.length === 0) return fail("Nothing queued on this bench.");
@@ -34,7 +33,7 @@ export async function sendToAnalyzer(input: { departmentId: string; analyzerId: 
     revalidatePath("/worklists");
     const n = `${ids.length} test${ids.length === 1 ? "" : "s"}`;
     if (!viaBridge) return ok({ n: ids.length }, `${n} sent to ${an.name}`);
-    return ok({ n: ids.length }, an.orderMode === "batch" ? `${n} queued — the bridge sends them to ${an.name} within 20 seconds` : `${n} assigned — ${an.name} receives them when it reads each tube barcode`);
+    return ok({ n: ids.length }, an.orderMode === "batch" ? `${n} sent to ${an.name}` : `${n} ready for ${an.name}. Load the tubes.`);
   });
 }
 
@@ -67,7 +66,7 @@ export async function importAnalyzerResults(input: { analyzerId: string; text: s
   return run(async () => {
     const user = await authorize(PERMISSIONS.ANALYZER_MANAGE);
     const an = (await db.select().from(analyzers).where(and(eq(analyzers.id, input.analyzerId), eq(analyzers.labId, user.labId)))).at(0);
-    if (!an) return fail("Analyzer not found.");
+    if (!an) return fail("Machine not found.");
 
     const lines = input.text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
     if (lines.length === 0) return fail("The file is empty.");
@@ -84,7 +83,7 @@ export async function importAnalyzerResults(input: { analyzerId: string; text: s
     const iP = col("parameter", "param", "analyte");
     const iV = col("value", "result");
     const iF = col("flag", "flags");
-    if (iS < 0 || iT < 0 || iV < 0) return fail("The file needs sample_code, test_code and value columns.");
+    if (iS < 0 || iT < 0 || iV < 0) return fail("This file can't be read. Use the order file with the results filled in.");
 
     type Row = { sample: string; test: string; param: string; value: string; flag: string };
     const rows: Row[] = body
@@ -143,30 +142,7 @@ export async function importAnalyzerResults(input: { analyzerId: string; text: s
     revalidatePath("/approval");
     return ok(
       { tests: res.tests, values: res.values, autoVerified: res.autoVerified, skipped },
-      `${res.tests} test${res.tests === 1 ? "" : "s"} received${res.autoVerified ? ` · ${res.autoVerified} auto-verified` : ""}${skipped.length ? ` · ${skipped.length} line${skipped.length === 1 ? "" : "s"} skipped` : ""}`,
+      `${res.tests} test${res.tests === 1 ? "" : "s"} received${res.autoVerified ? ` · ${res.autoVerified} sent to approval` : ""}${skipped.length ? ` · ${skipped.length} line${skipped.length === 1 ? "" : "s"} skipped` : ""}`,
     );
-  });
-}
-
-const analyzerSchema = z.object({
-  id: z.string().optional().nullable(),
-  name: z.string().trim().min(2, "Enter the analyzer name").max(80),
-  departmentId: z.string().optional().nullable(),
-  protocol: z.enum(["astm", "hl7", "file"]),
-  connection: z.enum(["connected", "idle", "offline"]),
-  notes: z.string().trim().max(200).optional().nullable(),
-});
-
-export async function saveAnalyzer(input: z.input<typeof analyzerSchema>): Promise<ActionResult> {
-  return run(async () => {
-    const user = await authorize(PERMISSIONS.ANALYZER_MANAGE);
-    const parsed = analyzerSchema.safeParse(input);
-    if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Please check the form.");
-    const d = parsed.data;
-    const values = { name: d.name, departmentId: d.departmentId || null, protocol: d.protocol, connection: d.connection, notes: d.notes || null };
-    if (d.id) await db.update(analyzers).set(values).where(and(eq(analyzers.id, d.id), eq(analyzers.labId, user.labId)));
-    else await db.insert(analyzers).values({ ...values, labId: user.labId });
-    revalidatePath("/worklists");
-    return ok(undefined, d.id ? "Analyzer updated" : "Analyzer added");
   });
 }

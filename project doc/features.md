@@ -28,15 +28,25 @@
 | Visits & Billing, Dues | Discounts, part payment, due collection (a discount can be given while collecting). A dispatched visit can't be cancelled |
 | Home Collection | Bill first, then assign a collector. Cancelling a visit cancels a job that hasn't drawn blood |
 | Client Accounts | Hospitals, clinics, collection centres on credit. Own rate card: agreed rate per item, otherwise catalogue price less a flat discount. Monthly invoices; a lump payment settles oldest bills first |
-| Worklists, Analyzers | Bench lists; two-way analyzer link through the **Nidanyo Bridge** (`bridge/`, a small program on the lab PC; see its README) over ASTM / HL7. Never overwrites submitted or approved results. Optional auto-verify for in-range results |
+| Worklists, Interfacing | Bench lists. **Interfacing (`/analyzers`) is seen by Super Admin only**; the lab sees machines, not protocols. Setup steps: `Interfacing Setup Guide.pdf` in the project root. Two-way analyzer link through the **Nidanyo Bridge** (`bridge/`, a small program on the lab PC; see its README) over ASTM / HL7. Never overwrites submitted or approved results. Optional auto-verify for in-range results |
 | Quality Control | Levey-Jennings / Westgard. A failed control **holds that test's results as draft** until a control passes |
 | TAT & Criticals | Turnaround times; log of phone calls for critical results |
-| Inventory | Lots, first-expiry-first-out; approved tests use up linked reagents |
+| Machines | The lab's own list: department, serial number, service contact. Same table as analyzers |
+| Inventory | See below |
 | Send-outs | Tests sent to partner labs |
 | Microbiology, Histopathology | Structured culture/sensitivity and biopsy reports (result types `culture`, `histopathology`) |
 | Transactions, Financial Reports | Money in, sales, PDF/CSV export. Due shown is the due *now* |
 | Tests, Profiles & Packages | Catalogue. A profile groups tests; a package groups profiles and tests under one price |
 | Settings | Lab profile, letterhead, signatures, labels, departments, sample types, doctors, payment modes, users, roles, audit log |
+
+## Inventory (rebuilt 15 Dec 2026)
+
+- **Items belong to a machine** (or General use), not to tests. Approving a test no longer changes stock.
+- **Purchase** = one supplier bill. Each line has billed and received quantity, lot and expiry (or "No expiry", which must be ticked). Only received goods enter stock. The same bill number from a supplier is refused twice. A purchase can be cancelled while its stock is untouched.
+- **GNR (Goods Not Received notice):** issued with the purchase or later, when received is less than billed. It closes by goods delivered (added to stock, part deliveries allowed), credit note, or cancellation. Prints on the lab letterhead.
+- **Issue** to a machine: earliest expiry first unless a lot is chosen. Expired lots are never issued.
+- **Count or discard** sets a lot's remaining quantity. **Opening stock** is for goods on the shelf before the system.
+- **Order list** print: low items by supplier.
 
 ## Collector phone app (`/m`)
 
@@ -54,7 +64,7 @@ Web push, all defined in `src/lib/notify.ts`: new/changed/cancelled collection, 
 
 ## Patient portal connection (added 7 Dec 2026)
 
-The portal itself is not built. `/api/portal/v1` lets one sign patients in and list reports. Off until an admin creates a key in Settings → Patient Portal. Guide: `docs/patient-portal-api.md`.
+The portal itself is not built. `/api/portal/v1` lets one sign patients in and list reports. Off until Super Admin creates a key in Settings → Patient Portal. Guide: `docs/patient-portal-api.md`.
 
 ## Graph images on reports (added 7 Dec 2026)
 
@@ -69,7 +79,8 @@ The portal itself is not built. `/api/portal/v1` lets one sign patients in and l
 
 | Role | Can |
 |---|---|
-| Super Admin, Lab Admin | Everything |
+| Super Admin | Infobytes only. Everything, plus Interfacing, Patient Portal key, label printer connection, SMS/email provider details, report link address. Hidden from the lab in Settings → Users |
+| Lab Admin | Everything else |
 | Reception / Billing | Patients, visits, bills, dues, home collection, labels, view reports |
 | Sample Collection | Collect, receive, labels, home collection |
 | Lab Technician | Results, worklists, analyzers, QC entry, stock, send-outs |

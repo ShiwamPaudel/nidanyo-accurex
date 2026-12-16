@@ -11,14 +11,14 @@ import { saveSignatureSettings } from "@/lib/actions/settings-actions";
 import type { SignatureMode, SignaturePlacement } from "@/lib/report-signatories";
 
 const MODES: { value: SignatureMode; label: string; hint: string }[] = [
-  { value: "department", label: "By department", hint: "A Biochemistry report carries the Biochemistry signature, plus any signature set to every report." },
-  { value: "fixed", label: "Same on every report", hint: "Every signature set to every report prints on all of them." },
-  { value: "approver", label: "Chosen at approval", hint: "Whoever approves the results picks up to three signatures each time." },
+  { value: "department", label: "By department", hint: "Each report carries its department's signature, plus those set to every report." },
+  { value: "fixed", label: "Same on every report", hint: "The same signatures print on all reports." },
+  { value: "approver", label: "Chosen at approval", hint: "The approver picks up to three signatures." },
 ];
 
 const PLACEMENTS: { value: SignaturePlacement; label: string; hint: string }[] = [
   { value: "every_page", label: "Every page", hint: "At the foot of each page." },
-  { value: "end", label: "End of the report only", hint: "Once, after the last result. Attached images follow on their own pages." },
+  { value: "end", label: "End of the report only", hint: "Once, after the last result." },
 ];
 
 export function SignatureSettings(initial: { mode: SignatureMode; placement: SignaturePlacement }) {
@@ -47,7 +47,7 @@ export function SignatureSettings(initial: { mode: SignatureMode; placement: Sig
           <Button onClick={save} loading={pending} disabled={!changed}>
             <Save className="size-4" /> Save
           </Button>
-          <p className="text-xs text-muted-foreground">Where they print changes all reports. How they are signed applies to results approved from now on.</p>
+          <p className="text-xs text-muted-foreground">Signing changes apply to results approved from now on.</p>
         </div>
       </CardContent>
     </Card>

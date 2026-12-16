@@ -35,7 +35,7 @@ function log(msg) {
 }
 
 if (!config.server || !/^nbk_/.test(config.key || "")) {
-  log("config.json needs \"server\" (e.g. https://lab.example.com) and \"key\" (nbk_…) from Analyzers & Interface → Register bridge");
+  log("config.json needs \"server\" (e.g. https://lab.example.com) and \"key\" (nbk_…) from Interfacing → Register bridge");
   process.exit(1);
 }
 
@@ -52,7 +52,7 @@ async function loadConfig() {
     pollSeconds = c.pollSeconds || 20;
     reconcile(c.analyzers);
   } catch (e) {
-    if (e.status === 401) log("the server refused the bridge key — issue a new key in Analyzers & Interface and update config.json");
+    if (e.status === 401) log("the server refused the bridge key — issue a new key in Interfacing and update config.json");
     else log(`cannot reach the LIS: ${e.message}`);
   }
 }

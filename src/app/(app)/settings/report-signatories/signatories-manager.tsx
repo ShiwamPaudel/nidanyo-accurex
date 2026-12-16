@@ -68,7 +68,7 @@ export function SignatoriesManager({ items, departments, mode }: { items: Signat
       </div>
 
       {items.length === 0 ? (
-        <EmptyState title="No signatures yet" description="Add the people who sign off reports (e.g. Consultant Pathologist, Lab Director)." />
+        <EmptyState title="No signatures yet" description="Add the people who sign reports." />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {items.map((it, idx) => (
@@ -165,7 +165,7 @@ function SignatoryForm({ initial, departments, mode, onClose }: { initial: Signa
         </Field>
         <Field label="Name" required><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Dr. A. Sharma" autoFocus /></Field>
         <Field label="Designation"><Textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder="MD, Consultant Pathologist" rows={2} className="min-h-0" /></Field>
-        <Field label="NHPC / NMC number" hint="Printed exactly as typed"><Input value={registrationNo} onChange={(e) => setRegistrationNo(e.target.value)} placeholder="NMC No. 12345" maxLength={60} /></Field>
+        <Field label="NHPC / NMC number"><Input value={registrationNo} onChange={(e) => setRegistrationNo(e.target.value)} placeholder="NMC No. 12345" maxLength={60} /></Field>
         <fieldset className="space-y-2">
           <legend className="mb-1.5 text-sm font-medium">Print on</legend>
           <label className="flex items-center gap-2 text-sm">
@@ -190,7 +190,7 @@ function SignatoryForm({ initial, departments, mode, onClose }: { initial: Signa
             </div>
           )}
           {mode !== "department" && !allReports && (
-            <p className="text-xs text-amber-700">Departments only count when “How reports are signed” is set to “By department”.</p>
+            <p className="text-xs text-amber-700">Used only when reports are signed by department.</p>
           )}
         </fieldset>
       </div>

@@ -38,7 +38,6 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
     <>
       <PageHeader
         title="Transactions"
-        description="Every payment recorded, with running totals."
         actions={canExport && (
           <>
             <a href={excelUrl} className={buttonVariants({ variant: "outline" })}><Download className="size-4" /> Export Excel</a>

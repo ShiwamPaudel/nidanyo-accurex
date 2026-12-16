@@ -13,8 +13,7 @@ export default function NoAccessPage() {
       <div className="space-y-1">
         <h1 className="text-xl font-bold">You don&apos;t have access to this page</h1>
         <p className="max-w-md text-sm text-muted-foreground">
-          Your role doesn&apos;t include this module. If you believe this is a mistake, please
-          contact your laboratory administrator.
+          Ask your lab administrator if you need it.
         </p>
       </div>
       <Link href="/dashboard" className={buttonVariants()}>

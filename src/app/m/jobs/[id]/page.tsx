@@ -108,7 +108,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
           {open && <AddonSheet jobId={j.id} currency={cur} offer={offer} />}
         </div>
         {job.addons.length === 0 ? (
-          <p className="mt-1 text-sm text-muted-foreground">If the patient asks for more tests, send a request — the front desk adds them to the bill and the new tubes appear here.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Send a request if the patient wants more tests.</p>
         ) : (
           <ul className="mt-2 space-y-2">
             {job.addons.map((a) => (

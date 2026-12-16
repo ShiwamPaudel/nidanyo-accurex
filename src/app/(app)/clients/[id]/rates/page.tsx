@@ -30,7 +30,7 @@ export default async function ClientRatesPage({ params }: { params: Promise<{ id
     <>
       <PageHeader
         title={`Rate card · ${sheet.card.name}`}
-        description="What this client pays. Every item gets the flat discount on the catalogue rate; set an agreed rate on any test, profile or package to override it."
+        description="An agreed rate replaces the flat discount for that item."
         actions={
           <>
             <Link href={`/clients/${id}`} className={buttonVariants({ variant: "outline" })}><ArrowLeft className="size-4" /> Client</Link>

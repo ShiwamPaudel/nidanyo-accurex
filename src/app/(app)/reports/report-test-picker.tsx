@@ -142,7 +142,7 @@ export function ReportTestPicker({ visitId, visitCode }: { visitId: string; visi
         open={open}
         onClose={() => setOpen(false)}
         title={`Print selected tests · ${visitCode}`}
-        description="Pick the approved tests to include — a profile is selected as a whole. Draft / pending tests can't be printed until approved."
+        description="Only approved tests can be printed."
         size="sm"
         footer={
           <>

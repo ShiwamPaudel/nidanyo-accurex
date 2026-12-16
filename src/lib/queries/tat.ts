@@ -9,7 +9,7 @@ const ms = (d: Date | number | null | undefined) => (d == null ? null : new Date
 /** The clock starts when the tube reaches the lab (or is drawn, for in-house collection). */
 const startOf = (r: { receivedAt: Date | null; collectedAt: Date | null }) => ms(r.receivedAt) ?? ms(r.collectedAt);
 
-export type TatStage = "Awaiting run" | "On analyzer" | "Result entry" | "Correction" | "Approval";
+export type TatStage = "Awaiting run" | "On machine" | "Result entry" | "Correction" | "Approval";
 
 /** Tests approved in a window with their turnaround against the promised time. */
 export async function approvedTat(labId: string, from: Date, to: Date) {
@@ -117,13 +117,13 @@ export async function overdueNow(labId: string) {
       const due = s + r.tatHours * 3600000;
       if (due >= now) return null;
       const stage: TatStage =
-        r.status === "submitted" ? "Approval" : r.status === "correction_required" ? "Correction" : r.status === "draft" ? "Result entry" : r.sentAt ? "On analyzer" : "Awaiting run";
+        r.status === "submitted" ? "Approval" : r.status === "correction_required" ? "Correction" : r.status === "draft" ? "Result entry" : r.sentAt ? "On machine" : "Awaiting run";
       return { ...r, due: new Date(due), lateMinutes: (now - due) / 60000, stage };
     })
     .filter((x): x is NonNullable<typeof x> => x != null);
   // One row per tube: its tests (profiles collapsed), the earliest due time and
   // the least-advanced stage — that is where the tube is stuck.
-  const RANK: Record<TatStage, number> = { "Awaiting run": 0, Correction: 1, "On analyzer": 2, "Result entry": 3, Approval: 4 };
+  const RANK: Record<TatStage, number> = { "Awaiting run": 0, Correction: 1, "On machine": 2, "Result entry": 3, Approval: 4 };
   const bySample = new Map<string, (typeof late)[number] & { tests: string[] }>();
   for (const r of late) {
     const label = r.groupName ?? r.testName;

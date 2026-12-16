@@ -13,7 +13,6 @@ export default async function DepartmentsPage() {
   return (
     <MastersManager
       kind="department"
-      hint="Organize tests by department (Hematology, Biochemistry…). Mark a department billing-only when it is charged but produces no lab report. Edit a department to choose which result columns its tests print on the report."
       items={rows.map((r) => ({
         id: r.id,
         name: r.name,

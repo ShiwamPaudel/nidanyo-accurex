@@ -2,7 +2,7 @@
 
 **Nidanyo** is a lab system (LIMS) by Infobytes Nepal. **This project is the live production system of Accurex Diagnostic Pvt. Ltd.** (Nepal). One clinic = one repo + one database.
 
-New chat: read this file and `status.md`, then whichever file below fits the task. They describe the code as of **7 Dec 2026, commit `948be49` plus uncommitted work (see `status.md`)**. If a doc and the code disagree, trust the code and fix the doc.
+New chat: read this file and `status.md`, then whichever file below fits the task. They describe the code as of **15 Dec 2026, commit `5e7da65` plus uncommitted work (see `status.md`)**. If a doc and the code disagree, trust the code and fix the doc.
 
 | File | Read it for |
 |---|---|
@@ -24,4 +24,4 @@ New chat: read this file and `status.md`, then whichever file below fits the tas
 
 ## Keeping these files useful
 
-After a meaningful change, update `status.md` and the matching file, and add a dated entry at the top of the change log in `memory.md`. No passwords, keys, tokens or patient data in here. This folder is not committed to git (`memory.md` was already excluded in `.git/info/exclude`), so it exists only on this PC. Keep it out of commits unless the user asks.
+After a meaningful change, update `status.md` and the matching file, and add a dated entry at the top of the change log in `memory.md`. No passwords, keys, tokens or patient data in here. Every file here except `memory.md` is tracked in git.

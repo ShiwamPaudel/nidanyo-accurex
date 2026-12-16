@@ -1,55 +1,40 @@
-import "server-only";
-import { db } from "@/db/client";
-import { inventoryItems, inventoryLots, inventoryTxns } from "@/db/schema";
-import { and, asc, eq, gt, inArray, sql } from "drizzle-orm";
-import { notifyLowStock } from "@/lib/notify";
+import type { ItemCategory, ShortReason } from "@/db/schema";
 
-type Actor = { id: string; name: string; labId: string };
+/** Words and small sums shared by the inventory screens, prints and actions. */
 
-/**
- * Take `qty` units of an item out of stock, first-expiry-first-out across its
- * lots. Whatever cannot be covered by a lot is still recorded (against no lot)
- * so the usage history stays true even when the shelf count is off.
- */
-export async function drawStock(actor: Actor, itemId: string, qty: number, type: "issue" | "usage", note: string | null) {
-  let left = qty;
-  const lots = await db
-    .select()
-    .from(inventoryLots)
-    .where(and(eq(inventoryLots.itemId, itemId), gt(inventoryLots.qtyRemaining, 0)))
-    .orderBy(sql`${inventoryLots.expiryDate} is null`, asc(inventoryLots.expiryDate), asc(inventoryLots.receivedAt));
-  for (const lot of lots) {
-    if (left <= 1e-9) break;
-    const take = Math.min(left, lot.qtyRemaining);
-    await db.update(inventoryLots).set({ qtyRemaining: Math.round((lot.qtyRemaining - take) * 10000) / 10000 }).where(eq(inventoryLots.id, lot.id));
-    await db.insert(inventoryTxns).values({ labId: actor.labId, itemId, lotId: lot.id, type, qty: -take, note, actorId: actor.id, actorName: actor.name });
-    left -= take;
-  }
-  if (left > 1e-9) await db.insert(inventoryTxns).values({ labId: actor.labId, itemId, lotId: null, type, qty: -left, note: `${note ?? ""} (no stock on record)`.trim(), actorId: actor.id, actorName: actor.name });
+export const CATEGORY_LABEL: Record<ItemCategory, string> = {
+  reagent: "Reagent",
+  kit: "Kit",
+  consumable: "Consumable",
+  media: "Culture media",
+  control: "Control",
+  calibrator: "Calibrator",
+  other: "Other",
+};
 
-  // Alert once, when this draw takes the item down to its reorder level.
-  const before = lots.reduce((s, l) => s + l.qtyRemaining, 0);
-  const item = (await db.select({ name: inventoryItems.name, reorderLevel: inventoryItems.reorderLevel }).from(inventoryItems).where(eq(inventoryItems.id, itemId))).at(0);
-  if (item && before > item.reorderLevel && before - qty <= item.reorderLevel) notifyLowStock(actor.labId, itemId, item.name);
-}
+export const REASON_LABEL: Record<ShortReason, string> = {
+  not_received: "Not received",
+  damaged: "Damaged",
+  wrong_item: "Wrong item",
+  expired: "Expired / near expiry",
+};
 
-/**
- * Reagent use from approved tests: each test linked to an item uses
- * 1/testsPerUnit of a unit. Never throws — stock keeping must not block approval.
- */
-export async function consumeForTests(actor: Actor, testIds: string[], ref: string) {
-  try {
-    if (testIds.length === 0) return;
-    const items = await db
-      .select()
-      .from(inventoryItems)
-      .where(and(eq(inventoryItems.labId, actor.labId), eq(inventoryItems.isActive, true), inArray(inventoryItems.testId, [...new Set(testIds)])));
-    for (const it of items) {
-      const n = testIds.filter((t) => t === it.testId).length;
-      if (!it.testsPerUnit || it.testsPerUnit <= 0 || n === 0) continue;
-      await drawStock(actor, it.id, n / it.testsPerUnit, "usage", `${n} test${n === 1 ? "" : "s"} · ${ref}`);
-    }
-  } catch (e) {
-    console.error("inventory usage failed", e);
-  }
-}
+export const NOTICE_STATUS: Record<"open" | "delivered" | "credited" | "cancelled", { label: string; tone: "warning" | "success" | "neutral" }> = {
+  open: { label: "Pending", tone: "warning" },
+  delivered: { label: "Delivered", tone: "success" },
+  credited: { label: "Credit note", tone: "success" },
+  cancelled: { label: "Cancelled", tone: "neutral" },
+};
+
+export const MOVEMENT_LABEL = { receive: "Received", issue: "Issued", usage: "Used", adjust: "Adjusted", expire: "Discarded" } as const;
+
+/** Where goods without a machine are used. */
+export const GENERAL_USE = "General use";
+
+/** Stock is kept to four decimals, so part-used packs never leave 0.30000000000000004. */
+export const roundQty = (n: number) => Math.round(n * 10000) / 10000;
+export const fmtQty = (n: number) => String(Math.round(n * 100) / 100);
+export const roundMoney = (n: number) => Math.round(n * 100) / 100;
+
+/** Billed goods still missing on a purchase line. */
+export const missingQty = (l: { billedQty: number; receivedQty: number; laterQty: number }) => Math.max(0, roundQty(l.billedQty - l.receivedQty - l.laterQty));

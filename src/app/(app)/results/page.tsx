@@ -23,7 +23,7 @@ export default async function ResultsPage({ searchParams }: { searchParams: Prom
 
   return (
     <>
-      <PageHeader title="Result Entry" description="Enter and submit test results for collected samples." />
+      <PageHeader title="Result Entry" />
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <SearchBar placeholder="Search visit, patient or phone…" />

@@ -12,7 +12,6 @@ import { notifySentBack } from "@/lib/notify";
 import { activateReportLinkIfReady } from "@/lib/report-engine";
 import { MAX_REPORT_SIGNATORIES } from "@/lib/report-signatories";
 import { getSigningPlan } from "@/lib/queries/approval";
-import { consumeForTests } from "@/lib/inventory";
 import { signOutHistoCases } from "@/lib/histo";
 
 /**
@@ -82,8 +81,6 @@ export async function approveVisit(input: {
       });
     }
 
-    // Reagent use: each approved test draws its share of the linked stock item.
-    await consumeForTests({ id: user.id, name: user.name, labId: user.labId }, submitted.map((e) => e.testId), visit.code);
     await signOutHistoCases(submitted.map((e) => e.id));
 
     await db.update(visits).set({ reportSignatoryIds: plan.pick ? picked : null }).where(eq(visits.id, input.visitId));

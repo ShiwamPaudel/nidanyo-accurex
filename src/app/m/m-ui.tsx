@@ -295,7 +295,7 @@ export function AddonSheet({ jobId, offer, currency }: { jobId: string; offer: O
             <BigButton disabled={pending || picked.length === 0} onClick={send} className="bg-brand-700 text-white">
               <Send className="size-5" /> Send {picked.length || ""} for approval{picked.length ? ` · ${currency} ${money(total)}` : ""}
             </BigButton>
-            <p className="text-center text-xs text-muted-foreground">You can&apos;t bill — the front desk approves and updates the bill.</p>
+            <p className="text-center text-xs text-muted-foreground">The front desk approves and updates the bill.</p>
           </div>
         </div>
       )}

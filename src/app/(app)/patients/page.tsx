@@ -31,7 +31,6 @@ export default async function PatientsPage({
     <>
       <PageHeader
         title="Patients"
-        description="Search the patient directory or register someone new."
         actions={
           canManage && (
             <Link href="/patients/new" className={buttonVariants()}>

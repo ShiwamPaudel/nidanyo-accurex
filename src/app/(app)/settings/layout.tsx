@@ -1,4 +1,4 @@
-import { requireUser, hasPermission } from "@/lib/auth/guard";
+import { requireUser, hasPermission, isProvider } from "@/lib/auth/guard";
 import { redirect } from "next/navigation";
 import { PERMISSIONS } from "@/lib/rbac/permissions";
 import { PageHeader } from "@/components/ui/page";
@@ -23,13 +23,13 @@ export default async function SettingsLayout({ children }: { children: React.Rea
     hasPermission(user, PERMISSIONS.SETTINGS_MANAGE) && { href: "/settings/payment-modes", label: "Payment Modes" },
     hasPermission(user, PERMISSIONS.SETTINGS_MANAGE) && { href: "/settings/sms", label: "SMS" },
     hasPermission(user, PERMISSIONS.SETTINGS_MANAGE) && { href: "/settings/email", label: "Email" },
-    hasPermission(user, PERMISSIONS.SETTINGS_MANAGE) && { href: "/settings/patient-portal", label: "Patient Portal" },
+    isProvider(user) && { href: "/settings/patient-portal", label: "Patient Portal" },
     hasPermission(user, PERMISSIONS.AUDIT_VIEW) && { href: "/settings/audit", label: "Audit Log" },
   ].filter(Boolean) as { href: string; label: string }[];
 
   return (
     <>
-      <PageHeader title="Settings" description="Configure your laboratory, users, roles, and report appearance." />
+      <PageHeader title="Settings" />
       <SettingsNav items={items} />
       {children}
     </>

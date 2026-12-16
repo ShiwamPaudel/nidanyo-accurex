@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { requireUser } from "@/lib/auth/guard";
+import { requireUser, isProvider } from "@/lib/auth/guard";
 import { homeRouteFor } from "@/lib/auth/home-route";
 import { getLab } from "@/lib/queries/lab";
 import { getNavBadges } from "@/lib/queries/badges";
@@ -20,6 +20,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         email: user.email,
         roleName: user.roleName,
         permissions: user.permissions,
+        isProvider: isProvider(user),
       }}
       labName={lab?.name ?? "Nidanyo"}
       badges={badges}

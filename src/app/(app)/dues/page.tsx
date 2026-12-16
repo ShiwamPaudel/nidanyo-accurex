@@ -32,7 +32,7 @@ export default async function DuesPage({ searchParams }: { searchParams: Promise
 
   return (
     <>
-      <PageHeader title="Due Collection" description="Outstanding bills awaiting payment. Collect dues and print receipts." />
+      <PageHeader title="Due Collection" />
 
       <div className="mb-4 grid gap-4 sm:grid-cols-3">
         <Card>

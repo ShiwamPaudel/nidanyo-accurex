@@ -51,7 +51,7 @@ function UserFormModal({ roles, initial, onClose }: { roles: Role[]; initial?: U
     name: initial?.name ?? "",
     email: initial?.email ?? "",
     phone: initial?.phone ?? "",
-    roleId: initial?.roleId ?? roles[0]?.id ?? "",
+    roleId: initial?.roleId ?? "",
     designation: initial?.designation ?? "",
     registrationNo: initial?.registrationNo ?? "",
     password: "",
@@ -68,7 +68,7 @@ function UserFormModal({ roles, initial, onClose }: { roles: Role[]; initial?: U
   }
 
   return (
-    <Modal open onClose={onClose} title={initial ? "Edit user" : "Add user"} description="Staff accounts are created here. There is no public sign-up." size="md"
+    <Modal open onClose={onClose} title={initial ? "Edit user" : "Add user"} size="md"
       footer={<><Button variant="outline" onClick={onClose} disabled={pending}>Cancel</Button><Button onClick={submit} loading={pending}>Save user</Button></>}>
       <div className="space-y-3">
         <Field label="Full name" required error={errors.name}><Input value={form.name} onChange={(e) => set("name", e.target.value)} autoFocus /></Field>
@@ -78,6 +78,7 @@ function UserFormModal({ roles, initial, onClose }: { roles: Role[]; initial?: U
         </div>
         <Field label="Role" required error={errors.roleId}>
           <Select value={form.roleId} onChange={(e) => set("roleId", e.target.value)}>
+            <option value="" disabled>Select a role</option>
             {roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
           </Select>
         </Field>

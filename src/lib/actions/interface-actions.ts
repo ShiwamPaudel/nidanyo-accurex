@@ -5,8 +5,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { analyzers, analyzerTestMaps, interfaceBridges, resultEntries, samples, tests, testParameters } from "@/db/schema";
-import { authorize } from "@/lib/auth/guard";
-import { PERMISSIONS } from "@/lib/rbac/permissions";
+import { authorizeProvider } from "@/lib/auth/guard";
 import { ActionResult, ok, fail, run } from "@/lib/action";
 import { audit } from "@/lib/audit";
 import { generateBridgeKey, hashKey, ingestResults, logInterface, ordersForSample, type IncomingResult } from "@/lib/interface/core";
@@ -23,7 +22,7 @@ function refresh(analyzerId?: string | null) {
 /** Register a bridge PC. The key is returned once and only its hash is stored. */
 export async function createBridge(input: { name: string }): Promise<ActionResult<{ id: string; key: string }>> {
   return run(async () => {
-    const user = await authorize(PERMISSIONS.ANALYZER_MANAGE);
+    const user = await authorizeProvider();
     const name = (input.name ?? "").trim();
     if (name.length < 2) return fail("Give the bridge a name, e.g. “Main lab PC”.");
     const key = generateBridgeKey();
@@ -39,7 +38,7 @@ export async function createBridge(input: { name: string }): Promise<ActionResul
 
 export async function rotateBridgeKey(input: { bridgeId: string }): Promise<ActionResult<{ key: string }>> {
   return run(async () => {
-    const user = await authorize(PERMISSIONS.ANALYZER_MANAGE);
+    const user = await authorizeProvider();
     const b = (await db.select().from(interfaceBridges).where(and(eq(interfaceBridges.id, input.bridgeId), eq(interfaceBridges.labId, user.labId)))).at(0);
     if (!b) return fail("Bridge not found.");
     const key = generateBridgeKey();
@@ -52,7 +51,7 @@ export async function rotateBridgeKey(input: { bridgeId: string }): Promise<Acti
 
 export async function setBridgeActive(input: { bridgeId: string; active: boolean }): Promise<ActionResult> {
   return run(async () => {
-    const user = await authorize(PERMISSIONS.ANALYZER_MANAGE);
+    const user = await authorizeProvider();
     const b = (await db.select().from(interfaceBridges).where(and(eq(interfaceBridges.id, input.bridgeId), eq(interfaceBridges.labId, user.labId)))).at(0);
     if (!b) return fail("Bridge not found.");
     await db.update(interfaceBridges).set({ isActive: input.active, updatedBy: user.id }).where(eq(interfaceBridges.id, b.id));
@@ -93,7 +92,7 @@ const analyzerSchema = z
 
 export async function saveAnalyzerInterface(input: z.input<typeof analyzerSchema>): Promise<ActionResult<{ id: string }>> {
   return run(async () => {
-    const user = await authorize(PERMISSIONS.ANALYZER_MANAGE);
+    const user = await authorizeProvider();
     const parsed = analyzerSchema.safeParse(input);
     if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Please check the form.");
     const d = parsed.data;
@@ -164,7 +163,7 @@ async function ownAnalyzer(labId: string, id: string) {
 
 export async function saveTestMap(input: z.input<typeof mapSchema>): Promise<ActionResult> {
   return run(async () => {
-    const user = await authorize(PERMISSIONS.ANALYZER_MANAGE);
+    const user = await authorizeProvider();
     const parsed = mapSchema.safeParse(input);
     if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Please check the mapping.");
     const d = parsed.data;
@@ -198,7 +197,7 @@ export async function saveTestMap(input: z.input<typeof mapSchema>): Promise<Act
 
 export async function deleteTestMap(input: { id: string; analyzerId: string }): Promise<ActionResult> {
   return run(async () => {
-    const user = await authorize(PERMISSIONS.ANALYZER_MANAGE);
+    const user = await authorizeProvider();
     const an = await ownAnalyzer(user.labId, input.analyzerId);
     if (!an) return fail("Analyzer not found.");
     await db.delete(analyzerTestMaps).where(and(eq(analyzerTestMaps.id, input.id), eq(analyzerTestMaps.analyzerId, an.id)));
@@ -214,7 +213,7 @@ export async function deleteTestMap(input: { id: string; analyzerId: string }): 
  */
 export async function autoMapTests(input: { analyzerId: string }): Promise<ActionResult<{ added: number }>> {
   return run(async () => {
-    const user = await authorize(PERMISSIONS.ANALYZER_MANAGE);
+    const user = await authorizeProvider();
     const an = await ownAnalyzer(user.labId, input.analyzerId);
     if (!an) return fail("Analyzer not found.");
     if (!an.departmentId) return fail("Set the analyzer's bench (department) first.");
@@ -262,7 +261,7 @@ export async function autoMapTests(input: { analyzerId: string }): Promise<Actio
 /** Show the order the analyzer would receive for a tube (what a host query returns). */
 export async function previewOrder(input: { analyzerId: string; sampleCode: string }): Promise<ActionResult<{ tests: { code: string; name: string }[]; patient: string } | null>> {
   return run(async () => {
-    const user = await authorize(PERMISSIONS.ANALYZER_MANAGE);
+    const user = await authorizeProvider();
     const an = await ownAnalyzer(user.labId, input.analyzerId);
     if (!an) return fail("Analyzer not found.");
     const s = (await db.select({ id: samples.id }).from(samples).where(and(eq(samples.labId, user.labId), eq(samples.code, input.sampleCode.trim().toUpperCase())))).at(0);
@@ -281,7 +280,7 @@ export async function previewOrder(input: { analyzerId: string; sampleCode: stri
  */
 export async function simulateAnalyzerResult(input: { analyzerId: string; sampleCode: string; abnormal?: boolean }): Promise<ActionResult<{ tests: number; autoVerified: number }>> {
   return run(async () => {
-    const user = await authorize(PERMISSIONS.ANALYZER_MANAGE);
+    const user = await authorizeProvider();
     const an = await ownAnalyzer(user.labId, input.analyzerId);
     if (!an) return fail("Analyzer not found.");
     const code = input.sampleCode.trim().toUpperCase();

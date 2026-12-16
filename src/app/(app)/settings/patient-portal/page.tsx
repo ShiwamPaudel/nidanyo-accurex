@@ -1,5 +1,4 @@
-import { requirePermission } from "@/lib/auth/guard";
-import { PERMISSIONS } from "@/lib/rbac/permissions";
+import { requireProvider } from "@/lib/auth/guard";
 import { getLab } from "@/lib/queries/lab";
 import { publicBaseUrl } from "@/lib/report-engine";
 import { Badge } from "@/components/ui/badge";
@@ -9,7 +8,7 @@ import { PortalKey } from "./portal-key";
 export const metadata = { title: "Patient Portal" };
 
 export default async function PatientPortalPage() {
-  const me = await requirePermission(PERMISSIONS.SETTINGS_MANAGE);
+  const me = await requireProvider();
   const [{ settings }, base] = await Promise.all([getLab(me.labId), publicBaseUrl()]);
   const hint = settings?.portalKeyHint ?? null;
 
@@ -20,10 +19,7 @@ export default async function PatientPortalPage() {
           <CardTitle className="flex items-center gap-2">
             Patient portal connection <Badge tone={hint ? "success" : "neutral"}>{hint ? "On" : "Off"}</Badge>
           </CardTitle>
-          <p className="text-sm text-muted-foreground">
-            For a separate website or app where patients sign in and see their past reports. That site connects here with a secret key. Until you
-            create one, nothing is open.
-          </p>
+          <p className="text-sm text-muted-foreground">For a separate website or app where patients see their past reports.</p>
         </CardHeader>
         <CardContent>
           <PortalKey hint={hint} />

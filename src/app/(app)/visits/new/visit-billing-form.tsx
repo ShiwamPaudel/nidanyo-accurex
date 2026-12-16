@@ -269,7 +269,7 @@ export function VisitBillingForm({
             </Field>
 
             {selected.length === 0 ? (
-              <p className="rounded-lg bg-surface p-3 text-sm text-muted-foreground">No items added yet. Select tests or profiles to build the bill.</p>
+              <p className="rounded-lg bg-surface p-3 text-sm text-muted-foreground">No tests added yet.</p>
             ) : (
               <ul className="scroll-thin max-h-40 space-y-1.5 overflow-y-auto">
                 {selected.map((s) => (
@@ -317,7 +317,7 @@ export function VisitBillingForm({
             {client ? (
               <div className="rounded-lg border border-info/30 bg-info-50 px-3 py-2 text-sm text-info">
                 <span className="flex items-center gap-1.5 font-medium"><Tags className="size-3.5" /> {client.priceListName ?? "Client rate card"}{card ? ` · ${card.discountPercent}% flat${Object.keys(card.overrides).length ? ` + ${Object.keys(card.overrides).length} agreed rates` : ""}` : ""}</span>
-                Billed on credit to <span className="font-semibold">{client.name}</span> — collected through the client&apos;s monthly invoice. The report is released as soon as it is approved.
+                Billed on credit to <span className="font-semibold">{client.name}</span>.
               </div>
             ) : (
             <div className="space-y-2 border-t border-border pt-3">
@@ -444,7 +444,7 @@ function PatientSection({
             </ul>
           )}
         </div>
-        <p className="mt-2 text-xs text-muted-foreground">Existing patient? Search above. New patient? Click <span className="font-medium text-brand-700">New patient</span> to register and bill in one step.</p>
+        <p className="mt-2 text-xs text-muted-foreground">Not found? Click <span className="font-medium text-brand-700">New patient</span>.</p>
       </CardContent>
     </Card>
   );
@@ -480,7 +480,7 @@ function HomeCollectionCard({ home, collectors, onToggle, onChange }: { home: Ho
             <Field label="Contact phone"><Input value={home.contactPhone} onChange={(e) => set("contactPhone", e.target.value)} placeholder="98XXXXXXXX" /></Field>
             <Field label="Instructions"><Input value={home.instructions} onChange={(e) => set("instructions", e.target.value)} placeholder="Fasting since 10 pm, 3rd floor…" /></Field>
           </div>
-          <p className="text-xs text-muted-foreground">The bill is made here. The collector sees the job on their phone and draws the tubes; any extra tests the patient asks for come back to the front desk for approval.</p>
+          <p className="text-xs text-muted-foreground">The collector sees this job on their phone.</p>
         </CardContent>
       )}
     </Card>

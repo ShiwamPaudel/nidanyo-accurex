@@ -37,7 +37,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
 
   return (
     <>
-      <PageHeader title="Reports" description="Approved laboratory reports. Print the full report or selected tests, view, or open the secure patient link." />
+      <PageHeader title="Reports" />
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <SearchBar placeholder="Search visit, patient or phone…" />
         <DateRangeFilter cal={(settings?.calendarSystem as "AD" | "BS") ?? "AD"} />
@@ -45,7 +45,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
 
       {hasMore && (
         <p className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
-          Showing the {REPORTS_PAGE_LIMIT} most recently updated reports. Narrow the date range or search to see the rest.
+          Showing the {REPORTS_PAGE_LIMIT} latest reports. Search or change the dates to see others.
         </p>
       )}
 

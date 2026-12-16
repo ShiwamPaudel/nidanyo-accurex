@@ -35,8 +35,7 @@ export default async function LoginPage() {
             The complete laboratory workflow, from liquid to logic.
           </h1>
           <p className="max-w-md text-sm text-white/80">
-            Registration, billing, sample collection, result entry, pathologist approval, secure
-            report delivery and end-of-day finance — all in one calm, fast workspace.
+            From registration to report delivery, in one place.
           </p>
           <ul className="grid max-w-md grid-cols-2 gap-2 pt-2 text-sm text-white/90">
             {[
@@ -62,7 +61,7 @@ export default async function LoginPage() {
             by Infobytes Nepal Pvt. Ltd.
           </a>
           <div className="text-right text-xs text-white/70">
-            <p className="text-white/60">In case of Support Please Contact.</p>
+            <p className="text-white/60">Support</p>
             <p className="mt-1 flex items-center justify-end gap-1.5 font-medium text-white/90">
               <Phone className="size-3.5" />
               <a href="tel:+9779843468715" className="hover:underline">
@@ -96,15 +95,12 @@ export default async function LoginPage() {
           <div className="space-y-1.5">
             <h2 className="text-2xl font-bold tracking-tight">Sign in</h2>
             <p className="text-sm text-muted-foreground">
-              Enter your credentials to access your laboratory workspace.
+              Use the account your administrator gave you.
             </p>
           </div>
           <div className="mt-6">
             <LoginForm />
           </div>
-          <p className="mt-8 text-center text-xs text-muted-foreground">
-            Accounts are created by your administrator. There is no public sign-up.
-          </p>
         </div>
       </div>
     </div>

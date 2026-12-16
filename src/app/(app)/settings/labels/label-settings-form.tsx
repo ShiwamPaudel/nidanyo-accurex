@@ -7,14 +7,13 @@ import { Save, Plug, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, Select, Field } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { LabelFace } from "@/components/labels/label-face";
 import { LABEL_SIZES, type LabelConfig } from "@/lib/label-config";
 import { saveLabelConfig } from "@/lib/actions/settings-actions";
 
 const SAMPLE = { code: "S-000123", patientName: "Ram Bahadur Thapa", ageSex: "45Y/M", visitCode: "V-000456", sampleType: "Serum", tests: "LFT, RFT, TSH", date: "2083-08-20", urgent: false };
 
-export function LabelSettingsForm({ initial, canManage, sampleBarcode }: { initial: LabelConfig; canManage: boolean; sampleBarcode: string }) {
+export function LabelSettingsForm({ initial, canManage, isProvider, sampleBarcode }: { initial: LabelConfig; canManage: boolean; isProvider: boolean; sampleBarcode: string }) {
   const router = useRouter();
   const [c, setC] = useState<LabelConfig>(initial);
   const [pending, start] = useTransition();
@@ -38,8 +37,8 @@ export function LabelSettingsForm({ initial, canManage, sampleBarcode }: { initi
     try {
       const data =
         c.language === "tspl"
-          ? `SIZE ${c.widthMm} mm,${c.heightMm} mm\nGAP ${c.gapMm} mm,0 mm\nCLS\nTEXT 16,16,"2",0,1,1,"Nidanyo test label"\nBARCODE 16,48,"128",60,1,0,2,4,"S-000123"\nPRINT 1,1\n`
-          : `^XA^PW${Math.round(c.widthMm * (c.dpi === 300 ? 12 : 8))}^FO16,16^A0N,24,24^FDNidanyo test label^FS^BY2,3,60^FO16,50^BCN,60,Y,N,N^FDS-000123^FS^XZ`;
+          ? `SIZE ${c.widthMm} mm,${c.heightMm} mm\nGAP ${c.gapMm} mm,0 mm\nCLS\nTEXT 16,16,"2",0,1,1,"Test label"\nBARCODE 16,48,"128",60,1,0,2,4,"S-000123"\nPRINT 1,1\n`
+          : `^XA^PW${Math.round(c.widthMm * (c.dpi === 300 ? 12 : 8))}^FO16,16^A0N,24,24^FDTest label^FS^BY2,3,60^FO16,50^BCN,60,Y,N,N^FDS-000123^FS^XZ`;
       const r = await fetch(`${c.bridgeUrl.replace(/\/$/, "")}/print`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ printer: c.printerName, language: c.language, data }) });
       const out = await r.json();
       if (!r.ok || out.ok === false) throw new Error(out.error ?? `HTTP ${r.status}`);
@@ -69,7 +68,7 @@ export function LabelSettingsForm({ initial, canManage, sampleBarcode }: { initi
     <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
       <div className="space-y-6">
         <Card>
-          <CardHeader><CardTitle>Label stock</CardTitle></CardHeader>
+          <CardHeader><CardTitle>Label</CardTitle></CardHeader>
           <CardContent className="space-y-4">
             <div className="grid gap-3 sm:grid-cols-3">
               <Field label="Size">
@@ -92,8 +91,8 @@ export function LabelSettingsForm({ initial, canManage, sampleBarcode }: { initi
               <Field label="Gap between labels (mm)"><Input type="number" value={c.gapMm} onChange={(e) => set("gapMm", Number(e.target.value))} disabled={!canManage} /></Field>
               <Field label="Printer resolution">
                 <Select value={c.dpi} onChange={(e) => set("dpi", Number(e.target.value) as 203 | 300)} disabled={!canManage}>
-                  <option value={203}>203 dpi (8 dots/mm)</option>
-                  <option value={300}>300 dpi (12 dots/mm)</option>
+                  <option value={203}>203 dpi</option>
+                  <option value={300}>300 dpi</option>
                 </Select>
               </Field>
               <Field label="Copies per tube"><Input type="number" min={1} max={5} value={c.copies} onChange={(e) => set("copies", Number(e.target.value))} disabled={!canManage} /></Field>
@@ -110,19 +109,19 @@ export function LabelSettingsForm({ initial, canManage, sampleBarcode }: { initi
         </Card>
 
         <Card>
-          <CardHeader><CardTitle>How labels print</CardTitle></CardHeader>
+          <CardHeader><CardTitle>Printing</CardTitle></CardHeader>
           <CardContent className="space-y-4">
-            <div className="grid gap-3 sm:grid-cols-2">
+            {isProvider && <div className="grid gap-3 sm:grid-cols-2">
               <button type="button" disabled={!canManage} onClick={() => set("printMode", "browser")} className={`rounded-xl border p-3 text-left ${c.printMode === "browser" ? "border-brand-600 bg-brand-50" : "border-border"}`}>
                 <p className="font-semibold">Browser print</p>
-                <p className="text-xs text-muted-foreground">Any label printer with a Windows/Mac driver. Set the same label size in the driver, margins “None”.</p>
+                <p className="text-xs text-muted-foreground">Through the printer driver. Set the same label size there, margins None.</p>
               </button>
               <button type="button" disabled={!canManage} onClick={() => set("printMode", "bridge")} className={`rounded-xl border p-3 text-left ${c.printMode === "bridge" ? "border-brand-600 bg-brand-50" : "border-border"}`}>
-                <p className="font-semibold">Direct (Nidanyo Bridge) <Badge tone="brand">recommended</Badge></p>
-                <p className="text-xs text-muted-foreground">One click, no dialog. Sends ZPL / TSPL to the printer through the bridge running on this PC.</p>
+                <p className="font-semibold">Direct (Nidanyo Bridge)</p>
+                <p className="text-xs text-muted-foreground">One click, no print window.</p>
               </button>
-            </div>
-            {c.printMode === "bridge" && (
+            </div>}
+            {isProvider && c.printMode === "bridge" && (
               <div className="space-y-3 rounded-xl border border-border p-3">
                 <div className="grid gap-3 sm:grid-cols-3">
                   <Field label="Printer language">
@@ -139,10 +138,10 @@ export function LabelSettingsForm({ initial, canManage, sampleBarcode }: { initi
                   <Button variant="outline" size="sm" onClick={testPrint}><Printer className="size-4" /> Print test label</Button>
                 </div>
                 {bridge && <p className={`text-sm ${bridge.ok ? "text-brand-700" : "text-destructive"}`}>{bridge.text}</p>}
-                <p className="text-xs text-muted-foreground">Thermal printer fonts can&apos;t print Devanagari; names are printed in Latin letters in this mode. Use browser print if names are entered in Nepali.</p>
+                <p className="text-xs text-muted-foreground">Names in Nepali script need browser print.</p>
               </div>
             )}
-            <Toggle k="autoPrintOnBill" label="Print tube labels automatically after “Create visit & bill”" />
+            <Toggle k="autoPrintOnBill" label="Print tube labels as soon as a visit is created" />
           </CardContent>
         </Card>
 
@@ -156,7 +155,6 @@ export function LabelSettingsForm({ initial, canManage, sampleBarcode }: { initi
             <div className="rounded border border-dashed border-border p-2">
               <LabelFace label={SAMPLE} cfg={c} barcode={sampleBarcode} />
             </div>
-            <p className="text-center text-xs text-muted-foreground">Code 128 — reads on every handheld scanner and analyzer barcode reader.</p>
           </CardContent>
         </Card>
       </div>

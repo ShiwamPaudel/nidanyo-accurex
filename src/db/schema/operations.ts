@@ -243,6 +243,9 @@ export const analyzers = sqliteTable("analyzers", {
   driverOptions: text("driver_options", { mode: "json" }).$type<Record<string, unknown>>(),
   lastSeenAt: integer("last_seen_at", { mode: "timestamp" }),
   lastError: text("last_error"),
+  // ── Kept by the lab on the Machines screen ──
+  serialNo: text("serial_no"),
+  serviceContact: text("service_contact"),
   ...timestamps,
 });
 
@@ -395,17 +398,40 @@ export const criticalCalls = sqliteTable(
 
 // ── Inventory ──────────────────────────────────────────────────────────────
 
-/** inventory_items — reagents, kits and consumables. */
+/** suppliers — who the lab buys reagents and consumables from. */
+export const suppliers = sqliteTable("suppliers", {
+  id: idCol(),
+  labId: text("lab_id").notNull().references(() => labs.id),
+  name: text("name").notNull(),
+  contactPerson: text("contact_person"),
+  phone: text("phone"),
+  email: text("email"),
+  address: text("address"),
+  panNo: text("pan_no"),
+  isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
+  ...timestamps,
+  ...actorColumns,
+});
+
+export const ITEM_CATEGORIES = ["reagent", "kit", "consumable", "media", "control", "calibrator", "other"] as const;
+export type ItemCategory = (typeof ITEM_CATEGORIES)[number];
+
+/** inventory_items — reagents, kits and consumables, each belonging to a machine. */
 export const inventoryItems = sqliteTable("inventory_items", {
   id: idCol(),
   labId: text("lab_id").notNull().references(() => labs.id),
   name: text("name").notNull(),
-  category: text("category", { enum: ["reagent", "kit", "consumable", "media", "control", "other"] }).notNull().default("reagent"),
+  category: text("category", { enum: ITEM_CATEGORIES }).notNull().default("reagent"),
   unit: text("unit").notNull().default("unit"), // kit, box, can, pack
+  packSize: text("pack_size"), // 4 × 40 mL
+  /** The machine (analyzers.id) that uses it; null = general use. */
+  machineId: text("machine_id"),
+  supplierId: text("supplier_id"),
   reorderLevel: real("reorder_level").notNull().default(0),
+  /** Rate on the latest purchase. */
   unitCost: real("unit_cost").notNull().default(0),
+  /** No longer used (Dec 2026): stock was once linked to tests. See machineId / supplierId. */
   supplier: text("supplier"),
-  /** Optional link: each approved result of this test uses 1/testsPerUnit of a unit. */
   testId: text("test_id"),
   testsPerUnit: real("tests_per_unit"),
   isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
@@ -419,7 +445,9 @@ export const inventoryLots = sqliteTable(
     id: idCol(),
     labId: text("lab_id").notNull().references(() => labs.id),
     itemId: text("item_id").notNull().references(() => inventoryItems.id),
+    purchaseId: text("purchase_id"), // null = opening stock
     lotNo: text("lot_no").notNull(),
+    /** End of the expiry day at the lab; null = does not expire. */
     expiryDate: integer("expiry_date", { mode: "timestamp" }),
     qtyReceived: real("qty_received").notNull(),
     qtyRemaining: real("qty_remaining").notNull(),
@@ -427,7 +455,7 @@ export const inventoryLots = sqliteTable(
     receivedAt: integer("received_at", { mode: "timestamp" }).notNull().$defaultFn(() => new Date()),
     ...timestamps,
   },
-  (t) => ({ itemIdx: index("inventory_lots_item_idx").on(t.itemId) }),
+  (t) => ({ itemIdx: index("inventory_lots_item_idx").on(t.itemId), purchaseIdx: index("inventory_lots_purchase_idx").on(t.purchaseId) }),
 );
 
 /** inventory_txns — every stock movement. qty is positive in, negative out. */
@@ -438,6 +466,8 @@ export const inventoryTxns = sqliteTable(
     labId: text("lab_id").notNull().references(() => labs.id),
     itemId: text("item_id").notNull(),
     lotId: text("lot_id"),
+    /** The machine it was issued to. */
+    machineId: text("machine_id"),
     type: text("type", { enum: ["receive", "issue", "usage", "adjust", "expire"] }).notNull(),
     qty: real("qty").notNull(),
     note: text("note"),
@@ -445,7 +475,87 @@ export const inventoryTxns = sqliteTable(
     actorName: text("actor_name"),
     at: integer("at", { mode: "timestamp" }).notNull().$defaultFn(() => new Date()),
   },
-  (t) => ({ itemAtIdx: index("inventory_txns_item_at_idx").on(t.itemId, t.at) }),
+  (t) => ({ itemAtIdx: index("inventory_txns_item_at_idx").on(t.itemId, t.at), atIdx: index("inventory_txns_at_idx").on(t.at) }),
+);
+
+/** purchases — one supplier bill and the goods that came with it. */
+export const purchases = sqliteTable(
+  "purchases",
+  {
+    id: idCol(),
+    labId: text("lab_id").notNull().references(() => labs.id),
+    code: text("code").notNull(), // PUR-00001
+    supplierId: text("supplier_id").notNull().references(() => suppliers.id),
+    billNo: text("bill_no").notNull(),
+    billDate: integer("bill_date", { mode: "timestamp" }).notNull(),
+    receivedAt: integer("received_at", { mode: "timestamp" }).notNull(),
+    subtotal: real("subtotal").notNull().default(0),
+    discount: real("discount").notNull().default(0),
+    vat: real("vat").notNull().default(0),
+    total: real("total").notNull().default(0),
+    /** short = billed goods are still missing. */
+    status: text("status", { enum: ["complete", "short", "cancelled"] }).notNull().default("complete"),
+    notes: text("notes"),
+    cancelReason: text("cancel_reason"),
+    receivedByName: text("received_by_name"),
+    ...timestamps,
+    ...actorColumns,
+  },
+  (t) => ({ receivedIdx: index("purchases_received_idx").on(t.receivedAt), supplierBillIdx: index("purchases_supplier_bill_idx").on(t.supplierId, t.billNo) }),
+);
+
+export const SHORT_REASONS = ["not_received", "damaged", "wrong_item", "expired"] as const;
+export type ShortReason = (typeof SHORT_REASONS)[number];
+
+/** purchase_items — a line of the bill: what was billed against what arrived. */
+export const purchaseItems = sqliteTable(
+  "purchase_items",
+  {
+    id: idCol(),
+    labId: text("lab_id").notNull().references(() => labs.id),
+    purchaseId: text("purchase_id").notNull().references(() => purchases.id),
+    itemId: text("item_id").notNull().references(() => inventoryItems.id),
+    machineId: text("machine_id"), // the item's machine on the day
+    lotNo: text("lot_no"),
+    expiryDate: integer("expiry_date", { mode: "timestamp" }),
+    billedQty: real("billed_qty").notNull(),
+    /** Accepted into stock when the bill was entered. */
+    receivedQty: real("received_qty").notNull(),
+    /** Missing goods the supplier delivered afterwards. */
+    laterQty: real("later_qty").notNull().default(0),
+    rate: real("rate").notNull().default(0),
+    shortReason: text("short_reason", { enum: SHORT_REASONS }),
+    remark: text("remark"),
+    displayOrder: integer("display_order").notNull().default(0),
+    ...timestamps,
+  },
+  (t) => ({ purchaseIdx: index("purchase_items_purchase_idx").on(t.purchaseId), itemIdx: index("purchase_items_item_idx").on(t.itemId) }),
+);
+
+export type NoticeLine = { purchaseItemId: string; itemName: string; unit: string; machine: string | null; billedQty: number; receivedQty: number; shortQty: number; rate: number; reason: ShortReason; remark: string | null };
+
+/** goods_notices — GNR: Goods Not Received notice sent to the supplier. Lines are as issued. */
+export const goodsNotices = sqliteTable(
+  "goods_notices",
+  {
+    id: idCol(),
+    labId: text("lab_id").notNull().references(() => labs.id),
+    code: text("code").notNull(), // GNR-00001
+    purchaseId: text("purchase_id").notNull().references(() => purchases.id),
+    supplierId: text("supplier_id").notNull().references(() => suppliers.id),
+    lines: text("lines", { mode: "json" }).$type<NoticeLine[]>().notNull(),
+    amount: real("amount").notNull().default(0),
+    note: text("note"),
+    status: text("status", { enum: ["open", "delivered", "credited", "cancelled"] }).notNull().default("open"),
+    closingNote: text("closing_note"), // credit note no. or reason
+    closedAt: integer("closed_at", { mode: "timestamp" }),
+    closedByName: text("closed_by_name"),
+    issuedAt: integer("issued_at", { mode: "timestamp" }).notNull().$defaultFn(() => new Date()),
+    issuedByName: text("issued_by_name"),
+    ...timestamps,
+    ...actorColumns,
+  },
+  (t) => ({ purchaseIdx: index("goods_notices_purchase_idx").on(t.purchaseId), issuedIdx: index("goods_notices_issued_idx").on(t.issuedAt) }),
 );
 
 // ── Histopathology ─────────────────────────────────────────────────────────

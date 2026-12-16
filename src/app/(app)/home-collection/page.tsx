@@ -40,7 +40,6 @@ export default async function HomeCollectionPage({ searchParams }: { searchParam
     <>
       <PageHeader
         title="Home Collection"
-        description="Bills are made here; collectors draw the tubes at the patient's home or collection point and hand them over at the lab."
         actions={
           <>
             <a href="/m" target="_blank" rel="noreferrer" className="inline-flex h-10 items-center gap-2 rounded-lg border border-border px-4 text-sm font-medium hover:bg-muted"><Smartphone className="size-4" /> Collector app</a>
@@ -56,7 +55,7 @@ export default async function HomeCollectionPage({ searchParams }: { searchParam
               <span className="relative flex size-2.5"><span className="absolute inline-flex size-full animate-ping rounded-full bg-amber-400 opacity-75" /><span className="relative inline-flex size-2.5 rounded-full bg-amber-500" /></span>
               Add-on tests waiting for approval · {addons.length}
             </CardTitle>
-            <p className="text-sm text-muted-foreground">The patient asked the collector for more tests. Approving adds them to the visit and the bill at the patient&apos;s rate; new tubes appear on the collector&apos;s phone.</p>
+            <p className="text-sm text-muted-foreground">Approving adds the tests to the visit and the bill.</p>
           </CardHeader>
           <CardContent className="grid gap-3 lg:grid-cols-2">
             {addons.map((a) => (
@@ -86,7 +85,7 @@ export default async function HomeCollectionPage({ searchParams }: { searchParam
         <StatCard label="Booked" value={String(allDay.filter((j) => j.job.status !== "cancelled").length)} sub={fmtDate(day)} icon={Bike} />
         <StatCard label="Out in the field" value={String(count(["assigned", "en_route", "arrived"]))} sub={`${count(["en_route"])} on the way · ${count(["arrived"])} at patient`} icon={Clock} tone="warning" />
         <StatCard label="Collected, not at lab" value={String(count(["collected"]))} sub="waiting for hand-over" icon={TestTube} tone="info" />
-        <StatCard label="Handed over" value={String(count(["delivered"]))} sub="received through Sample Receiving" icon={CheckCircle2} tone="brand" />
+        <StatCard label="Handed over" value={String(count(["delivered"]))} sub="received at the lab" icon={CheckCircle2} tone="brand" />
       </div>
 
       {collectors.length === 0 && (
@@ -118,7 +117,7 @@ export default async function HomeCollectionPage({ searchParams }: { searchParam
       </div>
 
       {jobs.length === 0 ? (
-        <EmptyState icon={Bike} title="No home collections" description="Tick “Send a collector” when creating a visit, or assign one here for a visit already billed." />
+        <EmptyState icon={Bike} title="No home collections" description="Tick “Send a collector” on a new visit, or assign a billed visit here." />
       ) : (
         <TableWrap>
           <Table>

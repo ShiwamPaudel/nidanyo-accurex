@@ -21,7 +21,7 @@ export default async function ApprovalPage({ searchParams }: { searchParams: Pro
 
   return (
     <>
-      <PageHeader title="Result Approval" description="Review submitted results, approve and sign, or send back for correction." />
+      <PageHeader title="Result Approval" />
       <div className="mb-4"><SearchBar placeholder="Search visit, patient or phone…" /></div>
 
       {rows.length === 0 ? (

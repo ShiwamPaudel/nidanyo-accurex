@@ -39,7 +39,7 @@ export default async function CollectorHome({ searchParams }: { searchParams: Pr
           <p className="mt-1 text-sm text-muted-foreground">
             {toHandOver.length === 0
               ? "Nothing to hand over. Completed collections appear here."
-              : `${toHandOver.length} collection${toHandOver.length === 1 ? "" : "s"} · ${toHandOver.reduce((s, j) => s + j.tubesCollected, 0)} tubes. Tap when you give the box to Sample Receiving — they scan each tube in.`}
+              : `${toHandOver.length} collection${toHandOver.length === 1 ? "" : "s"} · ${toHandOver.reduce((s, j) => s + j.tubesCollected, 0)} tubes. Tap when you hand over the box.`}
           </p>
           {isCollector && toHandOver.length > 0 && <HandOverButton jobs={toHandOver.length} />}
         </div>
@@ -59,7 +59,7 @@ export default async function CollectorHome({ searchParams }: { searchParams: Pr
         <div className="flex flex-col items-center gap-2 rounded-2xl bg-card px-6 py-12 text-center shadow-card">
           <CalendarX2 className="size-10 text-muted-foreground" />
           <p className="font-semibold">No collections {tab === "today" ? "for today" : tab === "upcoming" ? "booked ahead" : "yet"}</p>
-          <p className="text-sm text-muted-foreground">New jobs from the front desk show up here automatically.</p>
+          <p className="text-sm text-muted-foreground">New jobs show up here.</p>
         </div>
       )}
 

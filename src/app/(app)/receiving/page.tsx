@@ -32,7 +32,6 @@ export default async function ReceivingPage({ searchParams }: { searchParams: Pr
     <>
       <PageHeader
         title="Sample Receiving"
-        description="Scan the courier box from a collection centre — every tube is checked in, timed and inspected"
         actions={<NewManifestButton clients={clients.filter((c) => c.type === "collection_centre" || c.type === "hospital" || c.type === "clinic").map((c) => ({ id: c.id, name: c.name }))} />}
       />
 
@@ -76,7 +75,7 @@ export default async function ReceivingPage({ searchParams }: { searchParams: Pr
             <CardHeader><CardTitle>In-house tubes to receive</CardTitle></CardHeader>
             <CardContent>
               {inHouse.length === 0 ? (
-                <EmptyState icon={ScanBarcode} title="All caught up" description="Every tube collected here has reached the bench." className="py-8" />
+                <EmptyState icon={ScanBarcode} title="All caught up" description="No tubes are waiting." className="py-8" />
               ) : (
                 <ul className="space-y-1.5 text-sm">
                   {inHouse.slice(0, 15).map((s) => (

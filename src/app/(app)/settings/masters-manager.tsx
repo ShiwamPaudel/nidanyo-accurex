@@ -178,7 +178,7 @@ function MasterForm({ kind, initial, onClose }: { kind: MasterKind; initial: Mas
       <div className="space-y-3">
         <Field label="Name" required><Input value={form.name} onChange={(e) => set("name", e.target.value)} autoFocus /></Field>
         {kind === "department" && (
-          <Field label="Display order" hint="Lower numbers print first on reports and appear first on the result entry screen. Departments sharing a number fall back to alphabetical order.">
+          <Field label="Display order" hint="Lower numbers come first">
             <Input
               type="number"
               min={0}
@@ -188,7 +188,7 @@ function MasterForm({ kind, initial, onClose }: { kind: MasterKind; initial: Mas
           </Field>
         )}
         {kind === "department" && (
-          <Field label="Billing only" hint="Charged on the bill but produces no lab report — no result entry, and no report QR on a bill made up only of these. Use for Dental, Radiology, Consultation, Physiotherapy…">
+          <Field label="Billing only" hint="Charged but has no lab report, e.g. Radiology, Consultation">
             <label className="flex items-center gap-2 text-sm">
               <input
                 type="checkbox"
@@ -203,7 +203,7 @@ function MasterForm({ kind, initial, onClose }: { kind: MasterKind; initial: Mas
         {kind === "department" && !form.billingOnly && (
           <Field
             label="Columns to print on the report"
-            hint="Uncheck a column that this department never fills in — it is then left out of this department’s table on the report instead of printing blank on every line. Other departments are unaffected, and any values already saved are kept."
+            hint="Unticked columns are left off this department’s reports"
           >
             <div className="space-y-2">
               <label className="flex items-center gap-2 text-sm">
@@ -242,7 +242,7 @@ function MasterForm({ kind, initial, onClose }: { kind: MasterKind; initial: Mas
               <Field label="Phone"><Input value={form.phone} onChange={(e) => set("phone", e.target.value)} /></Field>
             </div>
             <Field label="Clinic / Hospital"><Input value={form.clinic} onChange={(e) => set("clinic", e.target.value)} /></Field>
-            <Field label="Commission %" hint="Optional — for referral commission reports"><Input type="number" min={0} max={100} value={form.commissionPercent} onChange={(e) => set("commissionPercent", Number(e.target.value))} /></Field>
+            <Field label="Commission %" hint="Optional"><Input type="number" min={0} max={100} value={form.commissionPercent} onChange={(e) => set("commissionPercent", Number(e.target.value))} /></Field>
           </>
         )}
       </div>

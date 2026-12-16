@@ -54,7 +54,7 @@ export function RegisterBridgeButton({ serverUrl }: { serverUrl: string }) {
   return (
     <>
       <Button variant="outline" onClick={() => setOpen(true)}><KeyRound /> Register bridge</Button>
-      <Modal open={open} onClose={() => setOpen(false)} title="Register a bridge PC" description="The bridge is a small program on the PC the analyzers are cabled to. It talks ASTM / HL7 to the instruments and HTTPS to this system."
+      <Modal open={open} onClose={() => setOpen(false)} title="Register a bridge PC" description="The PC the machines are cabled to."
         footer={<><Button variant="ghost" onClick={() => setOpen(false)}>Cancel</Button><Button loading={pending} onClick={() => start(async () => {
           const r = await createBridge({ name });
           if (!r.ok) return void toast.error(r.error);
@@ -252,7 +252,7 @@ export function AnalyzerForm({ initial, departments, bridges, onSaved, compact }
 
       {!compact && (
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Driver options (JSON, optional)" hint={'Model quirks, e.g. {"sampleIdField":"O3"} or {"encoding":"latin1"}'}>
+          <Field label="Driver options (JSON, optional)" hint={'Model quirks, e.g. {"sampleIdField":4} or {"encoding":"latin1"}'}>
             <Textarea rows={3} className="font-mono text-xs" value={v.driverOptions ?? ""} onChange={(e) => set("driverOptions", e.target.value || null)} placeholder="{}" />
           </Field>
           <div className="space-y-3">
@@ -481,7 +481,6 @@ export function TestConsole({ analyzerId, bidirectional }: { analyzerId: string;
           <div className="mt-2 flex flex-wrap gap-1">{order.tests.map((t) => <Badge key={t.code} tone="info" title={t.name}>{t.code}</Badge>)}</div>
         </div>
       )}
-      <p className="text-xs text-muted-foreground">Results go through the same path as the real analyzer (mapping, unit factor, flags, QC and auto-verify) and are marked as analyzer results.</p>
     </div>
   );
 }

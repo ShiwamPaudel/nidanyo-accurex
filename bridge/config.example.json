@@ -1,6 +1,6 @@
 {
-  "server": "https://your-lab.example.com",
-  "key": "nbk_paste_the_key_shown_once_in_Analyzers_and_Interface",
+  "server": "https://lab.accurexdiagnostic.com.np",
+  "key": "nbk_paste_the_key_shown_once_in_Interfacing",
 
   "localPort": 9750,
   "allowedOrigins": [],

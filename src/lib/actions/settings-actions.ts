@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { and, eq, ne } from "drizzle-orm";
 import { db } from "@/db/client";
 import { labs, labSettings, users, roles, paymentModes, labAssets, reportSignatories } from "@/db/schema";
-import { authorize } from "@/lib/auth/guard";
+import { authorize, authorizeProvider, isProvider } from "@/lib/auth/guard";
 import { PERMISSIONS } from "@/lib/rbac/permissions";
 import { hashPassword } from "@/lib/crypto";
 import { storage } from "@/lib/storage";
@@ -251,14 +251,14 @@ export async function saveUser(input: UserInput & { id?: string }): Promise<Acti
     const d = parsed.data;
     const email = d.email.toLowerCase();
     const role = (await db.select().from(roles).where(eq(roles.id, d.roleId))).at(0);
-    if (!role) return fail("Selected role not found.");
+    if (!role || (role.key === "super_admin" && !isProvider(admin))) return fail("Selected role not found.");
 
     const dup = (await db.select().from(users).where(eq(users.email, email))).at(0);
     if (dup && dup.id !== input.id) return fail("A user with this email already exists.");
 
     if (input.id) {
       const existing = (await db.select().from(users).where(and(eq(users.id, input.id), eq(users.labId, admin.labId)))).at(0);
-      if (!existing) return fail("User not found.");
+      if (!existing || (existing.roleKey === "super_admin" && !isProvider(admin))) return fail("User not found.");
       await db
         .update(users)
         .set({
@@ -299,6 +299,8 @@ export async function setUserActive(id: string, active: boolean): Promise<Action
   return run(async () => {
     const admin = await authorize(PERMISSIONS.USERS_MANAGE);
     if (id === admin.id) return fail("You cannot deactivate your own account.");
+    const target = (await db.select({ roleKey: users.roleKey }).from(users).where(and(eq(users.id, id), eq(users.labId, admin.labId)))).at(0);
+    if (!target || (target.roleKey === "super_admin" && !isProvider(admin))) return fail("User not found.");
     await db.update(users).set({ isActive: active }).where(and(eq(users.id, id), eq(users.labId, admin.labId)));
     await audit(admin, "user.toggle", { entity: "user", entityId: id, summary: active ? "Activated user" : "Deactivated user" });
     revalidatePath("/settings/users");
@@ -352,12 +354,12 @@ export async function sendTestEmail(email: string): Promise<ActionResult> {
     const res = await sendEmail({
       labId: admin.labId,
       toEmail: email.trim(),
-      subject: "Nidanyo test email",
-      html: "<p>This is a test email from Nidanyo — your email configuration is working.</p>",
+      subject: "Test email",
+      html: "<p>This is a test email. Email is working.</p>",
       purpose: "test",
       sentBy: admin.id,
     });
-    if (!res.ok) return fail(res.error ?? "Could not send the test email. Please check your email settings.");
+    if (!res.ok) return fail(res.error ?? "Could not send the test email. Contact Infobytes Nepal.");
     return ok(undefined, "Test email sent");
   });
 }
@@ -366,8 +368,8 @@ export async function sendTestSms(phone: string): Promise<ActionResult> {
   return run(async () => {
     const admin = await authorize(PERMISSIONS.SETTINGS_MANAGE);
     if (!phone || phone.trim().length < 6) return fail("Enter a valid phone number.");
-    const res = await sendSms({ labId: admin.labId, toPhone: phone.trim(), body: "Nidanyo test message — your SMS configuration is working.", purpose: "other", sentBy: admin.id });
-    if (!res.ok) return fail(res.error ?? "Could not send the test message. Please check your SMS settings.");
+    const res = await sendSms({ labId: admin.labId, toPhone: phone.trim(), body: "Test message. SMS is working.", purpose: "other", sentBy: admin.id });
+    if (!res.ok) return fail(res.error ?? "Could not send the test message. Contact Infobytes Nepal.");
     return ok(undefined, "Test message sent");
   });
 }
@@ -380,6 +382,11 @@ export async function saveLabelConfig(input: Record<string, unknown>): Promise<A
     const user = await authorize(PERMISSIONS.SETTINGS_MANAGE);
     const { resolveLabelConfig } = await import("@/lib/label-config");
     const cfg = resolveLabelConfig(input);
+    if (!isProvider(user)) {
+      // The label-printer connection is set up by the provider: keep it as saved.
+      const saved = resolveLabelConfig((await db.select({ c: labSettings.labelConfig }).from(labSettings).where(eq(labSettings.labId, user.labId))).at(0)?.c);
+      Object.assign(cfg, { printMode: saved.printMode, language: saved.language, bridgeUrl: saved.bridgeUrl, printerName: saved.printerName });
+    }
     if (cfg.printMode === "bridge" && !/^https?:\/\/[^\s]+$/.test(cfg.bridgeUrl)) return fail("Enter the bridge address, e.g. http://127.0.0.1:9750");
     await db.update(labSettings).set({ labelConfig: cfg as unknown as Record<string, unknown> }).where(eq(labSettings.labId, user.labId));
     await audit(user, "settings.labels", { summary: `Labels: ${cfg.widthMm}×${cfg.heightMm} mm, ${cfg.printMode}${cfg.printMode === "bridge" ? ` (${cfg.language.toUpperCase()})` : ""}` });
@@ -391,7 +398,7 @@ export async function saveLabelConfig(input: Record<string, unknown>): Promise<A
 /** Turn the patient portal API on with a new key (any earlier key stops working), or off. */
 export async function setPortalKey(on: boolean): Promise<ActionResult<{ key: string | null }>> {
   return run(async () => {
-    const user = await authorize(PERMISSIONS.SETTINGS_MANAGE);
+    const user = await authorizeProvider();
     const k = on ? newPortalKey() : null;
     await db
       .update(labSettings)

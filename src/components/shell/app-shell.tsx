@@ -18,6 +18,7 @@ export interface ShellUser {
   email: string;
   roleName: string;
   permissions: PermissionKey[];
+  isProvider: boolean;
 }
 
 export function AppShell({
@@ -32,7 +33,7 @@ export function AppShell({
   children: React.ReactNode;
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
-  const sections = visibleNav(user.permissions);
+  const sections = visibleNav(user.permissions, user.isProvider);
 
   return (
     <div className="min-h-screen bg-surface">

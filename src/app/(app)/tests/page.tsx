@@ -31,7 +31,7 @@ export default async function TestsPage({ searchParams }: { searchParams: Promis
 
   return (
     <>
-      <PageHeader title="Tests" description="Manage your test catalog, pricing, reference ranges, and parameters." actions={canManage && <NewTestButton departments={deptOpts} sampleTypes={sampleOpts} />} />
+      <PageHeader title="Tests" actions={canManage && <NewTestButton departments={deptOpts} sampleTypes={sampleOpts} />} />
       <div className="mb-4"><SearchBar placeholder="Search test name or code…" /></div>
 
       {rows.length === 0 ? (
