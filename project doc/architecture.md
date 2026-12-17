@@ -31,7 +31,9 @@ public/sw.js           service worker (push, offline collector pages)
 | Adding tests to a visit | `visit-tests.ts` (`appendToVisit`) |
 | Tubes | `sample-core.ts` |
 | Saving results, flags | `results-core.ts` (`saveResultsAs`, shared by staff and analyzers), `result-flags.ts` |
+| Reference ranges by gender/age | `ref-ranges.ts` (`resolveRange`), editor `tests/range-rows-editor.tsx`, printed by `components/range-text.tsx`. The printed copy is `result_values.ref_text`, columns separated by tabs |
 | Culture and biopsy results | `special-results.ts` |
+| Units, methods, antibiotics, organisms, panels | `lab-lists.ts`, `queries/lab-lists.ts`, `actions/lab-list-actions.ts` |
 | Report release | `report-engine.ts`, `queries/public-report.ts` |
 | Report content | `queries/report.ts` (`getReportData`), order in `report-order.ts`, signatures in `report-signatories.ts` |
 | Report text and signature placement | `report-layout.ts`, `components/print/report-sheet.tsx` |

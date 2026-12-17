@@ -4,6 +4,7 @@ import { ArrowLeft, UserRound } from "lucide-react";
 import { requirePermission, hasPermission } from "@/lib/auth/guard";
 import { PERMISSIONS } from "@/lib/rbac/permissions";
 import { getVisitResults } from "@/lib/queries/results";
+import { getCultureLists } from "@/lib/queries/lab-lists";
 import { getVisitImages } from "@/lib/queries/report-images";
 import { ReportImages } from "@/components/report-images";
 import { PageHeader } from "@/components/ui/page";
@@ -11,7 +12,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/feedback";
 import { ageLabel } from "@/lib/utils";
-import { refRangeText } from "@/lib/result-flags";
+import { resolveRange } from "@/lib/ref-ranges";
 import { ResultEntryForm, type EntryDef, type RowDef } from "./result-entry-form";
 import { db } from "@/db/client";
 import { histoCases, histoTemplates, sampleTypes } from "@/db/schema";
@@ -30,15 +31,22 @@ export default async function ResultEntryPage({ params }: { params: Promise<{ vi
   // Culture and histopathology entries get their own editors.
   const specialIds = entries.filter((x) => isSpecialKind(x.test?.resultType)).map((x) => x.entry.id);
   const stIds = [...new Set(entries.map((x) => x.sample?.sampleTypeId).filter(Boolean))] as string[];
-  const [images, stRows, cases, templates] = await Promise.all([
+  const [images, stRows, cases, templates, cultureLists] = await Promise.all([
     getVisitImages(user.labId, visitId),
     stIds.length ? db.select({ id: sampleTypes.id, name: sampleTypes.name }).from(sampleTypes).where(inArray(sampleTypes.id, stIds)) : [],
     specialIds.length ? db.select().from(histoCases).where(inArray(histoCases.resultEntryId, specialIds)) : [],
     specialIds.length
       ? db.select({ id: histoTemplates.id, name: histoTemplates.name, gross: histoTemplates.gross, microscopic: histoTemplates.microscopic, diagnosis: histoTemplates.diagnosis }).from(histoTemplates).where(and(eq(histoTemplates.labId, user.labId), eq(histoTemplates.isActive, true))).orderBy(asc(histoTemplates.name))
       : [],
+    entries.some((x) => x.test?.resultType === "culture") ? getCultureLists(user.labId) : undefined,
   ]);
   const stName = new Map(stRows.map((r) => [r.id, r.name]));
+
+  // The technician sees the range this patient's result is checked against.
+  const rangeFor = (src: Parameters<typeof resolveRange>[0]) => {
+    const { refLow, refHigh, criticalLow, criticalHigh, ownText } = resolveRange(src, patient);
+    return { refLow, refHigh, criticalLow, criticalHigh, refText: ownText };
+  };
 
   const formEntries: EntryDef[] = entries.map(({ entry, test, department, params: paramRows, values, sample }) => {
     const locked = entry.status === "approved" || entry.status === "dispatched";
@@ -69,11 +77,7 @@ export default async function ResultEntryPage({ params }: { params: Promise<{ vi
         parameterId: p.id,
         label: p.name,
         unit: p.unit ?? null,
-        refText: refRangeText({ refLow: p.refLow, refHigh: p.refHigh, refRangeText: p.refRangeText }),
-        refLow: p.refLow ?? null,
-        refHigh: p.refHigh ?? null,
-        criticalLow: p.criticalLow ?? null,
-        criticalHigh: p.criticalHigh ?? null,
+        ...rangeFor(p),
         resultType: (p.resultType as RowDef["resultType"]) ?? "numeric",
         options: (p.selectOptions as string[] | null) ?? null,
         value: valueByKey.get(p.id) ?? "",
@@ -84,11 +88,7 @@ export default async function ResultEntryPage({ params }: { params: Promise<{ vi
           parameterId: null,
           label: test?.name ?? entry.testName,
           unit: test?.unit ?? null,
-          refText: refRangeText({ refLow: test?.refLow, refHigh: test?.refHigh, refRangeText: test?.refRangeText }),
-          refLow: test?.refLow ?? null,
-          refHigh: test?.refHigh ?? null,
-          criticalLow: test?.criticalLow ?? null,
-          criticalHigh: test?.criticalHigh ?? null,
+          ...rangeFor(test),
           resultType: (test?.resultType as RowDef["resultType"]) ?? "numeric",
           options: (test?.selectOptions as string[] | null) ?? null,
           value: valueByKey.get("single") ?? "",
@@ -138,7 +138,7 @@ export default async function ResultEntryPage({ params }: { params: Promise<{ vi
         <EmptyState title="Samples not collected yet" description="Collect the samples before entering results." />
       ) : (
         <>
-          <ResultEntryForm visitId={visitId} initialEntries={formEntries} histoTemplates={templates} />
+          <ResultEntryForm visitId={visitId} initialEntries={formEntries} histoTemplates={templates} cultureLists={cultureLists} />
           <ReportImages {...images} canEnter canApprove={hasPermission(user, PERMISSIONS.APPROVAL_ACT)} className="mt-4" />
         </>
       )}

@@ -3,12 +3,13 @@
 import { revalidatePath } from "next/cache";
 import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/db/client";
-import { resultEntries, resultValues, resultVersions, visits, tests, testParameters } from "@/db/schema";
+import { resultEntries, resultValues, resultVersions, visits, tests, testParameters, patients } from "@/db/schema";
 import { authorize } from "@/lib/auth/guard";
 import { PERMISSIONS } from "@/lib/rbac/permissions";
 import { ActionResult, ok, fail, run } from "@/lib/action";
 import { audit } from "@/lib/audit";
-import { computeFlag, isAbnormal, isCritical, refRangeText, type ResultFlag } from "@/lib/result-flags";
+import { computeFlag, isAbnormal, isCritical, type ResultFlag } from "@/lib/result-flags";
+import { resolveRange } from "@/lib/ref-ranges";
 import { saveResultsAs, type ResultEntryInput } from "@/lib/results-core";
 
 /** A stored range counts as "missing" only when nothing was captured at all. */
@@ -46,6 +47,11 @@ export async function previewReferenceRangeSync(visitId: string): Promise<
   });
 }
 
+async function visitPatient(visitId: string) {
+  const rows = await db.select({ patient: patients }).from(visits).innerJoin(patients, eq(visits.patientId, patients.id)).where(eq(visits.id, visitId));
+  return rows.at(0)?.patient;
+}
+
 /** Shared by preview + apply so the two can never disagree about what changes. */
 async function collectRangeSyncItems(labId: string, visitId: string): Promise<RangeSyncPreviewItem[]> {
   const entries = await db
@@ -66,6 +72,8 @@ async function collectRangeSyncItems(labId: string, visitId: string): Promise<Ra
   const paramById = new Map(paramRows.map((p) => [p.id, p]));
   const entryById = new Map(entries.map((e) => [e.id, e]));
 
+  const patient = await visitPatient(visitId);
+
   const out: RangeSyncPreviewItem[] = [];
   for (const v of values) {
     if (!isRangeMissing(v)) continue; // never overwrite a range that was really captured
@@ -73,11 +81,9 @@ async function collectRangeSyncItems(labId: string, visitId: string): Promise<Ra
     if (!entry) continue;
     const test = testById.get(entry.testId);
     const param = v.parameterId ? paramById.get(v.parameterId) : null;
-    const ref = param
-      ? { refLow: param.refLow, refHigh: param.refHigh, criticalLow: param.criticalLow, criticalHigh: param.criticalHigh, refRangeText: param.refRangeText }
-      : { refLow: test?.refLow, refHigh: test?.refHigh, criticalLow: test?.criticalLow, criticalHigh: test?.criticalHigh, refRangeText: test?.refRangeText };
+    const ref = resolveRange(param ?? test, patient);
 
-    const newRef = refRangeText(ref);
+    const newRef = ref.refText;
     if (newRef === "—") continue; // catalog still has nothing to offer
 
     const newFlag = v.valueNum != null ? computeFlag(v.valueNum, ref) : "normal";
@@ -126,6 +132,8 @@ export async function syncReferenceRanges(visitId: string): Promise<ActionResult
     const paramRows = await db.select().from(testParameters).where(inArray(testParameters.testId, testIds));
     const paramById = new Map(paramRows.map((p) => [p.id, p]));
 
+    const patient = await visitPatient(visitId);
+
     let updated = 0;
     let flagChanges = 0;
     const touchedEntryIds = new Set<string>();
@@ -135,18 +143,16 @@ export async function syncReferenceRanges(visitId: string): Promise<ActionResult
       for (const v of values.filter((x) => x.resultEntryId === entry.id)) {
         if (!isRangeMissing(v)) continue;
         const param = v.parameterId ? paramById.get(v.parameterId) : null;
-        const ref = param
-          ? { refLow: param.refLow, refHigh: param.refHigh, criticalLow: param.criticalLow, criticalHigh: param.criticalHigh, refRangeText: param.refRangeText }
-          : { refLow: test?.refLow, refHigh: test?.refHigh, criticalLow: test?.criticalLow, criticalHigh: test?.criticalHigh, refRangeText: test?.refRangeText };
+        const ref = resolveRange(param ?? test, patient);
 
-        const newRef = refRangeText(ref);
+        const newRef = ref.refText;
         if (newRef === "—") continue;
         const newFlag: ResultFlag = v.valueNum != null ? computeFlag(v.valueNum, ref) : "normal";
         if (newFlag !== (v.flag as ResultFlag)) flagChanges++;
 
         await db
           .update(resultValues)
-          .set({ refText: newRef, refLow: ref.refLow ?? null, refHigh: ref.refHigh ?? null, flag: newFlag })
+          .set({ refText: newRef, refLow: ref.refLow, refHigh: ref.refHigh, flag: newFlag })
           .where(eq(resultValues.id, v.id));
         updated++;
         touchedEntryIds.add(entry.id);

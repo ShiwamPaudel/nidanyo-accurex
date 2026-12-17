@@ -11,7 +11,8 @@ import { loadCatalogCtx, type CatalogCtx } from "@/lib/catalog-expand";
 import { registerHistoCases } from "@/lib/histo";
 import { nextCode } from "@/lib/numbering";
 import { activateReportLinkIfReady } from "@/lib/report-engine";
-import { computeFlag, isAbnormal, isCritical, refRangeText, type ResultFlag } from "@/lib/result-flags";
+import { resolveRange, type RangePatient } from "@/lib/ref-ranges";
+import { computeFlag, isAbnormal, isCritical, type ResultFlag } from "@/lib/result-flags";
 import { isSpecialKind } from "@/lib/special-results";
 import { appendToVisit } from "@/lib/visit-tests";
 
@@ -37,6 +38,9 @@ const SETTING_KEY = "catalog_sync";
 type Entry = typeof resultEntries.$inferSelect;
 type VisitTest = typeof visitTests.$inferSelect;
 type Visit = typeof visits.$inferSelect;
+type Value = typeof resultValues.$inferSelect;
+type Test = typeof tests.$inferSelect;
+type Param = typeof testParameters.$inferSelect;
 
 function groupBy<T>(rows: T[], key: (row: T) => string) {
   const out = new Map<string, T[]>();
@@ -49,6 +53,82 @@ function groupBy<T>(rows: T[], key: (row: T) => string) {
 }
 
 const isDone = (e: { status: string }) => e.status === "approved" || e.status === "dispatched";
+
+/**
+ * The writes that bring one result's stored lines in line with its test as it
+ * is now, for this patient. Typed values never change. Empty when nothing differs.
+ */
+function refreshValues(user: SessionUser, e: Entry, test: Test, paramById: Map<string, Param>, stored: Value[], patient: RangePatient | undefined) {
+  const writes: BatchItem<"sqlite">[] = [];
+  const patch: Partial<typeof resultEntries.$inferInsert> = {};
+  const rank = (v: Value) => (v.parameterId ? paramById.get(v.parameterId)?.displayOrder ?? 9999 : 0);
+  const fresh = [...stored]
+    .sort((a, b) => rank(a) - rank(b) || a.displayOrder - b.displayOrder)
+    .map((v, i) => {
+      const p = v.parameterId ? paramById.get(v.parameterId) : null;
+      // A line since removed from the test keeps its result as it was entered.
+      if (v.parameterId && !p) return { ...v, displayOrder: i };
+      const ref = resolveRange(p ?? test, patient);
+      return {
+        ...v,
+        label: p ? p.name : test.name,
+        unit: p ? p.unit ?? test.unit : test.unit,
+        refText: ref.refText,
+        refLow: ref.refLow,
+        refHigh: ref.refHigh,
+        flag: (v.valueNum != null ? computeFlag(v.valueNum, ref) : v.flag) as ResultFlag,
+        displayOrder: i,
+      };
+    });
+  const before = new Map(stored.map((v) => [v.id, v]));
+  const keys = ["label", "unit", "refText", "refLow", "refHigh", "flag", "displayOrder"] as const;
+  const diff = fresh.filter((v) => keys.some((k) => v[k] !== before.get(v.id)![k]));
+  for (const v of diff) {
+    writes.push(db.update(resultValues).set(Object.fromEntries(keys.map((k) => [k, v[k]]))).where(eq(resultValues.id, v.id)));
+  }
+  if (diff.length) {
+    patch.hasAbnormal = fresh.some((v) => isAbnormal(v.flag));
+    patch.hasCritical = fresh.some((v) => isCritical(v.flag));
+    // What was approved or sent for approval stays on record as a version.
+    if (isDone(e) || e.status === "submitted") {
+      patch.version = e.version + 1;
+      writes.push(db.insert(resultVersions).values({ resultEntryId: e.id, version: e.version + 1, snapshot: fresh, reason: "Synced with the test list", actorId: user.id, actorName: user.name }));
+    }
+  }
+  return { writes, patch, flagChanged: diff.some((v) => v.flag !== before.get(v.id)!.flag) };
+}
+
+/**
+ * A corrected age or gender can move a patient to another reference range.
+ * Results not yet approved follow it; an approved report stays as it was signed.
+ */
+export async function refreshPatientRanges(user: SessionUser, patientId: string): Promise<void> {
+  const rows = await db
+    .select({ entry: resultEntries, patient: patients })
+    .from(resultEntries)
+    .innerJoin(visits, eq(resultEntries.visitId, visits.id))
+    .innerJoin(patients, eq(visits.patientId, patients.id))
+    .where(and(eq(visits.patientId, patientId), eq(visits.labId, user.labId), ne(visits.status, "cancelled"), inArray(resultEntries.status, ["draft", "submitted", "correction_required"])));
+  if (rows.length === 0) return;
+  const testIds = [...new Set(rows.map((r) => r.entry.testId))];
+  const [testRows, params, values] = await Promise.all([
+    db.select().from(tests).where(inArray(tests.id, testIds)),
+    db.select().from(testParameters).where(inArray(testParameters.testId, testIds)),
+    db.select().from(resultValues).where(inArray(resultValues.resultEntryId, rows.map((r) => r.entry.id))).orderBy(asc(resultValues.displayOrder)),
+  ]);
+  const testById = new Map(testRows.map((t) => [t.id, t]));
+  const paramById = new Map(params.map((p) => [p.id, p]));
+  const valuesByEntry = groupBy(values, (v) => v.resultEntryId);
+  for (const { entry: e, patient } of rows) {
+    const test = testById.get(e.testId);
+    const stored = valuesByEntry.get(e.id);
+    if (!test || !stored || isSpecialKind(test.resultType)) continue;
+    const { writes, patch } = refreshValues(user, e, test, paramById, stored, patient);
+    if (writes.length === 0) continue;
+    const [first, ...rest] = [...writes, db.update(resultEntries).set({ ...patch, updatedAt: e.updatedAt }).where(eq(resultEntries.id, e.id))];
+    await db.batch([first, ...rest]);
+  }
+}
 
 export interface SyncStep {
   /** Pass back for the next step; null when finished. */
@@ -121,6 +201,8 @@ export async function syncStep(user: SessionUser, after: string | null): Promise
   const values = toCheck.length
     ? await db.select().from(resultValues).where(inArray(resultValues.resultEntryId, toCheck.map((e) => e.id))).orderBy(asc(resultValues.displayOrder))
     : [];
+  const patientRows = toCheck.length ? await db.select().from(patients).where(inArray(patients.id, [...new Set(visitRows.map((v) => v.patientId))])) : [];
+  const patientById = new Map(patientRows.map((p) => [p.id, p]));
   const valuesByEntry = groupBy(values, (v) => v.resultEntryId);
   const entriesByVisit = groupBy(entries, (e) => e.visitId);
   const vtsByVisit = groupBy(vts, (v) => v.visitId);
@@ -150,41 +232,10 @@ export async function syncStep(user: SessionUser, after: string | null): Promise
 
       const stored = checkIds.has(e.id) ? valuesByEntry.get(e.id) ?? [] : [];
       if (stored.length) {
-        const rank = (v: (typeof stored)[number]) => (v.parameterId ? paramById.get(v.parameterId)?.displayOrder ?? 9999 : 0);
-        const fresh = [...stored]
-          .sort((a, b) => rank(a) - rank(b) || a.displayOrder - b.displayOrder)
-          .map((v, i) => {
-            const p = v.parameterId ? paramById.get(v.parameterId) : null;
-            // A line since removed from the test keeps its result as it was entered.
-            if (v.parameterId && !p) return { ...v, displayOrder: i };
-            const src = p ?? test;
-            return {
-              ...v,
-              label: p ? p.name : test.name,
-              unit: p ? p.unit ?? test.unit : test.unit,
-              refText: refRangeText(src),
-              refLow: src.refLow,
-              refHigh: src.refHigh,
-              flag: (v.valueNum != null ? computeFlag(v.valueNum, src) : v.flag) as ResultFlag,
-              displayOrder: i,
-            };
-          });
-        const before = new Map(stored.map((v) => [v.id, v]));
-        const keys = ["label", "unit", "refText", "refLow", "refHigh", "flag", "displayOrder"] as const;
-        const diff = fresh.filter((v) => keys.some((k) => v[k] !== before.get(v.id)![k]));
-        for (const v of diff) {
-          writes.push(db.update(resultValues).set(Object.fromEntries(keys.map((k) => [k, v[k]]))).where(eq(resultValues.id, v.id)));
-        }
-        if (diff.length) {
-          patch.hasAbnormal = fresh.some((v) => isAbnormal(v.flag));
-          patch.hasCritical = fresh.some((v) => isCritical(v.flag));
-          if (isDone(e) && diff.some((v) => v.flag !== before.get(v.id)!.flag)) flaggedIds.add(visit.id);
-          // What was approved or sent for approval stays on record as a version.
-          if (isDone(e) || e.status === "submitted") {
-            patch.version = e.version + 1;
-            writes.push(db.insert(resultVersions).values({ resultEntryId: e.id, version: e.version + 1, snapshot: fresh, reason: "Synced with the test list", actorId: user.id, actorName: user.name }));
-          }
-        }
+        const r = refreshValues(user, e, test, paramById, stored, patientById.get(visit.patientId));
+        writes.push(...r.writes);
+        Object.assign(patch, r.patch);
+        if (isDone(e) && r.flagChanged) flaggedIds.add(visit.id);
       }
       if (Object.keys(patch).length === 0) continue;
       // updatedAt is kept: queues sort by it, and nobody worked on this result.

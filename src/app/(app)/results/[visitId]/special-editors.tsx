@@ -1,19 +1,26 @@
 "use client";
 
-import { Pill, Plus, Trash2, Microscope, FileText } from "lucide-react";
+import { useState } from "react";
+import { ListChecks, Pill, Plus, Trash2, Microscope, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, Select, Textarea, Label } from "@/components/ui/input";
+import { Modal } from "@/components/ui/modal";
+import { TickList } from "@/components/ui/tick-list";
 import { cn } from "@/lib/utils";
-import { ANTIBIOTIC_PANELS, CULTURE_RESULTS, ORGANISMS, type CultureData, type HistoData, type Interp } from "@/lib/special-results";
+import { COMMON_LISTS, CULTURE_RESULTS, type CultureData, type CultureLists, type HistoData, type Interp } from "@/lib/special-results";
 
 const INTERP: Interp[] = ["Sensitive", "Intermediate", "Resistant"];
 
-export function CultureEditor({ value, onChange, disabled }: { value: CultureData; onChange: (v: CultureData) => void; disabled: boolean }) {
+export function CultureEditor({ value, onChange, disabled, lists = COMMON_LISTS }: { value: CultureData; onChange: (v: CultureData) => void; disabled: boolean; lists?: CultureLists }) {
+  const [choosing, setChoosing] = useState(false);
   const set = <K extends keyof CultureData>(k: K, v: CultureData[K]) => onChange({ ...value, [k]: v });
   const growth = value.result === "Growth";
   const setAb = (i: number, patch: Partial<CultureData["antibiotics"][number]>) => set("antibiotics", value.antibiotics.map((a, j) => (j === i ? { ...a, ...patch } : a)));
+  const addAntibiotics = (names: string[]) =>
+    set("antibiotics", [...value.antibiotics, ...names.filter((n) => !value.antibiotics.some((a) => a.name === n)).map((name) => ({ name, zone: "", interp: "" as const }))]);
+  const unread = value.antibiotics.filter((a) => a.name.trim() && !a.interp).length;
   return (
-    <div className="grid gap-4 lg:grid-cols-[1fr_1.6fr]">
+    <div className="grid gap-4 lg:grid-cols-[1fr_2.2fr]">
       <div className="space-y-3">
         <div><Label>Specimen</Label><Input value={value.specimen} onChange={(e) => set("specimen", e.target.value)} disabled={disabled} placeholder="Mid-stream urine" /></div>
         <div>
@@ -28,7 +35,7 @@ export function CultureEditor({ value, onChange, disabled }: { value: CultureDat
             <div>
               <Label>Organism isolated</Label>
               <Input list="organisms" value={value.organism} onChange={(e) => set("organism", e.target.value)} disabled={disabled} className="font-semibold italic" />
-              <datalist id="organisms">{ORGANISMS.map((o) => <option key={o} value={o} />)}</datalist>
+              <datalist id="organisms">{lists.organisms.map((o) => <option key={o} value={o} />)}</datalist>
             </div>
             <div><Label>Colony count</Label><Input value={value.colonyCount} onChange={(e) => set("colonyCount", e.target.value)} disabled={disabled} placeholder="> 10^5 CFU/mL" /></div>
           </>
@@ -38,27 +45,29 @@ export function CultureEditor({ value, onChange, disabled }: { value: CultureDat
       </div>
       <div className={cn("rounded-lg border border-border p-3", !growth && "opacity-60")}>
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <p className="flex items-center gap-2 font-semibold"><Pill className="size-4" /> Antibiotic sensitivity (Kirby-Bauer)</p>
+          <p className="flex items-center gap-2 font-semibold"><Pill className="size-4" /> Antibiotic sensitivity</p>
           {growth && !disabled && (
-            <Select className="h-8 w-auto text-xs" value="" onChange={(e) => {
-              const panel = ANTIBIOTIC_PANELS[e.target.value];
-              if (panel) set("antibiotics", [...value.antibiotics, ...panel.filter((n) => !value.antibiotics.some((a) => a.name === n)).map((name) => ({ name, zone: "", interp: "" as const }))]);
-            }}>
-              <option value="">Load panel…</option>
-              {Object.keys(ANTIBIOTIC_PANELS).map((p) => <option key={p} value={p}>{p}</option>)}
-            </Select>
+            <div className="flex flex-wrap items-center gap-2">
+              {lists.panels.length > 0 && (
+                <Select aria-label="Load panel" className="h-8 w-auto text-xs" value="" onChange={(e) => addAntibiotics(lists.panels.find((p) => p.name === e.target.value)?.items ?? [])}>
+                  <option value="">Load panel…</option>
+                  {lists.panels.map((p) => <option key={p.name} value={p.name}>{p.name}</option>)}
+                </Select>
+              )}
+              <Button type="button" size="sm" variant="outline" onClick={() => setChoosing(true)}><ListChecks className="size-3.5" /> Choose antibiotics</Button>
+            </div>
           )}
         </div>
         {!growth ? (
           <p className="py-6 text-center text-sm text-muted-foreground">Sensitivity is reported when there is significant growth.</p>
         ) : (
           <table className="w-full text-sm">
-            <thead><tr className="border-b border-border text-left text-xs uppercase text-muted-foreground"><th className="py-1.5">Antibiotic</th><th className="py-1.5">Zone (mm)</th><th className="py-1.5">Interpretation</th><th /></tr></thead>
+            <thead><tr className="border-b border-border text-left text-xs uppercase text-muted-foreground"><th className="w-[45%] py-1.5">Antibiotic</th><th className="py-1.5">Zone (mm)</th><th className="py-1.5">Sensitivity</th><th /></tr></thead>
             <tbody>
               {value.antibiotics.map((a, i) => (
                 <tr key={i} className="border-b border-border/60">
-                  <td className="py-1 pr-2"><Input className="h-8" value={a.name} onChange={(e) => setAb(i, { name: e.target.value })} disabled={disabled} /></td>
-                  <td className="py-1 pr-2"><Input className="h-8 w-20" inputMode="decimal" value={a.zone} onChange={(e) => setAb(i, { zone: e.target.value })} disabled={disabled} /></td>
+                  <td className="py-1 pr-2"><Input list="antibiotics" aria-label="Antibiotic" className="h-8" value={a.name} onChange={(e) => setAb(i, { name: e.target.value })} disabled={disabled} /></td>
+                  <td className="py-1 pr-2"><Input className="h-8 w-16" inputMode="decimal" value={a.zone} onChange={(e) => setAb(i, { zone: e.target.value })} disabled={disabled} /></td>
                   <td className="py-1 pr-2">
                     <div className="flex gap-1">
                       {INTERP.map((t) => (
@@ -86,10 +95,37 @@ export function CultureEditor({ value, onChange, disabled }: { value: CultureDat
           </table>
         )}
         {growth && !disabled && (
-          <Button size="sm" variant="ghost" className="mt-2" onClick={() => set("antibiotics", [...value.antibiotics, { name: "", zone: "", interp: "" }])}><Plus className="size-3.5" /> Add antibiotic</Button>
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+            <Button size="sm" variant="ghost" onClick={() => set("antibiotics", [...value.antibiotics, { name: "", zone: "", interp: "" }])}><Plus className="size-3.5" /> Add antibiotic</Button>
+            {unread > 0 && <p className="text-xs text-muted-foreground">{unread} without a sensitivity will not be saved or printed</p>}
+          </div>
+        )}
+        <datalist id="antibiotics">{lists.antibiotics.map((a) => <option key={a} value={a} />)}</datalist>
+        {choosing && (
+          <ChooseAntibiotics
+            all={lists.antibiotics}
+            chosen={value.antibiotics.map((a) => a.name)}
+            onClose={() => setChoosing(false)}
+            onApply={(names) => {
+              // Unticked ones go; typed names that are not in the list stay.
+              const kept = value.antibiotics.filter((a) => names.includes(a.name) || !lists.antibiotics.includes(a.name));
+              const added = names.filter((n) => !kept.some((a) => a.name === n)).map((name) => ({ name, zone: "", interp: "" as const }));
+              set("antibiotics", [...kept, ...added]);
+              setChoosing(false);
+            }}
+          />
         )}
       </div>
     </div>
+  );
+}
+
+function ChooseAntibiotics({ all, chosen, onApply, onClose }: { all: string[]; chosen: string[]; onApply: (names: string[]) => void; onClose: () => void }) {
+  const [ticked, setTicked] = useState(() => chosen.filter((c) => all.includes(c)));
+  return (
+    <Modal open onClose={onClose} title="Choose antibiotics" footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button onClick={() => onApply(ticked)}>Use {ticked.length} selected</Button></>}>
+      <TickList options={all.map((a) => ({ id: a, name: a }))} value={ticked} onChange={setTicked} />
+    </Modal>
   );
 }
 

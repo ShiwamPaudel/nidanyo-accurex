@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Printer, ArrowLeft } from "lucide-react";
 import { ReportSheet, ReportBody, ReportImageBlock, ReportPageTop, ReportPageBottom, type ReportSheetProps } from "@/components/print/report-sheet";
+import { PrintedOn } from "@/components/print/printed-on";
 import { PrintHeader, PrintFooter } from "@/components/print/letterhead";
 
 const PX_PER_MM = 3.7795275591; // 96dpi
@@ -176,6 +177,7 @@ export function ReportPrintView(props: ReportSheetProps) {
                 <ReportImageBlock image={img} patient={props.patient} visit={props.visit} />
               </div>
             ))}
+            <PrintedOn cal={props.cal} />
           </div>
         )}
       </div>

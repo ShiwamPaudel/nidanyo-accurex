@@ -152,8 +152,8 @@ export async function countSyncableRanges(labId: string, visitId: string): Promi
       and rv.ref_high is null
       and (rv.ref_text is null or trim(rv.ref_text) in ('', '—', '-'))
       and case when rv.parameter_id is not null
-        then (tp.ref_low is not null or tp.ref_high is not null or (tp.ref_range_text is not null and trim(tp.ref_range_text) <> ''))
-        else (t.ref_low is not null or t.ref_high is not null or (t.ref_range_text is not null and trim(t.ref_range_text) <> ''))
+        then (tp.ref_low is not null or tp.ref_high is not null or (tp.ref_range_text is not null and trim(tp.ref_range_text) <> '') or tp.ref_overrides is not null)
+        else (t.ref_low is not null or t.ref_high is not null or (t.ref_range_text is not null and trim(t.ref_range_text) <> '') or t.ref_overrides is not null)
       end
   `);
   return Number(rows[0]?.n ?? 0);

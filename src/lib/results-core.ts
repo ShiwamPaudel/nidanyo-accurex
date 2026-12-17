@@ -2,12 +2,13 @@ import "server-only";
 import { revalidatePath } from "next/cache";
 import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/db/client";
-import { resultEntries, resultValues, resultVersions, visitTests, visits, tests, testParameters } from "@/db/schema";
+import { resultEntries, resultValues, resultVersions, visitTests, visits, tests, testParameters, patients } from "@/db/schema";
 import type { SessionUser } from "@/lib/auth/session";
 import { ActionResult, ok, fail } from "@/lib/action";
 import { audit, activity } from "@/lib/audit";
 import { notifyApprovalNeeded, notifyCritical } from "@/lib/notify";
-import { computeFlag, isAbnormal, isCritical, refRangeText, type ResultFlag } from "@/lib/result-flags";
+import { computeFlag, isAbnormal, isCritical, type ResultFlag } from "@/lib/result-flags";
+import { resolveRange } from "@/lib/ref-ranges";
 import { qcHeldTests } from "@/lib/qc-hold";
 import { isSpecialKind, SPECIAL_KEY_FIELD } from "@/lib/special-results";
 
@@ -47,6 +48,7 @@ export async function saveResultsAs(user: SessionUser, input: { visitId: string;
     const testById = new Map(testRows.map((t) => [t.id, t]));
     const paramRows = await db.select().from(testParameters).where(inArray(testParameters.testId, testIds));
     const paramById = new Map(paramRows.map((p) => [p.id, p]));
+    const patient = (await db.select().from(patients).where(eq(patients.id, visit.patientId))).at(0);
 
     // Failed QC holds patient results: a test whose control was rejected stays
     // a draft until a passing control run is entered.
@@ -75,9 +77,7 @@ export async function saveResultsAs(user: SessionUser, input: { visitId: string;
       for (const v of e.values) {
         const raw = (v.value ?? "").trim();
         const param = v.parameterId ? paramById.get(v.parameterId) : null;
-        const ref = param
-          ? { refLow: param.refLow, refHigh: param.refHigh, criticalLow: param.criticalLow, criticalHigh: param.criticalHigh, refRangeText: param.refRangeText }
-          : { refLow: test?.refLow, refHigh: test?.refHigh, criticalLow: test?.criticalLow, criticalHigh: test?.criticalHigh, refRangeText: test?.refRangeText };
+        const ref = resolveRange(param ?? test, patient);
         const unit = param?.unit ?? test?.unit ?? null;
         const num = raw === "" ? null : Number(raw);
         const isNumeric = num != null && !Number.isNaN(num);
@@ -95,9 +95,9 @@ export async function saveResultsAs(user: SessionUser, input: { visitId: string;
           valueText: raw || null,
           valueNum: isNumeric && !special ? num : null,
           unit: special ? v.unit ?? null : unit,
-          refText: special ? v.refText ?? null : refRangeText(ref),
-          refLow: special ? null : ref.refLow ?? null,
-          refHigh: special ? null : ref.refHigh ?? null,
+          refText: special ? v.refText ?? null : ref.refText,
+          refLow: special ? null : ref.refLow,
+          refHigh: special ? null : ref.refHigh,
           flag,
           remarks: v.remarks ?? null,
           displayOrder: order++,

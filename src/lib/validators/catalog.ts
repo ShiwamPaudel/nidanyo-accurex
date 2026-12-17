@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isMatchedGroup, rangeRowsProblem } from "@/lib/ref-ranges";
 
 const numOpt = z.coerce.number().optional().nullable();
 
@@ -17,6 +18,27 @@ const selectOptionsOpt = z
     return cleaned.length ? cleaned : null;
   });
 
+/**
+ * Ranges by gender and age. Rows left empty are dropped, except a "Female"
+ * standing as the heading of the lab's own rows under it (cycle phases).
+ */
+const rangeRowsOpt = z
+  .array(z.object({ group: z.string().trim().max(60), age: z.string().trim().max(30), range: z.string().trim().max(60) }))
+  .max(30)
+  .optional()
+  .nullable()
+  .transform((v) => {
+    const own = (r?: { group: string }) => !!r?.group && !isMatchedGroup(r.group);
+    const rows = (v ?? []).filter((r, i, all) => r.age || r.range || own(r) || own(all[i + 1]));
+    return rows.length ? rows : null;
+  });
+
+type Ranged = { resultType: string; refOverrides: { group: string; age: string; range: string }[] | null };
+const checkRanges = (d: Ranged, ctx: z.RefinementCtx, name?: string) => {
+  const problem = rangeRowsProblem(d.refOverrides ?? [], d.resultType === "numeric");
+  if (problem) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["refOverrides"], message: name ? `${name}: ${problem}` : problem });
+};
+
 export const testParameterSchema = z.object({
   id: z.string().optional(),
   name: z.string().trim().min(1, "Parameter name required"),
@@ -28,7 +50,9 @@ export const testParameterSchema = z.object({
   refRangeText: z.string().trim().optional().nullable(),
   criticalLow: numOpt,
   criticalHigh: numOpt,
-});
+  refOverrides: rangeRowsOpt,
+  refShowTable: z.boolean().default(false),
+}).superRefine((d, ctx) => checkRanges(d, ctx, d.name));
 
 export const testSchema = z.object({
   name: z.string().trim().min(2, "Test name is required").max(160),
@@ -46,8 +70,12 @@ export const testSchema = z.object({
   refRangeText: z.string().trim().optional().nullable(),
   criticalLow: numOpt,
   criticalHigh: numOpt,
+  refOverrides: rangeRowsOpt,
+  refShowTable: z.boolean().default(false),
   tatHours: z.coerce.number().int().min(0).optional().nullable(),
   parameters: z.array(testParameterSchema).default([]),
+}).superRefine((d, ctx) => {
+  if (d.parameters.length === 0) checkRanges(d, ctx);
 });
 export type TestInput = z.infer<typeof testSchema>;
 

@@ -77,7 +77,7 @@ export default async function ReportPrintPage({
       marginBottomMm={data.settings?.reportMarginBottomMm ?? 14}
       marginXMm={data.settings?.reportMarginXMm ?? 12}
       patient={{ fullName: data.patient!.fullName, code: data.patient!.code, gender: data.patient!.gender, ageValue: data.patient!.ageValue, ageUnit: data.patient!.ageUnit, phone: data.patient!.phone, address: data.patient!.address, referredBy: data.patient!.referredBy }}
-      visit={{ code: data.visit.code, referredBy: data.visit.referredBy, visitDate: data.visit.visitDate }}
+      visit={{ code: data.visit.code, referredBy: data.visit.referredBy, visitDate: data.visit.visitDate, collectedOn: data.collectedOn }}
       entries={data.entries as unknown as ReportEntry[]}
       images={data.images}
       signatories={data.signatories}

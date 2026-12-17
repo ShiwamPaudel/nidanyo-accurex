@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Plus, Pencil, Trash2, Beaker } from "lucide-react";
@@ -9,9 +9,14 @@ import { Input, Select, Textarea, Field } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import { Badge } from "@/components/ui/badge";
 import { saveTest, setTestActive, loadTestForEdit } from "@/lib/actions/catalog-actions";
+import { cn } from "@/lib/utils";
+import { parseRange } from "@/lib/ref-ranges";
 import type { TestInput } from "@/lib/validators/catalog";
+import { NameSelect } from "./name-select";
+import { RangeRowsEditor } from "./range-rows-editor";
 
 type Option = { id: string; name: string };
+type Lists = { units: string[]; methods: string[] };
 type Param = NonNullable<TestInput["parameters"]>[number];
 
 const blank = (): TestInput & { id?: string } => ({
@@ -30,21 +35,23 @@ const blank = (): TestInput & { id?: string } => ({
   refRangeText: null,
   criticalLow: null,
   criticalHigh: null,
+  refOverrides: null,
+  refShowTable: false,
   tatHours: null,
   parameters: [],
 });
 
-export function NewTestButton({ departments, sampleTypes }: { departments: Option[]; sampleTypes: Option[] }) {
+export function NewTestButton({ departments, sampleTypes, lists }: { departments: Option[]; sampleTypes: Option[]; lists: Lists }) {
   const [open, setOpen] = useState(false);
   return (
     <>
       <Button onClick={() => setOpen(true)}><Plus className="size-4" /> Add test</Button>
-      {open && <TestFormModal departments={departments} sampleTypes={sampleTypes} initial={blank()} onClose={() => setOpen(false)} />}
+      {open && <TestFormModal departments={departments} sampleTypes={sampleTypes} lists={lists} initial={blank()} onClose={() => setOpen(false)} />}
     </>
   );
 }
 
-export function EditTestButton({ testId, departments, sampleTypes }: { testId: string; departments: Option[]; sampleTypes: Option[] }) {
+export function EditTestButton({ testId, departments, sampleTypes, lists }: { testId: string; departments: Option[]; sampleTypes: Option[]; lists: Lists }) {
   const [open, setOpen] = useState(false);
   const [initial, setInitial] = useState<(TestInput & { id?: string }) | null>(null);
   const [loading, setLoading] = useState(false);
@@ -62,7 +69,7 @@ export function EditTestButton({ testId, departments, sampleTypes }: { testId: s
   return (
     <>
       <Button variant="ghost" size="icon-sm" onClick={openEdit} loading={loading} aria-label="Edit"><Pencil className="size-4" /></Button>
-      {open && initial && <TestFormModal departments={departments} sampleTypes={sampleTypes} initial={initial} onClose={() => setOpen(false)} />}
+      {open && initial && <TestFormModal departments={departments} sampleTypes={sampleTypes} lists={lists} initial={initial} onClose={() => setOpen(false)} />}
     </>
   );
 }
@@ -110,6 +117,12 @@ function ChoicesInput({ value, onChange, ...props }: { value: string[] | null | 
   );
 }
 
+/** The display range box. `onDone` gets the text from before and after the edit. */
+function RangeTextarea({ value, onChange, onDone, ...props }: { value: string; onChange: (v: string) => void; onDone: (before: string, after: string) => void; rows: number; placeholder: string; className: string }) {
+  const before = useRef(value);
+  return <Textarea {...props} value={value} onFocus={() => (before.current = value)} onChange={(e) => onChange(e.target.value)} onBlur={() => before.current !== value && onDone(before.current, value)} />;
+}
+
 /**
  * Numeric bounds are meaningless on a text / dropdown / positive-negative
  * result, and dropdown choices are meaningless on anything else. Clearing them
@@ -125,7 +138,7 @@ function paramTypePatch(next: Param["resultType"]): Partial<Param> {
     : { resultType: next, selectOptions: null, ...cleared };
 }
 
-function TestFormModal({ departments, sampleTypes, initial, onClose }: { departments: Option[]; sampleTypes: Option[]; initial: TestInput & { id?: string }; onClose: () => void }) {
+function TestFormModal({ departments, sampleTypes, lists, initial, onClose }: { departments: Option[]; sampleTypes: Option[]; lists: Lists; initial: TestInput & { id?: string }; onClose: () => void }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [form, setForm] = useState<TestInput & { id?: string }>(initial);
@@ -133,7 +146,7 @@ function TestFormModal({ departments, sampleTypes, initial, onClose }: { departm
   const multi = (form.parameters?.length ?? 0) > 0;
 
   function addParam() {
-    set("parameters", [...(form.parameters ?? []), { name: "", unit: null, resultType: "numeric", selectOptions: null, refLow: null, refHigh: null, refRangeText: null, criticalLow: null, criticalHigh: null }] as Param[]);
+    set("parameters", [...(form.parameters ?? []), { name: "", unit: null, resultType: "numeric", selectOptions: null, refLow: null, refHigh: null, refRangeText: null, criticalLow: null, criticalHigh: null, refOverrides: null, refShowTable: false }] as Param[]);
   }
   function updateParam(i: number, patch: Partial<Param>) {
     const next = [...(form.parameters ?? [])];
@@ -185,6 +198,16 @@ function TestFormModal({ departments, sampleTypes, initial, onClose }: { departm
     updateParam(i, patch);
   }
 
+  // A range typed as text ("<200") also fills low and high, which decide the
+  // High/Low mark. Boxes holding a different number are left alone.
+  const boundsFromText = (p: Pick<Param, "refLow" | "refHigh">, before: string, after: string): Partial<Pick<Param, "refLow" | "refHigh">> | null => {
+    const next = parseRange(after);
+    const old = parseRange(before);
+    const empty = p.refLow == null && p.refHigh == null;
+    const followed = !!old && old.low === (p.refLow ?? null) && old.high === (p.refHigh ?? null);
+    return next && (empty || followed) ? { refLow: next.low, refHigh: next.high } : null;
+  };
+
   return (
     <Modal
       open
@@ -204,7 +227,7 @@ function TestFormModal({ departments, sampleTypes, initial, onClose }: { departm
           <Field label="Price" required><Input type="number" min={0} value={form.price} onChange={(e) => set("price", Number(e.target.value))} /></Field>
         </div>
 
-        <Field label="Method (optional)"><Input value={form.method ?? ""} onChange={(e) => set("method", e.target.value || null)} placeholder="e.g. Flow cytometry" /></Field>
+        <Field label="Method"><NameSelect noun="method" options={lists.methods} value={form.method} onChange={(v) => set("method", v)} /></Field>
 
         <Field label="Report note / description" hint="Printed under this test on the report">
           <Textarea value={form.description ?? ""} onChange={(e) => set("description", e.target.value || null)} placeholder="e.g. This test is performed on an automated analyzer. Correlate clinically." className="min-h-[60px]" />
@@ -220,12 +243,20 @@ function TestFormModal({ departments, sampleTypes, initial, onClose }: { departm
                   <ChoicesInput value={form.selectOptions} onChange={(v) => set("selectOptions", v)} placeholder="e.g. Reactive, Non-reactive" />
                 </Field>
               )}
-              <Field label="Unit"><Input value={form.unit ?? ""} onChange={(e) => set("unit", e.target.value || null)} /></Field>
+              <Field label="Unit"><NameSelect noun="unit" options={lists.units} value={form.unit} onChange={(v) => set("unit", v)} /></Field>
               <Field label="Critical high"><Input type="number" value={num(form.criticalHigh)} onChange={(e) => set("criticalHigh", e.target.value === "" ? null : Number(e.target.value))} /></Field>
               <Field label="Ref low"><Input type="number" value={num(form.refLow)} onChange={(e) => setRefBound("refLow", e.target.value === "" ? null : Number(e.target.value))} /></Field>
               <Field label="Ref high"><Input type="number" value={num(form.refHigh)} onChange={(e) => setRefBound("refHigh", e.target.value === "" ? null : Number(e.target.value))} /></Field>
-              <Field label="Display reference range" hint="Printed on reports. Filled from low and high unless you edit it."><Textarea rows={2} value={form.refRangeText ?? ""} onChange={(e) => set("refRangeText", e.target.value || null)} placeholder={"e.g.\nMale: 40 – 80\nFemale: 35 – 70"} className="min-h-[38px] resize-y" /></Field>
+              <Field label="Display reference range" hint="Printed on reports. Filled from low and high unless you edit it."><RangeTextarea rows={2} value={form.refRangeText ?? ""} onChange={(v) => set("refRangeText", v || null)} onDone={(before, after) => { const b = form.resultType === "numeric" ? boundsFromText(form, before, after) : null; if (b) setForm((f) => ({ ...f, ...b })); }} placeholder="e.g. 40 – 80" className="min-h-[38px] resize-y" /></Field>
             </div>
+            {form.resultType !== "culture" && form.resultType !== "histopathology" && (
+              <RangeRowsEditor
+                rows={form.refOverrides ?? []}
+                showTable={!!form.refShowTable}
+                text={form.refRangeText}
+                onChange={(refOverrides, refShowTable) => setForm((f) => ({ ...f, refOverrides, refShowTable }))}
+              />
+            )}
           </div>
         )}
 
@@ -241,7 +272,7 @@ function TestFormModal({ departments, sampleTypes, initial, onClose }: { departm
                 // Every row is labelled, because rows no longer share a layout:
                 // a numeric parameter shows ranges, a dropdown shows its choices.
                 <div key={i} className="grid grid-cols-12 items-end gap-2 rounded-lg border border-border p-2">
-                  <div className="col-span-12 sm:col-span-3"><Field label="Name"><Input value={p.name} onChange={(e) => updateParam(i, { name: e.target.value })} placeholder="e.g. Hemoglobin" className="h-9" /></Field></div>
+                  <div className={cn("col-span-12", p.resultType === "numeric" ? "sm:col-span-2" : "sm:col-span-3")}><Field label="Name"><Input value={p.name} onChange={(e) => updateParam(i, { name: e.target.value })} placeholder="e.g. Hemoglobin" className="h-9" /></Field></div>
                   <div className="col-span-6 sm:col-span-2">
                     <Field label="Result type">
                       <Select value={p.resultType} onChange={(e) => updateParam(i, paramTypePatch(e.target.value as Param["resultType"]))} className="h-9">
@@ -255,11 +286,11 @@ function TestFormModal({ departments, sampleTypes, initial, onClose }: { departm
 
                   {p.resultType === "numeric" && (
                     <>
-                      <div className="col-span-6 sm:col-span-1"><Field label="Unit"><Input value={p.unit ?? ""} onChange={(e) => updateParam(i, { unit: e.target.value || null })} className="h-9" /></Field></div>
+                      <div className="col-span-6 sm:col-span-2"><Field label="Unit"><NameSelect noun="unit" options={lists.units} value={p.unit} onChange={(v) => updateParam(i, { unit: v })} className="h-9" /></Field></div>
                       <div className="col-span-4 sm:col-span-1"><Field label="Low"><Input type="number" value={num(p.refLow)} onChange={(e) => setParamRefBound(i, "refLow", e.target.value === "" ? null : Number(e.target.value))} className="h-9" /></Field></div>
                       <div className="col-span-4 sm:col-span-1"><Field label="High"><Input type="number" value={num(p.refHigh)} onChange={(e) => setParamRefBound(i, "refHigh", e.target.value === "" ? null : Number(e.target.value))} className="h-9" /></Field></div>
                       <div className="col-span-4 sm:col-span-1"><Field label="Crit. high"><Input type="number" value={num(p.criticalHigh)} onChange={(e) => updateParam(i, { criticalHigh: e.target.value === "" ? null : Number(e.target.value) })} className="h-9" /></Field></div>
-                      <div className="col-span-11 sm:col-span-2"><Field label="Reference range"><Textarea rows={1} value={p.refRangeText ?? ""} onChange={(e) => updateParam(i, { refRangeText: e.target.value || null })} placeholder={autoRange(p.refLow, p.refHigh) || "e.g. 40 – 80"} className="min-h-9 resize-y py-1.5 leading-tight" /></Field></div>
+                      <div className="col-span-11 sm:col-span-2"><Field label="Reference range"><RangeTextarea rows={1} value={p.refRangeText ?? ""} onChange={(v) => updateParam(i, { refRangeText: v || null })} onDone={(before, after) => { const b = boundsFromText(p, before, after); if (b) updateParam(i, b); }} placeholder={autoRange(p.refLow, p.refHigh) || "e.g. 40 – 80"} className="min-h-9 resize-y py-1.5 leading-tight" /></Field></div>
                     </>
                   )}
 
@@ -279,6 +310,14 @@ function TestFormModal({ departments, sampleTypes, initial, onClose }: { departm
                   )}
 
                   <div className="col-span-1"><Button variant="ghost" size="icon-sm" onClick={() => removeParam(i)} className="text-destructive" aria-label="Remove"><Trash2 className="size-4" /></Button></div>
+                  <div className="col-span-12">
+                    <RangeRowsEditor
+                      rows={p.refOverrides ?? []}
+                      showTable={!!p.refShowTable}
+                      text={p.refRangeText}
+                      onChange={(refOverrides, refShowTable) => updateParam(i, { refOverrides, refShowTable })}
+                    />
+                  </div>
                 </div>
               ))}
             </div>

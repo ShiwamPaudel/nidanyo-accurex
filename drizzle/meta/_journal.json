@@ -155,6 +155,13 @@
       "when": 1797402152215,
       "tag": "0021_user_theme",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "6",
+      "when": 1797489558952,
+      "tag": "0022_ranges_and_lab_lists",
+      "breakpoints": true
     }
   ]
 }

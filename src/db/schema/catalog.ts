@@ -1,6 +1,7 @@
 import { sqliteTable, text, integer, real, index } from "drizzle-orm/sqlite-core";
 import { idCol, timestamps, actorColumns } from "./_shared";
 import { labs } from "./lab";
+import type { RangeRow } from "@/lib/ref-ranges";
 
 /** departments — organizational grouping for tests (Hematology, Biochemistry...). */
 export const departments = sqliteTable("departments", {
@@ -45,6 +46,24 @@ export const sampleTypes = sqliteTable("sample_types", {
   name: text("name").notNull(),
   colorHex: text("color_hex"), // tube/label color hint
   isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
+  ...timestamps,
+});
+
+/**
+ * lab_lists — short lists of names the lab keeps in Settings and picks from:
+ * units and methods (test form), antibiotics, organisms and antibiotic panels
+ * (culture results). Tests and results store the name itself, so a report
+ * never changes because a list did.
+ */
+export const labLists = sqliteTable("lab_lists", {
+  id: idCol(),
+  labId: text("lab_id")
+    .notNull()
+    .references(() => labs.id),
+  kind: text("kind", { enum: ["unit", "method", "antibiotic", "organism", "panel"] }).notNull(),
+  name: text("name").notNull(),
+  /** Panels only: antibiotic ids, in print order. */
+  itemIds: text("item_ids", { mode: "json" }).$type<string[]>(),
   ...timestamps,
 });
 
@@ -114,6 +133,10 @@ export const tests = sqliteTable(
     refHigh: real("ref_high"),
     criticalLow: real("critical_low"),
     criticalHigh: real("critical_high"),
+    /** Ranges by gender and age (see lib/ref-ranges.ts); null = one range for everyone. */
+    refOverrides: text("ref_overrides", { mode: "json" }).$type<RangeRow[]>(),
+    /** Print all of those rows as a table, not only the patient's own range. */
+    refShowTable: integer("ref_show_table", { mode: "boolean" }).notNull().default(false),
     defaultRemarks: text("default_remarks"),
     tatHours: integer("tat_hours"), // expected turnaround time
     displayOrder: integer("display_order").notNull().default(0),
@@ -129,7 +152,7 @@ export const tests = sqliteTable(
 
 /**
  * test_parameters — sub-analytes for multi-parameter tests (e.g. CBC).
- * Supports gender- and age-specific reference ranges via JSON overrides.
+ * Supports gender- and age-specific reference ranges (`refOverrides`), as tests do.
  */
 export const testParameters = sqliteTable(
   "test_parameters",
@@ -151,17 +174,10 @@ export const testParameters = sqliteTable(
     refHigh: real("ref_high"),
     criticalLow: real("critical_low"),
     criticalHigh: real("critical_high"),
-    // [{ gender?: 'male'|'female', minAge?, maxAge?, low?, high?, text? }]
-    refOverrides: text("ref_overrides", { mode: "json" }).$type<
-      Array<{
-        gender?: "male" | "female";
-        minAge?: number;
-        maxAge?: number;
-        low?: number;
-        high?: number;
-        text?: string;
-      }>
-    >(),
+    /** Ranges by gender and age (see lib/ref-ranges.ts); null = one range for everyone. */
+    refOverrides: text("ref_overrides", { mode: "json" }).$type<RangeRow[]>(),
+    /** Print all of those rows as a table, not only the patient's own range. */
+    refShowTable: integer("ref_show_table", { mode: "boolean" }).notNull().default(false),
     defaultRemarks: text("default_remarks"),
     displayOrder: integer("display_order").notNull().default(0),
     isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),

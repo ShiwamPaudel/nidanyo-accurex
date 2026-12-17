@@ -34,10 +34,10 @@
 | Machines | The lab's own list: department, serial number, service contact. Same table as analyzers |
 | Inventory | See below |
 | Send-outs | Tests sent to partner labs |
-| Microbiology, Histopathology | Structured culture/sensitivity and biopsy reports (result types `culture`, `histopathology`) |
+| Microbiology, Histopathology | Structured culture/sensitivity and biopsy reports (result types `culture`, `histopathology`). See "Culture reports" below |
 | Transactions, Financial Reports | Money in, sales, PDF/CSV export. Due shown is the due *now* |
 | Tests, Profiles & Packages | Catalogue. A profile groups tests; a package groups profiles and tests under one price. The short code is optional. A profile with no tests is marked "No tests yet" and can't be billed. **Sync:** see below |
-| Settings | Appearance (everyone, own account only), lab profile, letterhead, signatures, labels, departments, sample types, doctors, payment modes, users, roles, audit log |
+| Settings | Appearance (everyone, own account only), lab profile, letterhead, signatures, labels, departments, sample types, units & methods, microbiology, doctors, payment modes, users, roles, audit log |
 
 ## Sync (added 16 Dec 2026)
 
@@ -47,6 +47,31 @@ A visit keeps its own copy of test names, units, ranges and order. After editing
 - Result values are never changed. **Bills are never changed.**
 - Tests added to a profile or package go only into **unfinished** visits; removed tests leave only if nothing was entered.
 - Tubes are created or moved when a test's sample type was set or changed, only while waiting for collection.
+
+## Reference ranges by gender and age (added 17 Dec 2026)
+
+Tests → edit a test → **Range by gender / age**. One row each: gender (Male, Female, All, or the lab's own words), age, range.
+
+- **High/Low follow the patient's own row.** The row with a matching age wins over "any age", and the gender wins over "All". If no row matches, the test's general low/high are used.
+- Age: `<20`, `20-50` (includes all of age 50), `>50`, `<6 months`. Years when no unit is typed. Range: `23-67`, `<5`, `>40`.
+- Rows in the lab's own words ("Follicular", "Luteal") print but are never checked, because the software can't know the phase.
+- The report prints only the patient's own range. **Print the whole table on the report** (off by default, per test) prints Gender / Age / Ref. Range in even columns. If no row or general range fits the patient, the whole table prints and nothing is flagged.
+- Typing `<200` or `70-110` in Display reference range fills Ref low / Ref high when those are empty.
+- Correcting a patient's age or gender updates results that are not approved yet. Approved reports change only through Sync.
+
+## Culture reports (added 17 Dec 2026)
+
+Settings → **Microbiology** holds the lab's antibiotics, organisms and panels (a named set of antibiotics, e.g. "Urine"). Until the lab adds its own, a common built-in list is offered.
+
+On a test whose result type is Culture & sensitivity: pick the organism, load a panel or choose antibiotics, mark each Sensitive / Intermediate / Resistant. Antibiotics left unmarked are not saved or printed. The report prints a numbered, bordered table; the zone column shows only if a zone was typed. One organism per culture.
+
+## Units & Methods (added 17 Dec 2026)
+
+Settings → **Units & Methods**. Tests pick both from a dropdown, with "Add new" in the same list. Renaming one updates every test that uses it; renaming it to one that exists merges the two. One in use can't be removed. Reports already made change after Sync.
+
+## Report dates (added 17 Dec 2026)
+
+Reports show **Sample collected on** at the top (first and last time if the tubes were taken more than an hour apart) and **Report printed on**, with the time, after the end of the last page.
 
 ## Look and theme (added 16 Dec 2026)
 

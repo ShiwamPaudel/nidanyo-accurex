@@ -6,6 +6,7 @@ import { PERMISSIONS } from "@/lib/rbac/permissions";
 import { getVisitForApproval, getSigningPlan } from "@/lib/queries/approval";
 import { getVisitImages } from "@/lib/queries/report-images";
 import { ReportImages } from "@/components/report-images";
+import { RangeText } from "@/components/range-text";
 import { PageHeader } from "@/components/ui/page";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -97,7 +98,7 @@ export default async function ApprovalReviewPage({ params }: { params: Promise<{
                             {v.valueText ?? "—"} {abnormal && <span className="ml-1 text-xs">{flagSymbol(flag)}</span>}
                           </td>
                           <td className="py-2 pr-3 text-muted-foreground">{v.refText === "sensitivity" ? (v.unit ? `zone ${v.unit} mm` : "—") : v.unit ?? "—"}</td>
-                          <td className="py-2 pr-3 text-muted-foreground">{v.refText === "sensitivity" ? "Antibiotic sensitivity" : v.refText ?? "—"}</td>
+                          <td className="py-2 pr-3 text-muted-foreground">{v.refText === "sensitivity" ? "Antibiotic sensitivity" : <RangeText text={v.refText ?? "—"} />}</td>
                         </tr>
                       );
                     })}

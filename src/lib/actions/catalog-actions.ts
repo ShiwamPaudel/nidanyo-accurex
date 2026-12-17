@@ -9,6 +9,7 @@ import { authorize } from "@/lib/auth/guard";
 import { PERMISSIONS } from "@/lib/rbac/permissions";
 import { ActionResult, ok, fail, run } from "@/lib/action";
 import { audit } from "@/lib/audit";
+import { addUnitsAndMethods } from "@/lib/lab-lists";
 import { testSchema, groupSchema, type TestInput, type GroupInput } from "@/lib/validators/catalog";
 
 function fieldErrors(issues: { path: (string | number)[]; message: string }[]) {
@@ -24,6 +25,7 @@ export async function saveTest(input: TestInput & { id?: string }): Promise<Acti
     if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Please check the form.", fieldErrors(parsed.error.issues));
     const d = parsed.data;
     const isMulti = d.parameters.length > 0;
+    await addUnitsAndMethods(user.labId, [d.unit, ...d.parameters.map((p) => p.unit)], [d.method]);
 
     if (input.id) {
       const existing = (await db.select().from(tests).where(and(eq(tests.id, input.id), eq(tests.labId, user.labId)))).at(0);
@@ -46,6 +48,8 @@ export async function saveTest(input: TestInput & { id?: string }): Promise<Acti
           refRangeText: d.refRangeText || null,
           criticalLow: d.criticalLow ?? null,
           criticalHigh: d.criticalHigh ?? null,
+          refOverrides: isMulti ? null : d.refOverrides,
+          refShowTable: !isMulti && !!d.refOverrides && d.refShowTable,
           tatHours: d.tatHours ?? null,
           updatedBy: user.id,
         })
@@ -75,6 +79,8 @@ export async function saveTest(input: TestInput & { id?: string }): Promise<Acti
         refRangeText: d.refRangeText || null,
         criticalLow: d.criticalLow ?? null,
         criticalHigh: d.criticalHigh ?? null,
+        refOverrides: isMulti ? null : d.refOverrides,
+        refShowTable: !isMulti && !!d.refOverrides && d.refShowTable,
         tatHours: d.tatHours ?? null,
         createdBy: user.id,
       })
@@ -106,6 +112,8 @@ async function saveParams(testId: string, params: TestInput["parameters"]) {
       refRangeText: p.refRangeText || null,
       criticalLow: p.criticalLow ?? null,
       criticalHigh: p.criticalHigh ?? null,
+      refOverrides: p.refOverrides,
+      refShowTable: !!p.refOverrides && p.refShowTable,
       displayOrder: i,
     };
     return p.id && unclaimed.delete(p.id)
@@ -194,10 +202,12 @@ export async function loadTestForEdit(id: string): Promise<ActionResult<TestInpu
       refRangeText: test.refRangeText,
       criticalLow: test.criticalLow,
       criticalHigh: test.criticalHigh,
+      refOverrides: test.refOverrides,
+      refShowTable: test.refShowTable,
       tatHours: test.tatHours,
       parameters: params
         .sort((a, b) => a.displayOrder - b.displayOrder)
-        .map((p) => ({ id: p.id, name: p.name, unit: p.unit, resultType: p.resultType, selectOptions: p.selectOptions, refLow: p.refLow, refHigh: p.refHigh, refRangeText: p.refRangeText, criticalLow: p.criticalLow, criticalHigh: p.criticalHigh })),
+        .map((p) => ({ id: p.id, name: p.name, unit: p.unit, resultType: p.resultType, selectOptions: p.selectOptions, refLow: p.refLow, refHigh: p.refHigh, refRangeText: p.refRangeText, criticalLow: p.criticalLow, criticalHigh: p.criticalHigh, refOverrides: p.refOverrides, refShowTable: p.refShowTable })),
     } as TestInput & { id: string });
   });
 }

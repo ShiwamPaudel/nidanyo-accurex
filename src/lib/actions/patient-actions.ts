@@ -9,6 +9,7 @@ import { PERMISSIONS } from "@/lib/rbac/permissions";
 import { nextCode } from "@/lib/numbering";
 import { ActionResult, ok, fail, run } from "@/lib/action";
 import { audit, activity } from "@/lib/audit";
+import { refreshPatientRanges } from "@/lib/catalog-sync";
 import { patientSchema, type PatientInput } from "@/lib/validators/patient";
 
 function clean<T extends Record<string, unknown>>(input: T) {
@@ -82,6 +83,9 @@ export async function updatePatient(id: string, input: PatientInput): Promise<Ac
         updatedBy: user.id,
       })
       .where(eq(patients.id, id));
+    if (existing.gender !== d.gender || existing.ageValue !== (d.ageValue ?? null) || existing.ageUnit !== d.ageUnit) {
+      await refreshPatientRanges(user, id);
+    }
     await audit(user, "patient.update", { entity: "patient", entityId: id, summary: `Updated ${d.fullName}` });
     revalidatePath(`/patients/${id}`);
     revalidatePath("/patients");

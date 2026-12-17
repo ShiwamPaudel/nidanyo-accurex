@@ -1,0 +1,153 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { and, eq, inArray } from "drizzle-orm";
+import { z } from "zod";
+import { db } from "@/db/client";
+import { labLists, testParameters, tests } from "@/db/schema";
+import { authorize } from "@/lib/auth/guard";
+import { PERMISSIONS } from "@/lib/rbac/permissions";
+import { ActionResult, ok, fail, run } from "@/lib/action";
+import { audit } from "@/lib/audit";
+import { sameName, type LabListKind, type NameListKind } from "@/lib/lab-lists";
+import { COMMON_LISTS } from "@/lib/special-results";
+
+const nameSchema = z.string().trim().min(1, "Type a name.").max(120, "That name is too long.");
+const namesSchema = z.array(nameSchema).min(1, "Type at least one name.").max(200, "Add at most 200 at a time.");
+const nameKind = z.enum(["unit", "method", "antibiotic", "organism"]);
+
+const namesOf = (labId: string, kind: LabListKind) =>
+  db.select({ id: labLists.id, name: labLists.name }).from(labLists).where(and(eq(labLists.labId, labId), eq(labLists.kind, kind)));
+const ownRow = async (labId: string, id: string) => (await db.select().from(labLists).where(and(eq(labLists.id, id), eq(labLists.labId, labId)))).at(0);
+
+function refresh() {
+  revalidatePath("/settings/units-methods");
+  revalidatePath("/settings/microbiology");
+  revalidatePath("/tests");
+}
+
+/** Tests of this lab whose unit or method (or a parameter's unit) is `name`. */
+async function testsUsing(labId: string, kind: "unit" | "method", name: string) {
+  const own = await db.select({ id: tests.id }).from(tests).where(and(eq(tests.labId, labId), eq(kind === "unit" ? tests.unit : tests.method, name)));
+  const params =
+    kind === "unit"
+      ? await db.select({ id: testParameters.id, testId: testParameters.testId }).from(testParameters).innerJoin(tests, eq(testParameters.testId, tests.id)).where(and(eq(tests.labId, labId), eq(testParameters.unit, name)))
+      : [];
+  return { own: own.map((t) => t.id), params: params.map((p) => p.id), count: new Set([...own.map((t) => t.id), ...params.map((p) => p.testId)]).size };
+}
+
+/** Add several names at once; ones already there are skipped. */
+export async function addListNames(kind: NameListKind, names: string[]): Promise<ActionResult> {
+  return run(async () => {
+    const user = await authorize(PERMISSIONS.SETTINGS_MANAGE);
+    const k = nameKind.parse(kind);
+    const parsed = namesSchema.safeParse(names);
+    if (!parsed.success) return fail(parsed.error.issues[0].message);
+    const existing = await namesOf(user.labId, k);
+    const fresh = parsed.data.filter((n, i, all) => !existing.some((e) => sameName(e.name, n)) && all.findIndex((x) => sameName(x, n)) === i);
+    if (fresh.length === 0) return fail("Already in the list.");
+    await db.insert(labLists).values(fresh.map((n) => ({ labId: user.labId, kind: k, name: n })));
+    await audit(user, "list.add", { entity: "lab_list", summary: `Added ${k}s: ${fresh.join(", ")}` });
+    refresh();
+    return ok(undefined, `${fresh.length} added`);
+  });
+}
+
+/** Start from the common list instead of typing it. Antibiotics bring their panels. */
+export async function loadCommonList(kind: "antibiotic" | "organism"): Promise<ActionResult> {
+  return run(async () => {
+    const user = await authorize(PERMISSIONS.SETTINGS_MANAGE);
+    if ((await namesOf(user.labId, kind)).length) return fail("The list already has names in it.");
+    const rows = await db
+      .insert(labLists)
+      .values((kind === "organism" ? COMMON_LISTS.organisms : COMMON_LISTS.antibiotics).map((n) => ({ labId: user.labId, kind: kind === "organism" ? ("organism" as const) : ("antibiotic" as const), name: n })))
+      .returning({ id: labLists.id, name: labLists.name });
+    if (kind === "antibiotic") {
+      const idByName = new Map(rows.map((r) => [r.name, r.id]));
+      const taken = await namesOf(user.labId, "panel");
+      const panels = COMMON_LISTS.panels.filter((p) => !taken.some((t) => sameName(t.name, p.name)));
+      if (panels.length) {
+        await db.insert(labLists).values(panels.map((p) => ({ labId: user.labId, kind: "panel" as const, name: p.name, itemIds: p.items.flatMap((n) => idByName.get(n) ?? []) })));
+      }
+    }
+    await audit(user, "list.load_common", { entity: "lab_list", summary: `Loaded the common ${kind} list` });
+    refresh();
+    return ok(undefined, "List added");
+  });
+}
+
+/**
+ * Rename one entry. Tests using a unit or method follow the new name, and
+ * renaming it to one already listed merges the two ("mg/dl" into "mg/dL").
+ * Reports already made change only through Sync, like any edit to a test.
+ */
+export async function renameListName(id: string, newName: string): Promise<ActionResult> {
+  return run(async () => {
+    const user = await authorize(PERMISSIONS.SETTINGS_MANAGE);
+    const parsed = nameSchema.safeParse(newName);
+    if (!parsed.success) return fail(parsed.error.issues[0].message);
+    const row = await ownRow(user.labId, id);
+    if (!row || row.kind === "panel") return fail("Not found.");
+    if (row.name === parsed.data) return ok(undefined, "Saved");
+    const others = (await namesOf(user.labId, row.kind)).filter((e) => e.id !== id);
+    const clash = others.find((e) => e.name === parsed.data) ?? others.find((e) => sameName(e.name, parsed.data) && !sameName(e.name, row.name));
+
+    if (row.kind !== "unit" && row.kind !== "method") {
+      if (clash) return fail("Already in the list.");
+      await db.update(labLists).set({ name: parsed.data }).where(eq(labLists.id, id));
+      await audit(user, "list.rename", { entity: "lab_list", entityId: id, summary: `Renamed ${row.name} to ${parsed.data}` });
+      refresh();
+      return ok(undefined, "Saved");
+    }
+
+    const name = clash?.name ?? parsed.data;
+    const used = await testsUsing(user.labId, row.kind, row.name);
+    await db.batch([
+      clash ? db.delete(labLists).where(eq(labLists.id, id)) : db.update(labLists).set({ name }).where(eq(labLists.id, id)),
+      ...(used.own.length ? [db.update(tests).set(row.kind === "unit" ? { unit: name } : { method: name }).where(inArray(tests.id, used.own))] : []),
+      ...(used.params.length ? [db.update(testParameters).set({ unit: name }).where(inArray(testParameters.id, used.params))] : []),
+    ]);
+    await audit(user, "list.rename", { entity: "lab_list", entityId: id, summary: `${clash ? "Merged" : "Renamed"} ${row.kind} ${row.name} ${clash ? "into" : "to"} ${name} (${used.count} test${used.count === 1 ? "" : "s"})` });
+    refresh();
+    return ok(undefined, `${clash ? `Merged into ${name}` : "Saved"}${used.count ? ` · ${used.count} test${used.count === 1 ? "" : "s"} updated` : ""}`);
+  });
+}
+
+export async function savePanel(input: { id?: string; name: string; itemIds: string[] }): Promise<ActionResult> {
+  return run(async () => {
+    const user = await authorize(PERMISSIONS.SETTINGS_MANAGE);
+    const parsed = nameSchema.safeParse(input.name);
+    if (!parsed.success) return fail(parsed.error.issues[0].message);
+    const known = new Set((await namesOf(user.labId, "antibiotic")).map((a) => a.id));
+    const itemIds = [...new Set(input.itemIds)].filter((id) => known.has(id));
+    if (itemIds.length === 0) return fail("Select at least one antibiotic.");
+    const panels = await namesOf(user.labId, "panel");
+    if (panels.some((p) => p.id !== input.id && sameName(p.name, parsed.data))) return fail("A panel with this name exists.");
+    if (input.id) {
+      if (!panels.some((p) => p.id === input.id)) return fail("Panel not found.");
+      await db.update(labLists).set({ name: parsed.data, itemIds }).where(eq(labLists.id, input.id));
+    } else {
+      await db.insert(labLists).values({ labId: user.labId, kind: "panel", name: parsed.data, itemIds });
+    }
+    await audit(user, "list.panel_save", { entity: "lab_list", entityId: input.id, summary: `Saved antibiotic panel ${parsed.data}` });
+    refresh();
+    return ok(undefined, "Panel saved");
+  });
+}
+
+/** Units and methods in use stay. Culture results keep their names, so those lists can shrink freely. */
+export async function removeListName(id: string): Promise<ActionResult> {
+  return run(async () => {
+    const user = await authorize(PERMISSIONS.SETTINGS_MANAGE);
+    const row = await ownRow(user.labId, id);
+    if (!row) return fail("Not found.");
+    if (row.kind === "unit" || row.kind === "method") {
+      const { count } = await testsUsing(user.labId, row.kind, row.name);
+      if (count) return fail(`${count} test${count === 1 ? " uses" : "s use"} this ${row.kind}. Rename it to another one to merge them.`);
+    }
+    await db.delete(labLists).where(eq(labLists.id, id));
+    await audit(user, "list.remove", { entity: "lab_list", entityId: id, summary: `Removed ${row.kind} ${row.name}` });
+    refresh();
+    return ok(undefined, "Removed");
+  });
+}

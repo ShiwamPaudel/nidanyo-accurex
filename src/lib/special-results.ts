@@ -33,16 +33,31 @@ export interface HistoData {
 }
 
 export const CULTURE_RESULTS = ["No growth", "Growth", "Normal flora", "Contaminated — repeat sample"];
-export const ORGANISMS = [
+/*
+ * Common lists, offered until the lab has its own (Settings → Microbiology).
+ */
+const COMMON_ORGANISMS = [
   "Escherichia coli", "Klebsiella pneumoniae", "Proteus mirabilis", "Pseudomonas aeruginosa", "Enterococcus faecalis",
   "Staphylococcus aureus", "Coagulase-negative Staphylococcus", "Streptococcus pyogenes", "Acinetobacter baumannii",
   "Citrobacter spp.", "Enterobacter spp.", "Salmonella Typhi", "Candida albicans",
 ];
-export const ANTIBIOTIC_PANELS: Record<string, string[]> = {
+const COMMON_PANELS: Record<string, string[]> = {
   "Urine (Gram-negative)": ["Nitrofurantoin", "Amikacin", "Ceftriaxone", "Meropenem", "Gentamicin", "Amoxicillin–clavulanate", "Ciprofloxacin", "Cotrimoxazole"],
   "Gram-positive": ["Penicillin", "Oxacillin (cefoxitin)", "Vancomycin", "Linezolid", "Erythromycin", "Clindamycin", "Gentamicin", "Ciprofloxacin", "Cotrimoxazole"],
   "Blood / sputum (Gram-negative)": ["Ampicillin", "Ceftriaxone", "Ceftazidime", "Cefepime", "Piperacillin–tazobactam", "Meropenem", "Amikacin", "Ciprofloxacin", "Colistin"],
 };
+
+export interface CultureLists {
+  antibiotics: string[];
+  organisms: string[];
+  panels: { name: string; items: string[] }[];
+}
+export const COMMON_LISTS: CultureLists = {
+  antibiotics: [...new Set(Object.values(COMMON_PANELS).flat())].sort((a, b) => a.localeCompare(b)),
+  organisms: COMMON_ORGANISMS,
+  panels: Object.entries(COMMON_PANELS).map(([name, items]) => ({ name, items })),
+};
+
 const SENS = "sensitivity";
 
 const CULTURE_LABELS = { specimen: "Specimen", result: "Culture result", organism: "Organism isolated", colonyCount: "Colony count", incubation: "Incubation", comment: "Comment" } as const;

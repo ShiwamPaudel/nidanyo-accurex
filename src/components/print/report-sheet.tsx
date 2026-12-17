@@ -1,6 +1,9 @@
 import { Fragment } from "react";
+import { PrintedOn } from "./printed-on";
 import { PrintHeader, PrintFooter, type LabInfo } from "./letterhead";
+import { RangeText } from "@/components/range-text";
 import { flagSymbol, type ResultFlag } from "@/lib/result-flags";
+import { isRangeTable } from "@/lib/ref-ranges";
 import { ageLabel } from "@/lib/utils";
 import { fmtDateTime, type CalendarSystem } from "@/lib/datetime";
 import { splitCultureRows } from "@/lib/special-results";
@@ -87,7 +90,13 @@ export interface ReportSheetProps {
     address?: string | null;
     referredBy?: string | null;
   };
-  visit: { code: string; referredBy: string | null; visitDate: Date | number };
+  visit: {
+    code: string;
+    referredBy: string | null;
+    visitDate: Date | number;
+    /** When the samples were drawn: one time, or first and last. Empty prints no line. */
+    collectedOn?: (Date | number)[];
+  };
   entries: ReportEntry[];
   /** Printed after the results, starting on a new page. */
   images?: ReportImage[];
@@ -192,6 +201,7 @@ export function ReportSheet({
             <tr key={img.id} style={{ breakBefore: i === 0 ? "page" : undefined, breakInside: "avoid" }}>
               <td style={{ padding: `3mm ${marginXMm}mm` }}>
                 <ReportImageBlock image={img} patient={patient} visit={visit} />
+                {i === images.length - 1 && <PrintedOn cal={cal} />}
               </td>
             </tr>
           ))}
@@ -252,6 +262,9 @@ export function ReportBody({ cal, patient, visit, entries, images = [], signator
         <div className="space-y-0.5 text-right">
           <Line label="Visit No" value={visit.code} align="right" bold />
           <Line label="Referred by" value={visit.referredBy ?? patient.referredBy ?? "—"} align="right" />
+          {!!visit.collectedOn?.length && (
+            <Line label="Sample collected on" value={visit.collectedOn.map((d) => fmtDateTime(d, cal)).join(" to ")} align="right" />
+          )}
           <Line label="Report date" value={fmtDateTime(reportMeta?.approvedAt ?? visit.visitDate, cal)} align="right" />
         </div>
       </div>
@@ -272,7 +285,7 @@ export function ReportBody({ cal, patient, visit, entries, images = [], signator
         const showUnit = list.some((e) => e.showUnit !== false);
         const showRef = list.some((e) => e.showRefRange !== false);
         const cols = 2 + (showUnit ? 1 : 0) + (showRef ? 1 : 0);
-        const w = columnWidths(showUnit, showRef);
+        const w = columnWidths(showUnit, showRef, list.some((e) => e.values.some((v) => isRangeTable(v.refText))));
         return (
         // Departments FLOW: a section starts right after the previous one and
         // splits across the page boundary when it has to. It used to carry
@@ -390,6 +403,8 @@ export function ReportBody({ cal, patient, visit, entries, images = [], signator
       <p className="mt-3 text-center text-[10px] italic text-[#647067]">
         ** {images.length > 0 ? `End of results · ${images.length} image${images.length === 1 ? "" : "s"} on the next page` : "End of report"} ** · Flags: L Low · H High · LL/HH Critical. Please correlate clinically.
       </p>
+      {/* On the last page: after the images when there are any. */}
+      {images.length === 0 && <PrintedOn cal={cal} />}
 
       <ReportText text={layout.textEnd} className="mt-3 text-[11.5px] leading-snug" />
 
@@ -512,7 +527,9 @@ function profileSections(list: ReportEntry[]) {
  * Reference Range column gives up is handed back to the columns that remain,
  * so a two-column section fills the page instead of huddling on the left.
  */
-function columnWidths(showUnit: boolean, showRef: boolean) {
+function columnWidths(showUnit: boolean, showRef: boolean, rangeTable: boolean) {
+  // A range printed as a table (gender, age, range) needs the room.
+  if (showRef && rangeTable) return showUnit ? { name: "32%", result: "17%", unit: "13%", ref: "38%" } : { name: "38%", result: "21%", unit: "0", ref: "41%" };
   if (showUnit && showRef) return { name: "38%", result: "20%", unit: "14%", ref: "28%" };
   if (showRef) return { name: "44%", result: "22%", unit: "0", ref: "34%" };
   if (showUnit) return { name: "52%", result: "28%", unit: "20%", ref: "0" };
@@ -564,7 +581,7 @@ function ValueRow({
         {v.valueText ?? "—"} {abnormal && <span className="text-[10px]">{flagSymbol(flag)}</span>}
       </td>
       {showUnit && <td className="py-0.5 align-top text-[#475467]">{v.unit ?? ""}</td>}
-      {showRef && <td className="whitespace-pre-line py-0.5 align-top text-[#475467]">{v.refText ?? ""}</td>}
+      {showRef && <td className="py-0.5 align-top text-[#475467]"><RangeText text={v.refText} className={isRangeTable(v.refText) ? "text-[11px]" : undefined} /></td>}
     </tr>
   );
 }
@@ -582,8 +599,10 @@ function Line({ label, value, bold, align }: { label: string; value?: string | n
 function SpecialBlock({ entry: e }: { entry: ReportEntry }) {
   if (e.kind === "culture") {
     const { fields, sensitivity } = splitCultureRows(e.values);
+    const zones = sensitivity.some((v) => v.unit);
+    const cell = "border border-[#0E1B14]/25 px-2 py-0.5";
     return (
-      <div className="break-inside-avoid">
+      <div>
         <p className="text-[12px] font-semibold underline">{e.entry.testName}</p>
         <table className="mt-0.5 w-full border-collapse text-[12px]">
           <tbody>
@@ -597,20 +616,29 @@ function SpecialBlock({ entry: e }: { entry: ReportEntry }) {
         </table>
         {sensitivity.length > 0 && (
           <>
-            <p className="mt-1.5 pl-3 text-[12px] font-semibold">Antibiotic sensitivity (Kirby-Bauer disc diffusion)</p>
+            <p className="mt-1.5 break-after-avoid pl-3 text-[12px] font-semibold">Antibiotic sensitivity{zones && " (Kirby-Bauer disc diffusion)"}</p>
             <table className="ml-3 mt-0.5 w-[calc(100%-0.75rem)] border-collapse text-[12px]">
-              <thead><tr className="border-b border-[#0E1B14]/15 text-left text-[#647067]"><th className="py-0.5">Antibiotic</th><th className="py-0.5">Zone (mm)</th><th className="py-0.5">Interpretation</th></tr></thead>
+              <thead>
+                <tr className="text-left text-[#647067]">
+                  <th className={`${cell} w-[12%]`}>S. No.</th>
+                  <th className={cell}>Antibiotic</th>
+                  {/* Only when the lab measured zones. */}
+                  {zones && <th className={`${cell} w-[16%]`}>Zone (mm)</th>}
+                  <th className={`${cell} w-[24%]`}>Sensitivity</th>
+                </tr>
+              </thead>
               <tbody>
-                {sensitivity.map((v) => (
-                  <tr key={v.id} className="border-b border-[#F0F2F0]">
-                    <td className="py-0.5">{v.label}</td>
-                    <td className="py-0.5">{v.unit ?? "—"}</td>
-                    <td className={`py-0.5 ${v.valueText === "Resistant" ? "font-bold" : ""}`}>{v.valueText}</td>
+                {sensitivity.map((v, i) => (
+                  <tr key={v.id} className="break-inside-avoid">
+                    <td className={cell}>{i + 1}</td>
+                    <td className={cell}>{v.label}</td>
+                    {zones && <td className={cell}>{v.unit ?? "—"}</td>}
+                    <td className={cn(cell, v.valueText === "Resistant" && "font-bold")}>{v.valueText}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
-            <p className="mt-0.5 pl-3 text-[10px] italic text-[#647067]">S Sensitive · I Intermediate · R Resistant — interpreted per CLSI breakpoints.</p>
+            {zones && <p className="mt-0.5 pl-3 text-[10px] italic text-[#647067]">Interpreted per CLSI breakpoints.</p>}
           </>
         )}
         {e.method && <p className="pl-3 text-[10.5px] italic text-[#647067]">Method: {e.method}</p>}

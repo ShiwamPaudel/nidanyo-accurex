@@ -8,10 +8,11 @@ import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { RangeText } from "@/components/range-text";
 import { cn } from "@/lib/utils";
 import { computeFlag, flagSymbol, type ResultFlag } from "@/lib/result-flags";
 import { saveResults, type ResultEntryInput } from "@/lib/actions/result-actions";
-import { cultureToValues, histoToValues, type CultureData, type HistoData } from "@/lib/special-results";
+import { cultureToValues, histoToValues, type CultureData, type CultureLists, type HistoData } from "@/lib/special-results";
 import { CultureEditor, HistoEditor, type HistoTemplate } from "./special-editors";
 
 export interface RowDef {
@@ -58,7 +59,7 @@ function StatusDot({ status }: { status: string }) {
   return <span title={s.label} aria-label={s.label} className={cn("inline-block size-2 shrink-0 rounded-full", s.color)} />;
 }
 
-export function ResultEntryForm({ visitId, initialEntries, histoTemplates = [] }: { visitId: string; initialEntries: EntryDef[]; histoTemplates?: HistoTemplate[] }) {
+export function ResultEntryForm({ visitId, initialEntries, histoTemplates = [], cultureLists }: { visitId: string; initialEntries: EntryDef[]; histoTemplates?: HistoTemplate[]; cultureLists?: CultureLists }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [entries, setEntries] = useState<EntryDef[]>(initialEntries);
@@ -171,7 +172,7 @@ export function ResultEntryForm({ visitId, initialEntries, histoTemplates = [] }
                     <span><span className="font-medium">Correction requested:</span> {entry.correctionNote}</span>
                   </div>
                 )}
-                {entry.special?.kind === "culture" && <CultureEditor value={entry.special.culture} onChange={(v) => setSpecial(ei, v)} disabled={entry.locked} />}
+                {entry.special?.kind === "culture" && <CultureEditor value={entry.special.culture} onChange={(v) => setSpecial(ei, v)} disabled={entry.locked} lists={cultureLists} />}
                 {entry.special?.kind === "histopathology" && <HistoEditor value={entry.special.histo} onChange={(v) => setSpecial(ei, v)} disabled={entry.locked} templates={histoTemplates} caseNo={entry.special.caseNo} />}
               </CardContent>
             </Card>
@@ -318,7 +319,7 @@ function ParamRow({
         )}
       </td>
       <td className={cn("py-2 pr-3 text-muted-foreground", !row.unit && "max-sm:invisible")}>{row.unit ?? "—"}</td>
-      <td className={cn("py-2 pr-3 text-muted-foreground", (!row.refText || row.refText === "—") && "max-sm:hidden")}>{row.refText}</td>
+      <td className={cn("py-2 pr-3 text-muted-foreground", (!row.refText || row.refText === "—") && "max-sm:hidden")}><RangeText text={row.refText} /></td>
       <td className="py-2">
         {flag !== "normal" && (
           <Badge tone={critical ? "danger" : "warning"}>

@@ -8,7 +8,7 @@ Turso (hosted SQLite), reached with Drizzle. Accurex has its own database, in Mu
 |---|---|
 | `auth` | roles, users, sessions, push_subscriptions |
 | `lab` | labs, lab_settings, lab_assets, report_signatories, asset_blobs (uploaded files when Blob isn't connected) |
-| `catalog` | departments, sample_types, referring_doctors, payment_modes, tests, test_parameters, test_groups, test_group_items |
+| `catalog` | departments, sample_types, referring_doctors, payment_modes, tests, test_parameters, test_groups, test_group_items, lab_lists (units, methods, antibiotics, organisms, panels; tests and results keep the name as text) |
 | `patients` | patients |
 | `billing` | visits, visit_tests, bills, bill_items, payments |
 | `workflow` | samples, sample_events, result_entries, result_values, result_versions, result_approvals |
@@ -27,6 +27,8 @@ edit src/db/schema → npm run db:generate → read drizzle/NNNN_*.sql → test 
 ```
 
 Latest: `0020_bill_item_ref` (`bill_items.ref_id`: which profile or package a line came from, needed by Sync) and `0021_user_theme` (`users.theme`). Both additive.
+
+`0022_ranges_and_lab_lists`: new table `lab_lists`, filled with the units and methods already on tests; `tests.ref_overrides`, `tests.ref_show_table`, `test_parameters.ref_show_table`. Additive. **Apply it before deploying the code that uses it**, or every screen that reads tests fails.
 
 Migrations are **not** run by Vercel. `db:migrate` uses `.env.local`, i.e. production. After a bulk import run `ANALYZE;`.
 

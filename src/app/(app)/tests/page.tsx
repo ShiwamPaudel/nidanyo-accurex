@@ -5,6 +5,7 @@ import { listTestsAdmin, TESTS_PER_PAGE } from "@/lib/queries/catalog-admin";
 import { getSyncState } from "@/lib/catalog-sync";
 import { getDepartments, getSampleTypes } from "@/lib/queries/catalog";
 import { getLab } from "@/lib/queries/lab";
+import { getUnitsAndMethods } from "@/lib/queries/lab-lists";
 import { PageHeader } from "@/components/ui/page";
 import { SearchBar } from "@/components/ui/search-bar";
 import { UrlSelect } from "@/components/ui/url-select";
@@ -26,12 +27,13 @@ export default async function TestsPage({ searchParams }: { searchParams: Promis
   const page = Math.max(1, Number(sp.page) || 1);
   const canManage = hasPermission(user, PERMISSIONS.CATALOG_MANAGE);
   const canSync = canManage && hasPermission(user, PERMISSIONS.APPROVAL_ACT);
-  const [{ rows, total }, departments, sampleTypes, { settings }, sync] = await Promise.all([
+  const [{ rows, total }, departments, sampleTypes, { settings }, sync, lists] = await Promise.all([
     listTestsAdmin(user.labId, { q, departmentId: dept, page }),
     getDepartments(user.labId),
     getSampleTypes(user.labId),
     getLab(user.labId),
     canSync ? getSyncState(user.labId) : null,
+    getUnitsAndMethods(user.labId),
   ]);
   const deptOpts = departments.map((d) => ({ id: d.id, name: d.name }));
   const sampleOpts = sampleTypes.map((s) => ({ id: s.id, name: s.name }));
@@ -39,7 +41,7 @@ export default async function TestsPage({ searchParams }: { searchParams: Promis
 
   return (
     <>
-      <PageHeader title="Tests" actions={canManage && <>{sync && <SyncButton changes={sync.changes} syncedAt={sync.syncedAt} />}<NewTestButton departments={deptOpts} sampleTypes={sampleOpts} /></>} />
+      <PageHeader title="Tests" actions={canManage && <>{sync && <SyncButton changes={sync.changes} syncedAt={sync.syncedAt} />}<NewTestButton departments={deptOpts} sampleTypes={sampleOpts} lists={lists} /></>} />
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <SearchBar placeholder="Search test name or code…" />
         <UrlSelect param="dept" label="Department" options={[{ value: "all", label: "All departments" }, ...deptOpts.map((d) => ({ value: d.id, label: d.name }))]} />
@@ -77,7 +79,7 @@ export default async function TestsPage({ searchParams }: { searchParams: Promis
                     <TD>
                       <div className="flex items-center justify-end gap-1">
                         <ToggleTestButton testId={t.id} active={t.isActive} />
-                        <EditTestButton testId={t.id} departments={deptOpts} sampleTypes={sampleOpts} />
+                        <EditTestButton testId={t.id} departments={deptOpts} sampleTypes={sampleOpts} lists={lists} />
                       </div>
                     </TD>
                   )}

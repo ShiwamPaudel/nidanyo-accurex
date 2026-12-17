@@ -15,6 +15,7 @@ import {
   testGroupItems,
   reportImages,
   resultApprovals,
+  samples,
 } from "@/db/schema";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { getLab, getLabAsset } from "@/lib/queries/lab";
@@ -140,8 +141,18 @@ export async function getReportData(labId: string, visitId: string, onlyEntryIds
       .map((img) => ({ id: img.id, url: reportImageUrl(img.storageKey), label: vtById.get(e.visitTestId)?.groupName || e.testName })),
   );
 
+  // When the tubes of the tests on this report were drawn: one time, or the
+  // first and last when they were drawn more than an hour apart.
+  const tubeIds = new Set(entries.map((e) => e.sampleId));
+  const drawn = (await db.select({ id: samples.id, at: samples.collectedAt }).from(samples).where(eq(samples.visitId, visitId)))
+    .flatMap((s) => (s.at && tubeIds.has(s.id) ? [s.at] : []))
+    .sort((a, b) => a.getTime() - b.getTime());
+  const last = drawn[drawn.length - 1];
+  const collectedOn = drawn.length && last.getTime() - drawn[0].getTime() > 60 * 60 * 1000 ? [drawn[0], last] : drawn.slice(0, 1);
+
   return {
     visit,
+    collectedOn,
     patient,
     bill,
     lab,

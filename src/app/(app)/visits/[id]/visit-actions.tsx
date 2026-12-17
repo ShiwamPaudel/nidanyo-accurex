@@ -7,6 +7,7 @@ import { Banknote, XCircle, RefreshCw, AlertTriangle, FlaskConical, Undo2 } from
 import { Button } from "@/components/ui/button";
 import { Input, Select, Textarea, Field } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
+import { RangeText } from "@/components/range-text";
 import { StatusChip } from "@/components/ui/status-chip";
 import { money } from "@/lib/utils";
 import { receivePayment, cancelVisit, addTestsToVisit } from "@/lib/actions/billing-actions";
@@ -244,7 +245,7 @@ export function SyncRangesButton({ visitId }: { visitId: string }) {
                       <td className="px-2 py-1.5">{it.testName}</td>
                       <td className="px-2 py-1.5">{it.label}</td>
                       <td className="px-2 py-1.5 tabular">{it.value ?? "—"}</td>
-                      <td className="px-2 py-1.5 tabular">{it.newRef}</td>
+                      <td className="px-2 py-1.5 tabular"><RangeText text={it.newRef} /></td>
                       <td className="px-2 py-1.5">
                         {it.oldFlag === it.newFlag ? (
                           <span className="text-muted-foreground">no change</span>

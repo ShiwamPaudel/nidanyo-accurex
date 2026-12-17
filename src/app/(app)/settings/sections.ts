@@ -26,6 +26,8 @@ export function settingsSections(user: SessionUser): SettingsSection[] {
         ...item(can(P.SETTINGS_VIEW), "lab-profile", "Lab Profile", "Name, address, phone and calendar"),
         ...item(can(P.SETTINGS_MANAGE), "departments", "Departments", "Departments and how they print"),
         ...item(can(P.SETTINGS_MANAGE), "sample-types", "Sample Types", "Tubes and containers"),
+        ...item(can(P.SETTINGS_MANAGE), "units-methods", "Units & Methods", "Choices for units and test methods"),
+        ...item(can(P.SETTINGS_MANAGE), "microbiology", "Microbiology", "Antibiotics, organisms and panels"),
         ...item(can(P.SETTINGS_MANAGE), "doctors", "Referring Doctors", "Doctors who refer patients"),
         ...item(can(P.SETTINGS_MANAGE), "payment-modes", "Payment Modes", "Ways patients can pay"),
       ],

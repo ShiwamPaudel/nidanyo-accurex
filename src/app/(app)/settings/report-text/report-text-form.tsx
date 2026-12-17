@@ -101,7 +101,7 @@ export function ReportTextForm({
               layout={{ ...layout, ...text }}
               watermark="Sample"
               patient={{ fullName: "Sample Patient", code: "P-000001", gender: "female", ageValue: 34, ageUnit: "years", phone: null, address: "Kathmandu" }}
-              visit={{ code: "V-000001", referredBy: "Dr. Example", visitDate }}
+              visit={{ code: "V-000001", referredBy: "Dr. Example", visitDate, collectedOn: [visitDate] }}
               entries={SAMPLE}
             />
           </div>
