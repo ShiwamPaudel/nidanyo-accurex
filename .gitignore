@@ -16,6 +16,9 @@ next-env.d.ts
 *.pem
 Thumbs.db
 
+# project documentation
+/project doc
+
 # debug
 npm-debug.log*
 yarn-debug.log*
