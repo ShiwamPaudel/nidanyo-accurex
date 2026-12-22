@@ -24,8 +24,10 @@ export async function recomputeBill(billId: string) {
     .from(payments)
     .where(eq(payments.billId, billId));
 
-  const paid = round2(Number(agg[0]?.paid ?? 0));
+  // Paid is what the lab kept: money received less money handed back.
+  const received = round2(Number(agg[0]?.paid ?? 0));
   const refunded = round2(Number(agg[0]?.refunded ?? 0));
+  const paid = round2(received - refunded);
   const grand = round2(bill.grandTotal);
   const due = round2(Math.max(0, grand - paid));
 

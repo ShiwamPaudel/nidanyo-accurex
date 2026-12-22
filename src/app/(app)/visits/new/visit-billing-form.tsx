@@ -59,8 +59,11 @@ export function VisitBillingForm({
   taxPercent,
   preselectedPatient,
   labName,
+  maxDiscountPercent = null,
 }: {
   labName?: string;
+  /** The biller's role limit, in %; null = none. The server checks it too. */
+  maxDiscountPercent?: number | null;
   clients?: { id: string; name: string; discountPercent: number; priceListName: string | null }[];
   collectors?: Collector[];
   autoPrintLabels?: boolean;
@@ -338,6 +341,11 @@ export function VisitBillingForm({
                   </div>
                 </div>
               </div>
+              {maxDiscountPercent != null && (
+                <p className={cn("text-xs", subtotal > 0 && disc > (subtotal * maxDiscountPercent) / 100 + 0.001 ? "font-medium text-destructive" : "text-muted-foreground")}>
+                  You can give up to {maxDiscountPercent}% off{subtotal > 0 ? ` (${money((subtotal * maxDiscountPercent) / 100)})` : ""}.
+                </p>
+              )}
               {disc > 0 && (
                 <>
                   <div className="flex justify-between text-xs text-muted-foreground"><span>Discount applied{discountType === "percent" ? ` (${discountValue}%)` : ""}</span><span className="tabular">− {money(disc)}</span></div>

@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Banknote, XCircle, RefreshCw, AlertTriangle, FlaskConical, Undo2 } from "lucide-react";
+import { Banknote, XCircle, RefreshCw, AlertTriangle, FlaskConical, Undo2, MinusCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, Select, Textarea, Field } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
@@ -11,6 +11,7 @@ import { RangeText } from "@/components/range-text";
 import { StatusChip } from "@/components/ui/status-chip";
 import { money } from "@/lib/utils";
 import { receivePayment, cancelVisit, addTestsToVisit } from "@/lib/actions/billing-actions";
+import { removeBillLine } from "@/lib/actions/bill-edit-actions";
 import { previewReferenceRangeSync, syncReferenceRanges, type RangeSyncPreviewItem } from "@/lib/actions/result-actions";
 import { reopenApprovedResults } from "@/lib/actions/approval-actions";
 import { getVisitReportTests } from "@/lib/actions/report-actions";
@@ -452,6 +453,92 @@ export function SyncGroupTestsButton({
               approved results are left untouched.
             </p>
           </div>
+        </div>
+      </Modal>
+    </>
+  );
+}
+
+type BillLine = { id: string; label: string; kind: "test" | "group"; lineTotal: number };
+
+/**
+ * Take one test or profile off the bill, while nothing has been entered for
+ * it. Shows the new total and, on a paid self-pay bill, what is handed back.
+ */
+export function RemoveBillItemButton({
+  lines, subtotal, discount, taxPercent, paid, isClient, modes,
+}: {
+  lines: BillLine[];
+  subtotal: number;
+  discount: number;
+  taxPercent: number;
+  paid: number;
+  isClient: boolean;
+  modes: { id: string; name: string; category: string }[];
+}) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [pending, start] = useTransition();
+  const [lineId, setLineId] = useState("");
+  const [reason, setReason] = useState("");
+  const [modeId, setModeId] = useState(modes.find((m) => m.category === "cash")?.id ?? modes[0]?.id ?? "");
+
+  const line = lines.find((l) => l.id === lineId);
+  const r2 = (n: number) => Math.round(n * 100) / 100;
+  const newSub = line ? r2(Math.max(0, subtotal - line.lineTotal)) : subtotal;
+  const newDisc = subtotal > 0 ? r2((discount * newSub) / subtotal) : 0;
+  const newTotal = r2((newSub - newDisc) * (1 + taxPercent / 100));
+  const refund = line && !isClient ? r2(Math.max(0, paid - newTotal)) : 0;
+
+  function submit() {
+    if (!line) return toast.error("Choose what to take off.");
+    if (reason.trim().length < 3) return toast.error("Give a reason.");
+    start(async () => {
+      const res = await removeBillLine({ billItemId: line.id, reason, refundModeId: refund > 0 ? modeId : null });
+      if (res.ok) {
+        toast.success(res.message ?? "Taken off the bill");
+        setOpen(false);
+        setLineId("");
+        setReason("");
+        router.refresh();
+      } else toast.error(res.error);
+    });
+  }
+
+  return (
+    <>
+      <Button variant="outline" onClick={() => setOpen(true)}><MinusCircle className="size-4" /> Take off bill</Button>
+      <Modal
+        open={open}
+        onClose={() => setOpen(false)}
+        title="Take a test off the bill"
+        description="Only a test or profile with nothing entered yet. The line stays on record as removed."
+        size="sm"
+        footer={<><Button variant="outline" onClick={() => setOpen(false)} disabled={pending}>Keep it</Button><Button variant="danger" onClick={submit} loading={pending} disabled={!line}>Take off</Button></>}
+      >
+        <div className="space-y-3">
+          <div role="radiogroup" aria-label="Bill line" className="max-h-56 space-y-1.5 overflow-y-auto">
+            {lines.map((l) => (
+              <label key={l.id} className={`flex cursor-pointer items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm ${lineId === l.id ? "border-destructive bg-danger-50" : "border-border"}`}>
+                <span className="flex items-center gap-2"><input type="radio" name="bill-line" checked={lineId === l.id} onChange={() => setLineId(l.id)} className="size-4" />{l.label}{l.kind === "group" ? <span className="text-xs text-muted-foreground">(profile)</span> : null}</span>
+                <span className="tabular">{money(l.lineTotal)}</span>
+              </label>
+            ))}
+          </div>
+          <Field label="Reason" required><Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Billed by mistake" /></Field>
+          {line && (
+            <div className="space-y-1 rounded-lg bg-surface px-3 py-2 text-sm">
+              <div className="flex justify-between"><span className="text-muted-foreground">New total</span><span className="tabular font-medium">{money(newTotal)}</span></div>
+              {refund > 0 && <div className="flex justify-between font-medium text-destructive"><span>Hand back</span><span className="tabular">{money(refund)}</span></div>}
+            </div>
+          )}
+          {refund > 0 && (
+            <Field label="Handed back by">
+              <Select value={modeId} onChange={(e) => setModeId(e.target.value)}>
+                {modes.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+              </Select>
+            </Field>
+          )}
         </div>
       </Modal>
     </>

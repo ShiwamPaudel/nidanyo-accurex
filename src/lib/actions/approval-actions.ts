@@ -13,6 +13,7 @@ import { activateReportLinkIfReady } from "@/lib/report-engine";
 import { MAX_REPORT_SIGNATORIES } from "@/lib/report-signatories";
 import { getSigningPlan } from "@/lib/queries/approval";
 import { signOutHistoCases } from "@/lib/histo";
+import { SMS_ENABLED } from "@/lib/messaging";
 
 /**
  * Approve all submitted results for a visit.
@@ -110,7 +111,7 @@ export async function approveVisit(input: {
     const bill = (await db.select().from(bills).where(eq(bills.visitId, input.visitId))).at(0);
     const message = released
       ? remaining.length === 0
-        ? "Approved — report released and SMS sent"
+        ? `Approved — report released${SMS_ENABLED ? " and SMS sent" : ""}`
         : `Approved — these tests are live on the patient's report link (${remaining.length} still pending)`
       : bill && bill.dueAmount > 0 && !bill.clientId
         ? "Approved — report will release once payment is cleared"

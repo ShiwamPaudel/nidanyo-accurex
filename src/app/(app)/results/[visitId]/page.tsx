@@ -11,8 +11,10 @@ import { PageHeader } from "@/components/ui/page";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/feedback";
-import { ageLabel } from "@/lib/utils";
+import { ageLabel, genderLabel } from "@/lib/utils";
 import { resolveRange } from "@/lib/ref-ranges";
+import { getPreviousResults, prevKey } from "@/lib/queries/previous-results";
+import { previousLabel } from "@/lib/previous-label";
 import { ResultEntryForm, type EntryDef, type RowDef } from "./result-entry-form";
 import { db } from "@/db/client";
 import { histoCases, histoTemplates, sampleTypes } from "@/db/schema";
@@ -41,6 +43,8 @@ export default async function ResultEntryPage({ params }: { params: Promise<{ vi
     entries.some((x) => x.test?.resultType === "culture") ? getCultureLists(user.labId) : undefined,
   ]);
   const stName = new Map(stRows.map((r) => [r.id, r.name]));
+  // The patient's last approved value of each test, to compare with.
+  const previous = patient ? await getPreviousResults(user.labId, patient.id, visit, entries.map((x) => x.entry.testId)) : new Map();
 
   // The technician sees the range this patient's result is checked against.
   const rangeFor = (src: Parameters<typeof resolveRange>[0]) => {
@@ -81,6 +85,7 @@ export default async function ResultEntryPage({ params }: { params: Promise<{ vi
         resultType: (p.resultType as RowDef["resultType"]) ?? "numeric",
         options: (p.selectOptions as string[] | null) ?? null,
         value: valueByKey.get(p.id) ?? "",
+        previous: previousLabel(previous.get(prevKey(entry.testId, p.id))),
       }));
     } else {
       rows = [
@@ -92,6 +97,7 @@ export default async function ResultEntryPage({ params }: { params: Promise<{ vi
           resultType: (test?.resultType as RowDef["resultType"]) ?? "numeric",
           options: (test?.selectOptions as string[] | null) ?? null,
           value: valueByKey.get("single") ?? "",
+          previous: previousLabel(previous.get(prevKey(entry.testId, null))),
         },
       ];
     }
@@ -114,7 +120,7 @@ export default async function ResultEntryPage({ params }: { params: Promise<{ vi
     <>
       <PageHeader
         title={`Results · ${visit.code}`}
-        description={`${patient?.fullName} · ${patient?.code} · ${patient?.gender}, ${ageLabel(patient?.ageValue, patient?.ageUnit)}`}
+        description={`${patient?.fullName} · ${patient?.code} · ${genderLabel(patient?.gender)}, ${ageLabel(patient?.ageValue, patient?.ageUnit)}`}
         actions={
           <Link href="/results" className={buttonVariants({ variant: "outline", className: "max-lg:hidden" })}>
             <ArrowLeft className="size-4" /> Back to queue

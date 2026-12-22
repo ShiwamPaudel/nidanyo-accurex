@@ -277,7 +277,7 @@ async function syncOrder(user: SessionUser, ctx: CatalogCtx, visit: Visit, vts: 
     .select({ kind: billItems.kind, refId: billItems.refId })
     .from(billItems)
     .innerJoin(bills, eq(billItems.billId, bills.id))
-    .where(and(eq(bills.visitId, visit.id), eq(bills.status, "active")));
+    .where(and(eq(bills.visitId, visit.id), eq(bills.status, "active"), eq(billItems.status, "active")));
   const groups = billed.flatMap((b) => (b.kind === "group" && b.refId && ctx.groupById.get(b.refId)) || []);
 
   // ── Removed from the profile or package ──

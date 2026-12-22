@@ -39,6 +39,11 @@ export function initials(name: string) {
     .join("");
 }
 
+/** "male" → "Male" for printed sheets and titles. */
+export function genderLabel(g?: string | null) {
+  return g ? g.charAt(0).toUpperCase() + g.slice(1) : "—";
+}
+
 /** Build a patient age label from value + unit. */
 export function ageLabel(value?: number | null, unit?: string | null) {
   if (value == null) return "—";

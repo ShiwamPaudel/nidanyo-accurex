@@ -8,6 +8,7 @@ const TABS = [
   { href: "/accounts", label: "Cash & Bank" },
   { href: "/accounts/doctors", label: "Doctor commissions" },
   { href: "/accounts/suppliers", label: "Supplier payments" },
+  { href: "/accounts/closings", label: "Day closings" },
 ];
 
 export function AccountsTabs() {

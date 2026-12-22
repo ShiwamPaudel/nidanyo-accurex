@@ -1,4 +1,4 @@
-import { sqliteTable, text, integer, index } from "drizzle-orm/sqlite-core";
+import { sqliteTable, text, integer, index, real } from "drizzle-orm/sqlite-core";
 import { idCol, timestamps, actorColumns } from "./_shared";
 import { labs } from "./lab";
 
@@ -18,6 +18,8 @@ export const roles = sqliteTable("roles", {
     .$type<string[]>()
     .default([]),
   isSystem: integer("is_system", { mode: "boolean" }).notNull().default(false),
+  /** Largest discount this role may give on a bill, as % of the subtotal. Null = no limit. */
+  maxDiscountPercent: real("max_discount_percent"),
   isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
   ...timestamps,
 });

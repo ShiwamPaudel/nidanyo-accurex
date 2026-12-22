@@ -23,5 +23,7 @@ if (process.env.NODE_ENV !== "production") {
 }
 
 export const db = drizzle(libsql, { schema });
+/** The raw connection, for whole-database work such as backups. */
+export const rawClient = libsql;
 export { schema };
 export type DB = typeof db;

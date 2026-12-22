@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import { registerHistoCases } from "@/lib/histo";
 import { newId } from "@/db/schema/_shared";
@@ -29,6 +29,7 @@ import { ActionResult, ok, fail, run } from "@/lib/action";
 import { audit, activity } from "@/lib/audit";
 import { notifyJobAssigned, notifyJobRemoved, notifyUrgentVisit } from "@/lib/notify";
 import { recomputeBill, round2 } from "@/lib/billing-engine";
+import { discountLimitOf, discountOverLimit } from "@/lib/discount-limit";
 import { postPatientPayment, postBillRefund } from "@/lib/accounts";
 import { ensureReportLink, activateReportLinkIfReady } from "@/lib/report-engine";
 import { loadCatalogCtx, expandOrder, isReportable } from "@/lib/catalog-expand";
@@ -117,6 +118,16 @@ export async function createVisitWithBill(input: NewVisitInput): Promise<ActionR
 
     const subtotal = round2(lines.reduce((s, l) => s + l.lineTotal, 0));
     const discount = round2(Math.min(Math.max(d.discountAmount ?? 0, 0), subtotal));
+
+    // Discount limit of the biller's role. On a self-pay bill a line priced below
+    // the catalogue counts as discount too; a client's agreed rates do not.
+    const limit = await discountLimitOf(user);
+    if (limit != null) {
+      const full = client ? subtotal : round2(lines.reduce((s, l) => s + Math.max(l.catalogPrice, l.lineTotal), 0));
+      const lowered = client ? 0 : round2(lines.reduce((s, l) => s + Math.max(0, l.catalogPrice - l.lineTotal), 0));
+      const over = discountOverLimit(limit, discount + lowered, full);
+      if (over) return fail(over);
+    }
     const taxPercent = settings?.taxEnabled ? settings.taxPercent : 0;
     const taxable = round2(subtotal - discount);
     const taxAmount = round2((taxable * taxPercent) / 100);
@@ -340,6 +351,10 @@ export async function receivePayment(input: PaymentInput): Promise<ActionResult>
     // outstanding amount. Applied to the bill's discount so the totals stay
     // consistent (tax, if any, is recomputed off the new taxable subtotal).
     const discount = round2(Math.max(0, Math.min(d.discount ?? 0, bill.dueAmount)));
+    if (discount > 0) {
+      const over = discountOverLimit(await discountLimitOf(user), bill.discountAmount + discount, bill.subtotal);
+      if (over) return fail(over);
+    }
     let grandTotal = bill.grandTotal;
     if (discount > 0) {
       const newDiscount = round2(bill.discountAmount + discount);
@@ -456,6 +471,21 @@ export async function cancelVisit(input: { visitId: string; reason: string }): P
 }
 
 export { activateReportLinkIfReady };
+
+/** Count a print of the bill. The first print is the original; later ones print "Copy of original". */
+export async function markBillPrinted(billId: string): Promise<ActionResult<{ count: number }>> {
+  return run(async () => {
+    const user = await authorize(PERMISSIONS.BILL_VIEW);
+    const [row] = await db
+      .update(bills)
+      .set({ printCount: sql`${bills.printCount} + 1` })
+      .where(and(eq(bills.id, billId), eq(bills.labId, user.labId)))
+      .returning({ count: bills.printCount, code: bills.code });
+    if (!row) return fail("Bill not found.");
+    await activity(user, "bill_printed", `Printed bill ${row.code}${row.count > 1 ? ` (copy ${row.count - 1})` : ""}`, { entity: "bill", entityId: billId });
+    return ok({ count: row.count });
+  });
+}
 
 /**
  * Add tests to an existing visit ("add-on" tests).

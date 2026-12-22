@@ -201,7 +201,7 @@ export async function getGroupDrift(labId: string, visitId: string): Promise<Add
       and exists (
         select 1 from visit_tests vt
         join test_group_items tgi on tgi.group_id = vt.group_id and tgi.test_id = t.id
-        where vt.visit_id = ${visitId}
+        where vt.visit_id = ${visitId} and vt.status <> 'cancelled'
       )
     order by t.name
   `);

@@ -134,3 +134,31 @@ export const supplierPayments = sqliteTable(
   },
   (t) => ({ supplierIdx: index("supplier_payments_supplier_idx").on(t.supplierId, t.paidAt), purchaseIdx: index("supplier_payments_purchase_idx").on(t.purchaseId), codeIdx: index("supplier_payments_code_idx").on(t.code) }),
 );
+
+/**
+ * cash_closings — a cashier's day-end handover. Expected cash is what the cash
+ * book says this person took in and paid out of the drawer since their last
+ * closing; counted is what they handed over. A record only: the drawer
+ * balance itself is checked with Count / check balance.
+ */
+export const cashClosings = sqliteTable(
+  "cash_closings",
+  {
+    id: idCol(),
+    labId: text("lab_id").notNull().references(() => labs.id),
+    userId: text("user_id").notNull(),
+    userName: text("user_name").notNull(),
+    fromAt: integer("from_at", { mode: "timestamp" }).notNull(),
+    toAt: integer("to_at", { mode: "timestamp" }).notNull(),
+    cashIn: real("cash_in").notNull().default(0),
+    cashOut: real("cash_out").notNull().default(0),
+    expected: real("expected").notNull().default(0),
+    counted: real("counted").notNull().default(0),
+    difference: real("difference").notNull().default(0),
+    bankIn: real("bank_in").notNull().default(0),
+    handedTo: text("handed_to"),
+    note: text("note"),
+    ...timestamps,
+  },
+  (t) => ({ userIdx: index("cash_closings_user_idx").on(t.labId, t.userId, t.toAt), atIdx: index("cash_closings_at_idx").on(t.labId, t.toAt) }),
+);

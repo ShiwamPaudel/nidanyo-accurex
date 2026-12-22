@@ -3,14 +3,14 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Building2, ChevronRight, CreditCard, FileText, Globe, History, Layers, Mail, MessageSquareText, Microscope, Palette, PenLine, Printer, Ruler, ShieldCheck, Stethoscope, TestTube, Type, Users, type LucideIcon,
+  Building2, ChevronRight, CreditCard, DatabaseBackup, FileText, Globe, Hash, History, Layers, Mail, MessageSquareText, Microscope, Palette, PenLine, Printer, Ruler, ShieldCheck, Stethoscope, TestTube, Type, Users, type LucideIcon,
 } from "lucide-react";
 import { PageHeader } from "@/components/ui/page";
 import { cn } from "@/lib/utils";
 import type { SettingsSection } from "./sections";
 
 const ICONS: Record<string, LucideIcon> = {
-  appearance: Palette, "lab-profile": Building2, departments: Layers, "sample-types": TestTube, "units-methods": Ruler, microbiology: Microscope, doctors: Stethoscope, "payment-modes": CreditCard,
+  appearance: Palette, "lab-profile": Building2, departments: Layers, "sample-types": TestTube, "units-methods": Ruler, microbiology: Microscope, doctors: Stethoscope, "payment-modes": CreditCard, "bill-numbering": Hash, backups: DatabaseBackup,
   "report-assets": FileText, "report-text": Type, "report-signatories": PenLine, labels: Printer, users: Users, roles: ShieldCheck, audit: History,
   sms: MessageSquareText, email: Mail, "patient-portal": Globe,
 };

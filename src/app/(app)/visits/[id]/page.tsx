@@ -18,7 +18,7 @@ import { StatusChip } from "@/components/ui/status-chip";
 import { TableWrap, Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { money, ageLabel } from "@/lib/utils";
 import { fmtDate, fmtDateTime } from "@/lib/datetime";
-import { ReceivePaymentButton, CancelVisitButton, SyncRangesButton, SyncGroupTestsButton, ReopenResultsButton } from "./visit-actions";
+import { ReceivePaymentButton, CancelVisitButton, SyncRangesButton, SyncGroupTestsButton, ReopenResultsButton, RemoveBillItemButton } from "./visit-actions";
 import { PrintLabelsButton, AutoPrintLabels } from "@/components/labels/print-labels-button";
 import { getLabelConfig } from "@/lib/labels";
 import { db } from "@/db/client";
@@ -47,6 +47,9 @@ export default async function VisitDetailPage({ params, searchParams }: { params
   const cancelled = visit.status === "cancelled";
   const canPay = hasPermission(user, PERMISSIONS.PAYMENT_RECEIVE) && !cancelled && bill && bill.dueAmount > 0;
   const canCancel = hasPermission(user, PERMISSIONS.VISIT_CANCEL) && !cancelled;
+  const activeLines = items.filter((it) => it.status !== "removed");
+  const removedLines = items.filter((it) => it.status === "removed");
+  const canRemoveLine = canCancel && !!bill && bill.status === "active" && visit.status !== "dispatched" && activeLines.length > 1;
   // Admin-only: reopen approved results for correction. Shown when the visit has
   // at least one approved test (its visit-test row stays "approved" even after
   // dispatch, so this also covers already-dispatched reports).
@@ -91,6 +94,17 @@ export default async function VisitDetailPage({ params, searchParams }: { params
             {syncableRanges > 0 && <SyncRangesButton visitId={visit.id} />}
             {isAdmin && hasApprovedTests && !cancelled && <ReopenResultsButton visitId={visit.id} />}
             {canPay && <ReceivePaymentButton billId={bill!.id} due={bill!.dueAmount} modes={modes.map((m) => ({ id: m.id, name: m.name }))} />}
+            {canRemoveLine && (
+              <RemoveBillItemButton
+                lines={activeLines.map((l) => ({ id: l.id, label: l.label, kind: l.kind, lineTotal: l.lineTotal }))}
+                subtotal={bill!.subtotal}
+                discount={bill!.discountAmount}
+                taxPercent={bill!.taxPercent}
+                paid={bill!.paidAmount}
+                isClient={!!bill!.clientId}
+                modes={modes.map((m) => ({ id: m.id, name: m.name, category: m.category }))}
+              />
+            )}
             {canCancel && <CancelVisitButton visitId={visit.id} visitCode={visit.code} paid={bill && !bill.clientId ? bill.paidAmount : 0} />}
           </>
         }
@@ -193,7 +207,7 @@ export default async function VisitDetailPage({ params, searchParams }: { params
                             <TD>{p.mode}</TD>
                             <TD className="capitalize text-muted-foreground">{p.kind.replace("_", " ")}</TD>
                             <TD className="text-muted-foreground">{p.receivedByName ?? "—"}</TD>
-                            <TD className="text-right tabular font-medium">{money(p.amount)}</TD>
+                            <TD className={`text-right tabular font-medium ${p.kind === "refund" ? "text-destructive" : ""}`}>{p.kind === "refund" ? `− ${money(p.amount)}` : money(p.amount)}</TD>
                           </TR>
                         ))}
                       </TBody>
@@ -248,10 +262,19 @@ export default async function VisitDetailPage({ params, searchParams }: { params
                   <span>Grand total</span><span className="tabular">{currency} {money(bill.grandTotal)}</span>
                 </div>
                 <Row label="Paid" value={money(bill.paidAmount)} />
+                {bill.refundedAmount > 0 && <Row label="Handed back" value={money(bill.refundedAmount)} />}
                 <div className="flex items-center justify-between">
                   <span className="text-muted-foreground">Due</span>
                   <span className={bill.dueAmount > 0 ? "font-semibold text-destructive tabular" : "font-medium text-brand-700 tabular"}>{money(bill.dueAmount)}</span>
                 </div>
+                {removedLines.length > 0 && (
+                  <div className="space-y-1 border-t border-border pt-2 text-xs text-muted-foreground">
+                    <p className="font-medium text-foreground">Taken off the bill</p>
+                    {removedLines.map((l) => (
+                      <p key={l.id}><span className="line-through">{l.label} {money(l.lineTotal)}</span> · {l.removedReason}{l.removedByName ? ` (${l.removedByName})` : ""}</p>
+                    ))}
+                  </div>
+                )}
               </CardContent>
             </Card>
           )}

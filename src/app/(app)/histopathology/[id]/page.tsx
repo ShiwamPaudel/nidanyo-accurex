@@ -10,7 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { fmtDate, fmtTime } from "@/lib/datetime";
-import { ageLabel } from "@/lib/utils";
+import { ageLabel, genderLabel } from "@/lib/utils";
 import { CaseDetailsForm, StageButtons } from "../histo-ui";
 
 export const metadata = { title: "Histopathology case" };
@@ -30,7 +30,7 @@ export default async function HistoCasePage({ params }: { params: Promise<{ id: 
     <>
       <PageHeader
         title={`Histopathology · ${c.caseNo}`}
-        description={`${data.patientName} · ${data.patientCode} · ${data.gender}, ${ageLabel(data.ageValue, data.ageUnit)} · ${c.specimen ?? data.testName}${data.clientName ? ` · ${data.clientName}` : ""}`}
+        description={`${data.patientName} · ${data.patientCode} · ${genderLabel(data.gender)}, ${ageLabel(data.ageValue, data.ageUnit)} · ${c.specimen ?? data.testName}${data.clientName ? ` · ${data.clientName}` : ""}`}
         actions={
           <div className="flex flex-wrap gap-2">
             <Link href="/histopathology" className={buttonVariants({ variant: "outline", className: "max-lg:hidden" })}><ArrowLeft className="size-4" /> Cases</Link>

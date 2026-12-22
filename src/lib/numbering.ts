@@ -3,6 +3,7 @@ import { db } from "@/db/client";
 import { counters, labSettings } from "@/db/schema";
 import { and, eq, sql } from "drizzle-orm";
 import { formatCode } from "@/lib/utils";
+import { fiscalYearOf } from "@/lib/fiscal-year";
 
 type Entity = "patient" | "visit" | "bill" | "sample" | "payment" | "client" | "manifest" | "sendout" | "invoice" | "histo" | "job" | "purchase" | "gnr" | "doctor_payout" | "supplier_payment";
 
@@ -33,22 +34,26 @@ const WIDTH: Partial<Record<Entity, number>> = { client: 4, manifest: 5, sendout
  * concurrent callers never collide.
  */
 export async function nextCode(labId: string, entity: Entity): Promise<string> {
+  // Resolve configured prefix (cheap; cached by libSQL).
+  const settings = (await db.select().from(labSettings).where(eq(labSettings.labId, labId))).at(0);
+
+  // Bills can restart every fiscal year: each year counts in its own row.
+  const fy = entity === "bill" && settings?.billNumbering === "fiscal_year" ? fiscalYearOf() : null;
+  const period = fy?.key ?? "all";
+
   // Ensure a row exists.
   await db
     .insert(counters)
-    .values({ labId, entity, period: "all", value: 0 })
+    .values({ labId, entity, period, value: 0 })
     .onConflictDoNothing();
 
   const rows = await db
     .update(counters)
     .set({ value: sql`${counters.value} + 1` })
-    .where(and(eq(counters.labId, labId), eq(counters.entity, entity), eq(counters.period, "all")))
+    .where(and(eq(counters.labId, labId), eq(counters.entity, entity), eq(counters.period, period)))
     .returning({ value: counters.value });
 
   const value = rows[0]?.value ?? 1;
-
-  // Resolve configured prefix (cheap; cached by libSQL).
-  const settings = (await db.select().from(labSettings).where(eq(labSettings.labId, labId))).at(0);
   const prefix =
     entity === "patient"
       ? settings?.patientPrefix
@@ -65,5 +70,20 @@ export async function nextCode(labId: string, entity: Entity): Promise<string> {
     const yy = String(new Date().getFullYear()).slice(-2);
     return formatCode(`HP-${yy}`, value, WIDTH.histo);
   }
+  if (fy) return formatCode(`${prefix || PREFIX_FALLBACK.bill}-${fy.label}`, value, WIDTH[entity]);
   return formatCode(prefix || PREFIX_FALLBACK[entity], value, WIDTH[entity]);
+}
+
+/** What the next bill number will look like, without using one up. */
+export async function previewNextBillCode(labId: string, mode: "continuous" | "fiscal_year"): Promise<string> {
+  const settings = (await db.select().from(labSettings).where(eq(labSettings.labId, labId))).at(0);
+  const prefix = settings?.billPrefix || PREFIX_FALLBACK.bill;
+  const fy = mode === "fiscal_year" ? fiscalYearOf() : null;
+  const row = (
+    await db
+      .select({ value: counters.value })
+      .from(counters)
+      .where(and(eq(counters.labId, labId), eq(counters.entity, "bill"), eq(counters.period, fy?.key ?? "all")))
+  ).at(0);
+  return formatCode(fy ? `${prefix}-${fy.label}` : prefix, (row?.value ?? 0) + 1);
 }

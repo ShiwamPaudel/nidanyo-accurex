@@ -23,7 +23,7 @@ export default async function RolesPage() {
         .map((r) => (
           <RoleEditor
             key={r.id}
-            role={{ id: r.id, name: r.name, key: r.key, description: r.description, permissions: (r.permissions as string[]) ?? [], isAdmin: r.key === "lab_admin" }}
+            role={{ id: r.id, name: r.name, key: r.key, description: r.description, permissions: (r.permissions as string[]) ?? [], isAdmin: r.key === "lab_admin", maxDiscountPercent: r.maxDiscountPercent }}
           />
         ))}
     </div>

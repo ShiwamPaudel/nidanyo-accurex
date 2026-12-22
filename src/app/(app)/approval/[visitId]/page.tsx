@@ -5,6 +5,8 @@ import { requirePermission, hasPermission } from "@/lib/auth/guard";
 import { PERMISSIONS } from "@/lib/rbac/permissions";
 import { getVisitForApproval, getSigningPlan } from "@/lib/queries/approval";
 import { getVisitImages } from "@/lib/queries/report-images";
+import { getPreviousResults, prevKey } from "@/lib/queries/previous-results";
+import { previousLabel } from "@/lib/previous-label";
 import { ReportImages } from "@/components/report-images";
 import { RangeText } from "@/components/range-text";
 import { PageHeader } from "@/components/ui/page";
@@ -12,7 +14,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { StatusChip } from "@/components/ui/status-chip";
-import { cn, ageLabel, money } from "@/lib/utils";
+import { cn, ageLabel, genderLabel, money } from "@/lib/utils";
 import { flagSymbol, type ResultFlag } from "@/lib/result-flags";
 import { ApprovalActions, ApprovalProvider, SignatureList, SignaturePicker } from "./approval-actions";
 
@@ -28,6 +30,7 @@ export default async function ApprovalReviewPage({ params }: { params: Promise<{
   ]);
   if (!data) notFound();
   const { visit, patient, bill, entries } = data;
+  const previous = patient ? await getPreviousResults(user.labId, patient.id, visit, entries.map((e) => e.entry.testId)) : new Map();
   const due = bill?.dueAmount ?? 0;
   const hasSubmitted = entries.some((e) => e.entry.status === "submitted");
 
@@ -35,7 +38,7 @@ export default async function ApprovalReviewPage({ params }: { params: Promise<{
     <ApprovalProvider pick={signing.pick} blocked={signing.unsigned.length > 0}>
       <PageHeader
         title={`Review · ${visit.code}`}
-        description={`${patient?.fullName} · ${patient?.code} · ${patient?.gender}, ${ageLabel(patient?.ageValue, patient?.ageUnit)}`}
+        description={`${patient?.fullName} · ${patient?.code} · ${genderLabel(patient?.gender)}, ${ageLabel(patient?.ageValue, patient?.ageUnit)}`}
         actions={
           <>
             <Link href="/approval" className={buttonVariants({ variant: "outline", className: "max-lg:hidden" })}><ArrowLeft className="size-4" /> Back</Link>
@@ -88,6 +91,7 @@ export default async function ApprovalReviewPage({ params }: { params: Promise<{
                   </thead>
                   <tbody>
                     {values.map((v) => {
+                      const before = previousLabel(previous.get(prevKey(entry.testId, v.parameterId)));
                       const flag = v.flag as ResultFlag;
                       const critical = flag === "critical_low" || flag === "critical_high";
                       const abnormal = flag !== "normal";
@@ -96,6 +100,7 @@ export default async function ApprovalReviewPage({ params }: { params: Promise<{
                           <td className="py-2 pr-3 font-medium">{v.label}</td>
                           <td className={cn("whitespace-pre-line py-2 pr-3 font-semibold tabular", critical ? "text-destructive" : abnormal ? "text-amber-700" : "")}>
                             {v.valueText ?? "—"} {abnormal && <span className="ml-1 text-xs">{flagSymbol(flag)}</span>}
+                            {before && <span className="mt-0.5 block text-[11px] font-normal text-muted-foreground">Before: {before}</span>}
                           </td>
                           <td className="py-2 pr-3 text-muted-foreground">{v.refText === "sensitivity" ? (v.unit ? `zone ${v.unit} mm` : "—") : v.unit ?? "—"}</td>
                           <td className="py-2 pr-3 text-muted-foreground">{v.refText === "sensitivity" ? "Antibiotic sensitivity" : <RangeText text={v.refText ?? "—"} />}</td>

@@ -308,14 +308,16 @@ export async function setUserActive(id: string, active: boolean): Promise<Action
   });
 }
 
-export async function updateRolePermissions(roleId: string, permissions: string[]): Promise<ActionResult> {
+export async function updateRolePermissions(roleId: string, permissions: string[], maxDiscountPercent?: number | null): Promise<ActionResult> {
   return run(async () => {
     const admin = await authorize(PERMISSIONS.ROLES_MANAGE);
     const role = (await db.select().from(roles).where(eq(roles.id, roleId))).at(0);
     if (!role) return fail("Role not found.");
     if (role.key === "super_admin" || role.key === "lab_admin") return fail("Administrator roles always have full access and cannot be limited.");
     const valid = permissions.filter((p) => (ALL_PERMISSIONS as string[]).includes(p)) as PermissionKey[];
-    await db.update(roles).set({ permissions: valid }).where(eq(roles.id, roleId));
+    const max = maxDiscountPercent == null || Number.isNaN(maxDiscountPercent) ? null : Math.round(maxDiscountPercent * 100) / 100;
+    if (max != null && (max < 0 || max > 100)) return fail("The discount limit must be between 0 and 100%.");
+    await db.update(roles).set({ permissions: valid, maxDiscountPercent: max }).where(eq(roles.id, roleId));
     await audit(admin, "role.update", { entity: "role", entityId: roleId, summary: `Updated permissions for ${role.name}` });
     revalidatePath("/settings/roles");
     return ok(undefined, "Permissions updated");

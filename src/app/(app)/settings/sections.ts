@@ -30,6 +30,7 @@ export function settingsSections(user: SessionUser): SettingsSection[] {
         ...item(can(P.SETTINGS_MANAGE), "microbiology", "Microbiology", "Antibiotics, organisms and panels"),
         ...item(can(P.SETTINGS_MANAGE), "doctors", "Referring Doctors", "Doctors who refer patients"),
         ...item(can(P.SETTINGS_MANAGE), "payment-modes", "Payment Modes", "Ways patients can pay"),
+        ...item(can(P.SETTINGS_MANAGE), "bill-numbering", "Bill Numbering", "Running series or by fiscal year"),
       ],
     },
     {
@@ -48,6 +49,10 @@ export function settingsSections(user: SessionUser): SettingsSection[] {
         ...item(can(P.ROLES_MANAGE), "roles", "Roles", "What each role can use"),
         ...item(can(P.AUDIT_VIEW), "audit", "Audit Log", "Who did what, and when"),
       ],
+    },
+    {
+      title: "Data",
+      items: [...item(can(P.SETTINGS_MANAGE), "backups", "Backups", "Daily copies of all data")],
     },
     {
       title: "Messages",

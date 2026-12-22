@@ -4,7 +4,7 @@ import { PrintHeader, PrintFooter, type LabInfo } from "./letterhead";
 import { RangeText } from "@/components/range-text";
 import { flagSymbol, type ResultFlag } from "@/lib/result-flags";
 import { isRangeTable } from "@/lib/ref-ranges";
-import { ageLabel } from "@/lib/utils";
+import { ageLabel, genderLabel } from "@/lib/utils";
 import { fmtDateTime, type CalendarSystem } from "@/lib/datetime";
 import { splitCultureRows } from "@/lib/special-results";
 import { cn } from "@/lib/utils";
@@ -256,7 +256,7 @@ export function ReportBody({ cal, patient, visit, entries, images = [], signator
         <div className="space-y-0.5">
           <Line label="Patient" value={patient.fullName} bold />
           <Line label="Patient ID" value={patient.code} />
-          <Line label="Age / Sex" value={`${ageLabel(patient.ageValue, patient.ageUnit)} / ${patient.gender}`} />
+          <Line label="Age / Sex" value={`${ageLabel(patient.ageValue, patient.ageUnit)} / ${genderLabel(patient.gender)}`} />
           <Line label="Address" value={patient.address ?? "—"} />
         </div>
         <div className="space-y-0.5 text-right">

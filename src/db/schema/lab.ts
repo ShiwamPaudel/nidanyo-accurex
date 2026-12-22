@@ -52,6 +52,8 @@ export const labSettings = sqliteTable("lab_settings", {
   restrictDuePrint: integer("restrict_due_print", { mode: "boolean" })
     .notNull()
     .default(false),
+  /** "continuous" (B-000123 forever) or "fiscal_year" (B-82/83-000001, restarting each 1 Shrawan). Admin only, with password. */
+  billNumbering: text("bill_numbering", { enum: ["continuous", "fiscal_year"] }).notNull().default("continuous"),
   // Report text the admin writes (Settings → Report Text). Null prints nothing.
   reportTextTop: text("report_text_top"), // every page, under the letterhead
   reportTextBottom: text("report_text_bottom"), // every page, above the footer

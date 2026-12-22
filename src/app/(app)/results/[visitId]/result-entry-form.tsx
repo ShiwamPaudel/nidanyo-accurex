@@ -27,6 +27,8 @@ export interface RowDef {
   resultType: "numeric" | "text" | "select" | "pos_neg";
   options: string[] | null;
   value: string;
+  /** The patient's last approved value of this test or parameter, e.g. "120 H · 3 Mangsir 2083". */
+  previous?: string | null;
 }
 export interface EntryDef {
   entryId: string;
@@ -317,6 +319,7 @@ function ParamRow({
             placeholder="Enter"
           />
         )}
+        {row.previous && <p className="mt-0.5 text-xs text-muted-foreground" title="Last approved result for this patient">Before: {row.previous}</p>}
       </td>
       <td className={cn("py-2 pr-3 text-muted-foreground", !row.unit && "max-sm:invisible")}>{row.unit ?? "—"}</td>
       <td className={cn("py-2 pr-3 text-muted-foreground", (!row.refText || row.refText === "—") && "max-sm:hidden")}><RangeText text={row.refText} /></td>

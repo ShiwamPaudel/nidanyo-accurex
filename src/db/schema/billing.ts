@@ -153,6 +153,8 @@ export const bills = sqliteTable(
     commissionPercent: real("commission_percent").notNull().default(0),
     /** The doctor payout that settled this bill's commission; null = not paid yet. One payout per bill. */
     commissionPayoutId: text("commission_payout_id"),
+    /** Times the bill was printed. The first print is the original; later ones say "Copy of original". */
+    printCount: integer("print_count").notNull().default(0),
     ...timestamps,
     ...actorColumns,
   },
@@ -182,6 +184,11 @@ export const billItems = sqliteTable(
     qty: integer("qty").notNull().default(1),
     unitPrice: real("unit_price").notNull().default(0),
     lineTotal: real("line_total").notNull().default(0),
+    /** A line taken off the bill stays as a record, marked removed. */
+    status: text("status", { enum: ["active", "removed"] }).notNull().default("active"),
+    removedReason: text("removed_reason"),
+    removedAt: integer("removed_at", { mode: "timestamp" }),
+    removedByName: text("removed_by_name"),
   },
   (t) => ({
     billIdx: index("bill_items_bill_idx").on(t.billId),

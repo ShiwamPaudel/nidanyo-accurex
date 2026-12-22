@@ -8,8 +8,13 @@ import { reportUrl } from "@/lib/report-engine";
 import { qrDataUrl } from "@/lib/qr";
 import { PrintToolbar } from "@/components/print/print-sheet";
 import { PrintHeader } from "@/components/print/letterhead";
-import { money, ageLabel } from "@/lib/utils";
+import { money, ageLabel, genderLabel } from "@/lib/utils";
 import { fmtDateTime } from "@/lib/datetime";
+import { amountInWords } from "@/lib/money-words";
+import { BillPrintMark } from "@/components/print/bill-print-mark";
+import { eq } from "drizzle-orm";
+import { db } from "@/db/client";
+import { users } from "@/db/schema";
 
 export const metadata = { title: "Bill" };
 
@@ -19,7 +24,18 @@ export default async function BillPrintPage({ params }: { params: Promise<{ visi
   const { visitId } = await params;
   const detail = await getVisitDetail(user.labId, visitId);
   if (!detail || !detail.bill) notFound();
-  const { visit, patient, bill, items, reportLink } = detail;
+  const { visit, patient, bill, reportLink } = detail;
+  const items = detail.items.filter((it) => it.status !== "removed");
+  const removedCount = detail.items.length - items.length;
+  const billedBy = bill.createdBy ? (await db.select({ name: users.name }).from(users).where(eq(users.id, bill.createdBy))).at(0)?.name : null;
+  // Money in by mode, oldest first; refunds shown on their own line.
+  const byMode = new Map<string, number>();
+  let refunded = 0;
+  for (const p of [...detail.payments].reverse()) {
+    if (p.kind === "refund") refunded += p.amount;
+    else byMode.set(p.mode, (byMode.get(p.mode) ?? 0) + p.amount);
+  }
+  const paidBy = [...byMode].map(([m, a]) => `${m} ${money(a)}`).join(" · ");
 
   const { lab, settings } = await getLab(user.labId);
   const headerAsset = await getLabAsset(user.labId, "bill_header").then((a) => a ?? getLabAsset(user.labId, "report_header"));
@@ -59,6 +75,7 @@ export default async function BillPrintPage({ params }: { params: Promise<{ visi
 
           <div className="mt-3 text-center">
             <h2 className="inline-block rounded bg-brand-50 px-4 py-1 text-sm font-bold uppercase tracking-wide text-brand-700">Bill / Invoice</h2>
+            <BillPrintMark billId={bill.id} initialCount={bill.printCount} />
           </div>
 
           {/* Patient + meta */}
@@ -66,7 +83,7 @@ export default async function BillPrintPage({ params }: { params: Promise<{ visi
             <div className="space-y-0.5">
               <Line label="Patient" value={patient?.fullName} bold />
               <Line label="Patient ID" value={patient?.code} />
-              <Line label="Age / Sex" value={`${ageLabel(patient?.ageValue, patient?.ageUnit)} / ${patient?.gender}`} />
+              <Line label="Age / Sex" value={`${ageLabel(patient?.ageValue, patient?.ageUnit)} / ${genderLabel(patient?.gender)}`} />
               <Line label="Phone" value={patient?.phone ?? "—"} />
               <Line label="Address" value={patient?.address ?? "—"} />
             </div>
@@ -75,6 +92,7 @@ export default async function BillPrintPage({ params }: { params: Promise<{ visi
               <Line label="Visit No" value={visit.code} align="right" />
               <Line label="Date" value={fmtDateTime(bill.createdAt)} align="right" />
               <Line label="Referred by" value={visit.referredBy ?? "—"} align="right" />
+              {headerAsset?.url && settings?.panVat && <Line label="PAN" value={settings.panVat} align="right" />}
             </div>
           </div>
 
@@ -108,10 +126,18 @@ export default async function BillPrintPage({ params }: { params: Promise<{ visi
                 <span>Grand Total</span><span className="tabular">{money(bill.grandTotal)}</span>
               </div>
               <Total label="Paid" value={money(bill.paidAmount)} />
+              {refunded > 0 && <Total label="Refunded" value={money(refunded)} />}
               <div className="flex justify-between font-semibold" style={{ color: bill.dueAmount > 0 ? "#FF3131" : "#075323" }}>
                 <span>Due</span><span className="tabular">{money(bill.dueAmount)}</span>
               </div>
             </div>
+          </div>
+
+          <div className="mt-3 space-y-0.5 text-[11.5px]">
+            <p><span className="text-[#647067]">In words: </span><span className="font-medium">{amountInWords(bill.grandTotal)}</span></p>
+            {paidBy && <p><span className="text-[#647067]">{refunded > 0 ? "Received" : "Paid by"}: </span>{paidBy}</p>}
+            {removedCount > 0 && <p className="text-[#647067]">{removedCount} item{removedCount === 1 ? " was" : "s were"} taken off this bill after it was issued.</p>}
+            <p className="text-[#647067]">Billed by {billedBy ?? "—"} · Printed {fmtDateTime(new Date())}</p>
           </div>
 
           {/* QR + status — omitted entirely for billing-only visits (dental,

@@ -11,6 +11,7 @@ import { db } from "@/db/client";
 import { referringDoctors } from "@/db/schema";
 import { PageHeader } from "@/components/ui/page";
 import { VisitBillingForm } from "./visit-billing-form";
+import { discountLimitOf } from "@/lib/discount-limit";
 
 export const metadata = { title: "New visit" };
 
@@ -27,6 +28,7 @@ export default async function NewVisitPage({ searchParams }: { searchParams: Pro
     getLabelConfig(user.labId),
   ]);
   const preselected = sp.patient ? await getPatient(user.labId, sp.patient) : null;
+  const maxDiscountPercent = await discountLimitOf(user);
 
   return (
     <>
@@ -35,6 +37,7 @@ export default async function NewVisitPage({ searchParams }: { searchParams: Pro
         catalog={catalog}
         modes={modes.map((m) => ({ id: m.id, name: m.name, category: m.category }))}
         labName={lab?.name}
+        maxDiscountPercent={maxDiscountPercent}
         doctors={doctors.map((d) => ({ id: d.id, name: d.name }))}
         clients={clientList.map((c) => ({ id: c.id, name: c.name, discountPercent: c.discountPercent, priceListName: c.priceListName }))}
         collectors={collectors.map((c) => ({ id: c.id, name: c.name }))}
