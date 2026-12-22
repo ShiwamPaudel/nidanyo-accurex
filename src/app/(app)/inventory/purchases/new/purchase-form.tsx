@@ -24,7 +24,7 @@ const shortOf = (l: Line) => Math.max(0, roundQty(num(l.billed) - num(l.received
 let nextKey = 1;
 const blank = (machineId = ""): Line => ({ key: nextKey++, machineId, itemId: "", billed: "", received: "", lotNo: "", expiry: "", noExpiry: false, rate: "", reason: "not_received", remark: "" });
 
-export function PurchaseForm({ machines, suppliers, items, today, cal, currency }: { machines: Opt[]; suppliers: Opt[]; items: Item[]; today: string; cal: "AD" | "BS"; currency: string }) {
+export function PurchaseForm({ machines, suppliers, items, today, cal, currency, canPay = false }: { machines: Opt[]; suppliers: Opt[]; items: Item[]; today: string; cal: "AD" | "BS"; currency: string; canPay?: boolean }) {
   const router = useRouter();
   const { pending, exec } = useInventoryAction();
   const [head, setHead] = useState({ supplierId: "", billNo: "", billDate: today, receivedDate: today, discount: "", notes: "" });
@@ -32,6 +32,8 @@ export function PurchaseForm({ machines, suppliers, items, today, cal, currency 
   // `typed` is the amount on the bill when it differs from the calculated 13%.
   const [vat, setVat] = useState<{ on: boolean; typed: string | null }>({ on: false, typed: null });
   const [issueNotice, setIssueNotice] = useState(true);
+  // Paid on the spot? "none" = on credit, settled later in Accounts → Suppliers.
+  const [pay, setPay] = useState<{ account: "none" | "cash" | "bank"; amount: string; reference: string }>({ account: "none", amount: "", reference: "" });
   const patch = (key: number, p: Partial<Line>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...p } : l)));
 
   const subtotal = roundMoney(lines.reduce((s, l) => s + num(l.billed) * num(l.rate), 0));
@@ -58,6 +60,7 @@ export function PurchaseForm({ machines, suppliers, items, today, cal, currency 
           discount: Number(head.discount),
           vat: vatAmount,
           issueNotice: issueNotice && short.length > 0,
+          payNow: pay.account !== "none" ? { account: pay.account, amount: pay.amount === "" ? total : Number(pay.amount), reference: pay.reference || null } : null,
           lines: lines.map((l) => ({ itemId: l.itemId, billedQty: Number(l.billed), receivedQty: Number(l.received), lotNo: l.lotNo, expiry: l.noExpiry ? null : l.expiry || null, noExpiry: l.noExpiry, rate: Number(l.rate), reason: l.reason, remark: l.remark })),
         }),
       (d) => {
@@ -188,6 +191,26 @@ export function PurchaseForm({ machines, suppliers, items, today, cal, currency 
             <span className="font-semibold">Bill total</span>
             <span className="text-xl font-bold text-brand-700 tabular">{currency} {money(total)}</span>
           </div>
+          {canPay && (
+            <div className="space-y-2.5 border-t border-border p-4 text-sm">
+              <p className="font-medium">Paid now?</p>
+              <div role="group" aria-label="Paid now" className="grid grid-cols-3 gap-1.5">
+                {([["none", "Not yet"], ["cash", "Cash"], ["bank", "Bank"]] as const).map(([v, label]) => (
+                  <button key={v} type="button" aria-pressed={pay.account === v} onClick={() => setPay({ ...pay, account: v })}
+                    className={cn("h-9 rounded-lg border text-sm font-medium transition-colors", pay.account === v ? "border-brand-600 bg-brand-50 text-brand-700" : "border-border text-muted-foreground hover:border-brand-600")}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {pay.account !== "none" && (
+                <div className="grid grid-cols-2 gap-2">
+                  <Field label="Amount paid"><Input inputMode="decimal" placeholder={money(total)} className="text-right tabular" value={pay.amount} onChange={(e) => setPay({ ...pay, amount: e.target.value })} /></Field>
+                  <Field label="Reference"><Input value={pay.reference} onChange={(e) => setPay({ ...pay, reference: e.target.value })} placeholder="Optional" /></Field>
+                </div>
+              )}
+              <p className="text-xs text-muted-foreground">{pay.account === "none" ? "The bill is owed to the supplier until it is paid in Accounts → Supplier payments." : `Leave the amount empty to pay the full ${money(total)}.`}</p>
+            </div>
+          )}
           <div className="flex gap-2 border-t border-border p-4">
             <Link href="/inventory/purchases" className={buttonVariants({ variant: "outline", className: "flex-1" })}>Cancel</Link>
             <Button onClick={save} loading={pending} className="flex-[2]">Save purchase</Button>

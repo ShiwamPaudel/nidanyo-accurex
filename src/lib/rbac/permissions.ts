@@ -45,6 +45,9 @@ export const PERMISSIONS = {
   TRANSACTIONS_VIEW: "transactions.view",
   FINANCE_REPORTS_VIEW: "finance.reports.view",
   FINANCE_EXPORT: "finance.export",
+  /** Cash & Bank, doctor commissions, supplier payments, expenses. */
+  ACCOUNTS_VIEW: "accounts.view",
+  ACCOUNTS_MANAGE: "accounts.manage",
 
   // Catalog (tests/groups)
   CATALOG_VIEW: "catalog.view",
@@ -170,6 +173,8 @@ export const PERMISSION_GROUPS: { label: string; items: { key: PermissionKey; la
       { key: PERMISSIONS.TRANSACTIONS_VIEW, label: "View transactions" },
       { key: PERMISSIONS.FINANCE_REPORTS_VIEW, label: "View financial reports" },
       { key: PERMISSIONS.FINANCE_EXPORT, label: "Export finance data" },
+      { key: PERMISSIONS.ACCOUNTS_VIEW, label: "View Cash & Bank, doctor and supplier accounts" },
+      { key: PERMISSIONS.ACCOUNTS_MANAGE, label: "Pay doctors and suppliers, record expenses" },
     ],
   },
   {

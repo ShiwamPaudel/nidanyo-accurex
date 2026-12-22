@@ -71,11 +71,7 @@ const SAMPLE_TYPES: { name: string; colorHex: string }[] = [
 
 const PAYMENT_MODES: { name: string; category: "cash" | "digital" | "card" | "bank" | "other" }[] = [
   { name: "Cash", category: "cash" },
-  { name: "eSewa", category: "digital" },
-  { name: "Khalti", category: "digital" },
-  { name: "QR / Fonepay", category: "digital" },
-  { name: "Card", category: "card" },
-  { name: "Bank Transfer", category: "bank" },
+  { name: "Fonepay / QR", category: "bank" },
 ];
 
 async function main() {

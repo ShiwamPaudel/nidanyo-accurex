@@ -14,7 +14,7 @@ export function NewModeButton() {
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
   const [name, setName] = useState("");
-  const [category, setCategory] = useState("other");
+  const [category, setCategory] = useState("bank");
 
   function submit() {
     start(async () => {
@@ -29,10 +29,10 @@ export function NewModeButton() {
       <Modal open={open} onClose={() => setOpen(false)} title="Add payment mode" size="sm"
         footer={<><Button variant="outline" onClick={() => setOpen(false)} disabled={pending}>Cancel</Button><Button onClick={submit} loading={pending}>Save</Button></>}>
         <div className="space-y-3">
-          <Field label="Name" required><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Mobile wallet" autoFocus /></Field>
-          <Field label="Category">
+          <Field label="Name" required><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Fonepay / QR" autoFocus /></Field>
+          <Field label="Money goes to">
             <Select value={category} onChange={(e) => setCategory(e.target.value)}>
-              <option value="cash">Cash</option><option value="digital">Digital / Wallet / QR</option><option value="card">Card</option><option value="bank">Bank</option><option value="other">Other</option>
+              <option value="cash">Cash (drawer)</option><option value="bank">Bank</option>
             </Select>
           </Field>
         </div>

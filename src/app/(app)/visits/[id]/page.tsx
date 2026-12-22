@@ -91,7 +91,7 @@ export default async function VisitDetailPage({ params, searchParams }: { params
             {syncableRanges > 0 && <SyncRangesButton visitId={visit.id} />}
             {isAdmin && hasApprovedTests && !cancelled && <ReopenResultsButton visitId={visit.id} />}
             {canPay && <ReceivePaymentButton billId={bill!.id} due={bill!.dueAmount} modes={modes.map((m) => ({ id: m.id, name: m.name }))} />}
-            {canCancel && <CancelVisitButton visitId={visit.id} visitCode={visit.code} />}
+            {canCancel && <CancelVisitButton visitId={visit.id} visitCode={visit.code} paid={bill && !bill.clientId ? bill.paidAmount : 0} />}
           </>
         }
       />

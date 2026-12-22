@@ -11,6 +11,7 @@ import { DateRangeFilter } from "@/components/ui/date-range";
 import { TableWrap, Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/feedback";
+import { Badge } from "@/components/ui/badge";
 import { fmtDate } from "@/lib/datetime";
 import { money } from "@/lib/utils";
 import { PurchaseStatus } from "./purchase-status";
@@ -38,7 +39,7 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
       ) : (
         <TableWrap>
           <Table>
-            <THead><TR><TH>Purchase</TH><TH>Received</TH><TH>Supplier</TH><TH>Bill no.</TH><TH>Machine</TH><TH className="text-right">Items</TH><TH className="text-right">Bill amount</TH><TH>Status</TH></TR></THead>
+            <THead><TR><TH>Purchase</TH><TH>Received</TH><TH>Supplier</TH><TH>Bill no.</TH><TH>Machine</TH><TH className="text-right">Items</TH><TH className="text-right">Bill amount</TH><TH>Payment</TH><TH>Status</TH></TR></THead>
             <TBody>
               {rows.map((p) => (
                 <TR key={p.id}>
@@ -49,6 +50,7 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
                   <TD className="text-muted-foreground">{p.machines.map((m) => m ?? GENERAL_USE).join(", ")}</TD>
                   <TD className="text-right tabular">{p.itemCount}</TD>
                   <TD className="text-right font-medium tabular">{money(p.total)}</TD>
+                  <TD>{p.status === "cancelled" ? <span className="text-muted-foreground">—</span> : p.owed <= 0 ? <Badge tone="success">Paid</Badge> : p.paidAmount > 0 ? <Badge tone="warning">Owed {money(p.owed)}</Badge> : <Badge tone="danger">Unpaid</Badge>}</TD>
                   <TD><PurchaseStatus status={p.status} notice={p.notice} /></TD>
                 </TR>
               ))}

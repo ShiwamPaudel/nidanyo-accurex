@@ -3,7 +3,7 @@ import { db } from "@/db/client";
 import { analyzers, departments, goodsNotices, inventoryItems, inventoryLots, inventoryTxns, purchaseItems, purchases, suppliers } from "@/db/schema";
 import { and, asc, desc, eq, gt, gte, inArray, lte, ne, or, sql } from "drizzle-orm";
 import { labDayBounds, labDaysAgo, parseLabYmd } from "@/lib/datetime";
-import { missingQty } from "@/lib/inventory";
+import { missingQty, roundMoney } from "@/lib/inventory";
 
 export type InventoryStatus = "reorder" | "expired" | "expiring" | "ok";
 
@@ -114,14 +114,16 @@ export async function listPurchases(labId: string, f: PurchaseFilter) {
       .leftJoin(analyzers, eq(purchaseItems.machineId, analyzers.id))
       .where(inArray(purchaseItems.purchaseId, ids)),
     db
-      .select({ purchaseId: goodsNotices.purchaseId, code: goodsNotices.code, status: goodsNotices.status })
+      .select({ purchaseId: goodsNotices.purchaseId, code: goodsNotices.code, status: goodsNotices.status, amount: goodsNotices.amount })
       .from(goodsNotices)
       .where(and(inArray(goodsNotices.purchaseId, ids), ne(goodsNotices.status, "cancelled")))
       .orderBy(desc(goodsNotices.issuedAt)),
   ]);
   return rows.map(({ p, supplierName }) => {
     const mine = lines.filter((l) => l.purchaseId === p.id);
-    return { ...p, supplierName, itemCount: mine.length, machines: [...new Set(mine.map((l) => l.machineName))], notice: notices.find((n) => n.purchaseId === p.id) ?? null };
+    const credited = notices.filter((n) => n.purchaseId === p.id && n.status === "credited").reduce((s, n) => s + n.amount, 0);
+    const owed = p.status === "cancelled" ? 0 : Math.max(0, roundMoney(p.total - credited - p.paidAmount));
+    return { ...p, supplierName, itemCount: mine.length, machines: [...new Set(mine.map((l) => l.machineName))], notice: notices.find((n) => n.purchaseId === p.id) ?? null, owed };
   });
 }
 

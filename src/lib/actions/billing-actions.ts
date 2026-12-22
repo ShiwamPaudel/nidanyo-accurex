@@ -20,6 +20,7 @@ import {
   clients,
   users,
   collectionJobs,
+  referringDoctors,
 } from "@/db/schema";
 import { authorize } from "@/lib/auth/guard";
 import { PERMISSIONS } from "@/lib/rbac/permissions";
@@ -28,6 +29,7 @@ import { ActionResult, ok, fail, run } from "@/lib/action";
 import { audit, activity } from "@/lib/audit";
 import { notifyJobAssigned, notifyJobRemoved, notifyUrgentVisit } from "@/lib/notify";
 import { recomputeBill, round2 } from "@/lib/billing-engine";
+import { postPatientPayment, postBillRefund } from "@/lib/accounts";
 import { ensureReportLink, activateReportLinkIfReady } from "@/lib/report-engine";
 import { loadCatalogCtx, expandOrder, isReportable } from "@/lib/catalog-expand";
 import { loadRateCard } from "@/lib/pricing";
@@ -45,6 +47,14 @@ export async function createVisitWithBill(input: NewVisitInput): Promise<ActionR
       return fail(parsed.error.issues[0]?.message ?? "Please check the form.", fe);
     }
     const d = parsed.data;
+
+    // A doctor picked from the list is linked by id, so commission follows the
+    // doctor even if the name is later corrected. A typed name stays text only.
+    const doctor = d.referringDoctorId
+      ? (await db.select().from(referringDoctors).where(and(eq(referringDoctors.id, d.referringDoctorId), eq(referringDoctors.labId, user.labId)))).at(0)
+      : undefined;
+    if (d.referringDoctorId && !doctor) return fail("That referring doctor was not found.");
+    if (doctor) d.referredBy = doctor.name;
 
     // Resolve the patient — either an existing one, or create a new one inline.
     let patient;
@@ -131,6 +141,7 @@ export async function createVisitWithBill(input: NewVisitInput): Promise<ActionR
         code: visitCode,
         patientId: patient.id,
         referredBy: d.referredBy ?? patient.referredBy ?? null,
+        referringDoctorId: doctor?.id ?? null,
         priority: d.priority ?? "normal",
         clientId: client?.id ?? null,
         status: hasReportable ? "sample_pending" : "registered",
@@ -228,6 +239,8 @@ export async function createVisitWithBill(input: NewVisitInput): Promise<ActionR
         dueAmount: grandTotal,
         paymentStatus: "unpaid",
         remarks: d.remarks ?? null,
+        doctorId: doctor?.id ?? null,
+        commissionPercent: doctor?.commissionPercent ?? 0,
         createdBy: user.id,
       })
       .returning({ id: bills.id });
@@ -251,7 +264,7 @@ export async function createVisitWithBill(input: NewVisitInput): Promise<ActionR
         ? (await db.select().from(paymentModes).where(eq(paymentModes.id, d.paymentModeId))).at(0)
         : undefined;
       const payCode = await nextCode(user.labId, "payment");
-      await db.insert(payments).values({
+      const [pay] = await db.insert(payments).values({
         labId: user.labId,
         code: payCode,
         billId: bill.id,
@@ -263,7 +276,8 @@ export async function createVisitWithBill(input: NewVisitInput): Promise<ActionR
         reference: d.paymentReference ?? null,
         receivedBy: user.id,
         receivedByName: user.name,
-      });
+      }).returning();
+      await postPatientPayment(user, { id: pay.id, code: pay.code, amount: pay.amount, modeId: pay.modeId, mode: pay.mode, patientName: patient.fullName, billCode });
       await recomputeBill(bill.id);
     }
 
@@ -350,7 +364,7 @@ export async function receivePayment(input: PaymentInput): Promise<ActionResult>
 
     if (amount > 0) {
       const payCode = await nextCode(user.labId, "payment");
-      await db.insert(payments).values({
+      const [pay] = await db.insert(payments).values({
         labId: user.labId,
         code: payCode,
         billId: bill.id,
@@ -363,7 +377,9 @@ export async function receivePayment(input: PaymentInput): Promise<ActionResult>
         remarks: d.remarks ?? null,
         receivedBy: user.id,
         receivedByName: user.name,
-      });
+      }).returning();
+      const pt = (await db.select({ fullName: patients.fullName }).from(patients).where(eq(patients.id, bill.patientId))).at(0);
+      await postPatientPayment(user, { id: pay.id, code: pay.code, amount: pay.amount, modeId: pay.modeId, mode: pay.mode, patientName: pt?.fullName ?? "Patient", billCode: bill.code });
     }
 
     const res = await recomputeBill(bill.id);
@@ -388,6 +404,14 @@ export async function cancelVisit(input: { visitId: string; reason: string }): P
     if (!visit) return fail("Visit not found.");
     if (visit.status === "cancelled") return fail("This visit is already cancelled.");
     if (visit.status === "dispatched") return fail("A dispatched visit cannot be cancelled.");
+
+    // Money taken on a self-pay bill is handed back: it leaves Cash or Bank now.
+    // A client's credit bill is settled through the client account instead.
+    const bill = (await db.select().from(bills).where(eq(bills.visitId, visit.id))).at(0);
+    if (bill && bill.status !== "cancelled" && !bill.clientId && bill.paidAmount > 0) {
+      const pt = (await db.select({ fullName: patients.fullName }).from(patients).where(eq(patients.id, visit.patientId))).at(0);
+      await postBillRefund(user, bill, pt?.fullName ?? "Patient");
+    }
 
     await db
       .update(visits)

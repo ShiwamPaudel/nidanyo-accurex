@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Plus, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input, Field } from "@/components/ui/input";
+import { Input, Field, Select } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import { Badge } from "@/components/ui/badge";
 import { TableWrap, Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
@@ -32,6 +32,7 @@ export interface MasterItem {
   clinic?: string | null;
   phone?: string | null;
   commissionPercent?: number | null;
+  payoutCycle?: "daily" | "weekly" | "monthly";
 }
 
 const CONFIG: Record<MasterKind, { singular: string; save: typeof saveDepartment; toggle: typeof setDepartmentActive }> = {
@@ -63,7 +64,7 @@ export function MastersManager({ kind, items, hint }: { kind: MasterKind; items:
             <THead>
               <TR>
                 <TH>Name</TH>
-                {kind === "doctor" && <><TH>Qualification</TH><TH>Clinic</TH><TH>Phone</TH></>}
+                {kind === "doctor" && <><TH>Qualification</TH><TH>Clinic</TH><TH>Phone</TH><TH className="text-right">Commission</TH></>}
                 {kind === "sampleType" && <TH>Color</TH>}
                 {kind === "department" && <><TH>Order</TH><TH>Type</TH><TH>Report columns</TH></>}
                 <TH>Status</TH>
@@ -74,7 +75,7 @@ export function MastersManager({ kind, items, hint }: { kind: MasterKind; items:
               {items.map((it) => (
                 <TR key={it.id}>
                   <TD className="font-medium">{it.name}</TD>
-                  {kind === "doctor" && <><TD className="text-muted-foreground">{it.qualification ?? "—"}</TD><TD className="text-muted-foreground">{it.clinic ?? "—"}</TD><TD className="text-muted-foreground tabular">{it.phone ?? "—"}</TD></>}
+                  {kind === "doctor" && <><TD className="text-muted-foreground">{it.qualification ?? "—"}</TD><TD className="text-muted-foreground">{it.clinic ?? "—"}</TD><TD className="text-muted-foreground tabular">{it.phone ?? "—"}</TD><TD className="text-right tabular">{it.commissionPercent ? <>{it.commissionPercent}%<span className="block text-xs capitalize text-muted-foreground">{it.payoutCycle ?? "monthly"}</span></> : <span className="text-muted-foreground">—</span>}</TD></>}
                   {kind === "sampleType" && <TD>{it.colorHex ? <span className="inline-flex items-center gap-1.5"><span className="size-3 rounded-full" style={{ background: it.colorHex }} />{it.colorHex}</span> : "—"}</TD>}
                   {kind === "department" && (
                     <>
@@ -150,6 +151,7 @@ function MasterForm({ kind, initial, onClose }: { kind: MasterKind; initial: Mas
     clinic: initial?.clinic ?? "",
     phone: initial?.phone ?? "",
     commissionPercent: initial?.commissionPercent ?? 0,
+    payoutCycle: initial?.payoutCycle ?? "monthly",
   });
   const set = (k: keyof typeof form, v: string | number | boolean) => setForm((f) => ({ ...f, [k]: v }));
 
@@ -166,7 +168,7 @@ function MasterForm({ kind, initial, onClose }: { kind: MasterKind; initial: Mas
           showReferenceRange: form.showReferenceRange,
         });
       else if (kind === "sampleType") res = await saveSampleType({ id: initial?.id, name: form.name, colorHex: form.colorHex });
-      else res = await saveDoctor({ id: initial?.id, name: form.name, qualification: form.qualification, clinic: form.clinic, phone: form.phone, commissionPercent: Number(form.commissionPercent) });
+      else res = await saveDoctor({ id: initial?.id, name: form.name, qualification: form.qualification, clinic: form.clinic, phone: form.phone, commissionPercent: Number(form.commissionPercent), payoutCycle: form.payoutCycle as "daily" | "weekly" | "monthly" });
       if (res.ok) { toast.success(res.message ?? "Saved"); onClose(); router.refresh(); }
       else toast.error(res.error);
     });
@@ -242,7 +244,16 @@ function MasterForm({ kind, initial, onClose }: { kind: MasterKind; initial: Mas
               <Field label="Phone"><Input value={form.phone} onChange={(e) => set("phone", e.target.value)} /></Field>
             </div>
             <Field label="Clinic / Hospital"><Input value={form.clinic} onChange={(e) => set("clinic", e.target.value)} /></Field>
-            <Field label="Commission %" hint="Optional"><Input type="number" min={0} max={100} value={form.commissionPercent} onChange={(e) => set("commissionPercent", Number(e.target.value))} /></Field>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Commission %" hint="Of the bill after discount. A change applies to new bills."><Input type="number" min={0} max={100} value={form.commissionPercent} onChange={(e) => set("commissionPercent", Number(e.target.value))} /></Field>
+              <Field label="Commission settled">
+                <Select value={form.payoutCycle} onChange={(e) => set("payoutCycle", e.target.value)}>
+                  <option value="daily">Daily</option>
+                  <option value="weekly">Weekly</option>
+                  <option value="monthly">Monthly</option>
+                </Select>
+              </Field>
+            </div>
           </>
         )}
       </div>

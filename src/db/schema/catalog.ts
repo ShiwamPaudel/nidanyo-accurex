@@ -78,6 +78,8 @@ export const referringDoctors = sqliteTable("referring_doctors", {
   clinic: text("clinic"), // hospital / clinic name
   phone: text("phone"),
   commissionPercent: real("commission_percent").notNull().default(0),
+  /** How often the lab usually settles this doctor's commission. Only sets the default range on the payout screen. */
+  payoutCycle: text("payout_cycle", { enum: ["daily", "weekly", "monthly"] }).notNull().default("monthly"),
   isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
   ...timestamps,
 });

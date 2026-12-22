@@ -16,17 +16,17 @@ export default async function PaymentModesPage() {
   return (
     <>
       <div className="mb-4 flex items-center justify-between">
-        <p className="text-sm text-muted-foreground">Ways patients can pay.</p>
+        <p className="text-sm text-muted-foreground">Ways patients can pay. Cash goes to the drawer, every other mode to the bank.</p>
         <NewModeButton />
       </div>
       <TableWrap>
         <Table>
-          <THead><TR><TH>Name</TH><TH>Category</TH><TH>Status</TH><TH className="text-right">Action</TH></TR></THead>
+          <THead><TR><TH>Name</TH><TH>Goes to</TH><TH>Status</TH><TH className="text-right">Action</TH></TR></THead>
           <TBody>
             {rows.map((m) => (
               <TR key={m.id}>
                 <TD className="font-medium">{m.name}</TD>
-                <TD className="capitalize text-muted-foreground">{m.category}</TD>
+                <TD className="text-muted-foreground">{m.category === "cash" ? "Cash" : "Bank"}</TD>
                 <TD>{m.isActive ? <Badge tone="success">Enabled</Badge> : <Badge tone="neutral">Disabled</Badge>}</TD>
                 <TD className="text-right"><ToggleModeButton id={m.id} active={m.isActive} /></TD>
               </TR>

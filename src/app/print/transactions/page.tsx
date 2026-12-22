@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { requireUser, hasPermission } from "@/lib/auth/guard";
 import { PERMISSIONS } from "@/lib/rbac/permissions";
-import { listTransactions, getTestRevenue, getEodSummary, getSalesInRange } from "@/lib/queries/finance";
+import { listTransactions, getTestRevenue, getEodSummary, getSalesInRange, referrerFilterLabel } from "@/lib/queries/finance";
 import { getLab } from "@/lib/queries/lab";
 import { PrintToolbar } from "@/components/print/print-sheet";
 import { money } from "@/lib/utils";
@@ -18,8 +18,8 @@ export default async function TransactionsPrintPage({ searchParams }: { searchPa
   const to = get("to");
 
   const [{ dueRows, dueTotal }, sales, testRev, eod, { lab, settings }] = await Promise.all([
-    listTransactions(user.labId, { from, to, mode: get("mode"), q: get("q") }),
-    getSalesInRange(user.labId, from, to),
+    listTransactions(user.labId, { from, to, mode: get("mode"), q: get("q"), doctor: get("doctor") }),
+    getSalesInRange(user.labId, from, to, get("doctor")),
     getTestRevenue(user.labId, from, to),
     getEodSummary(user.labId, from, to),
     getLab(user.labId),
@@ -27,6 +27,7 @@ export default async function TransactionsPrintPage({ searchParams }: { searchPa
   const rangeStart = from ? new Date(from) : new Date();
   const rangeEnd = to ? new Date(to) : rangeStart;
   const rangeLabel = `${fmtDate(rangeStart)} – ${fmtDate(rangeEnd)}`;
+  const referrer = await referrerFilterLabel(user.labId, get("doctor"));
 
   return (
     <div className="min-h-screen bg-[#eef1ee]">
@@ -46,7 +47,7 @@ export default async function TransactionsPrintPage({ searchParams }: { searchPa
           <div className="mt-3 flex items-end justify-between">
             <div>
               <h2 className="inline-block rounded bg-brand-50 px-4 py-1 text-sm font-bold uppercase tracking-wide text-brand-700">Transactions Report</h2>
-              <p className="mt-1 text-[12px] text-[#647067]">Date range: {rangeLabel}</p>
+              <p className="mt-1 text-[12px] text-[#647067]">Date range: {rangeLabel}{referrer ? ` · Referred by: ${referrer}` : ""}</p>
             </div>
             <div className="text-right text-[11px] text-[#647067]">
               <p>Printed by <span className="font-medium text-[#0e1b14]">{user.name}</span></p>

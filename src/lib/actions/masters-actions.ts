@@ -98,17 +98,22 @@ export async function setSampleTypeActive(id: string, active: boolean): Promise<
 }
 
 /* ── Referring doctors ───────────────────────────────────────── */
-export async function saveDoctor(input: { id?: string; name: string; qualification?: string | null; clinic?: string | null; phone?: string | null; commissionPercent?: number }): Promise<ActionResult> {
+export async function saveDoctor(input: { id?: string; name: string; qualification?: string | null; clinic?: string | null; phone?: string | null; commissionPercent?: number; payoutCycle?: "daily" | "weekly" | "monthly" }): Promise<ActionResult> {
   return run(async () => {
     const user = await authorize(PERMISSIONS.SETTINGS_MANAGE);
     const name = input.name?.trim();
     if (!name) return fail("Doctor name is required.");
+    const pct = Number(input.commissionPercent ?? 0);
+    if (!Number.isFinite(pct) || pct < 0 || pct > 100) return fail("Commission must be between 0 and 100 %.");
+    const cycle = input.payoutCycle && ["daily", "weekly", "monthly"].includes(input.payoutCycle) ? input.payoutCycle : "monthly";
     const values = {
       name,
       qualification: input.qualification || null,
       clinic: input.clinic || null,
       phone: input.phone || null,
-      commissionPercent: input.commissionPercent ?? 0,
+      // A new rate applies to bills raised from now on; earlier bills keep the rate they were billed at.
+      commissionPercent: pct,
+      payoutCycle: cycle,
     };
     if (input.id) {
       await db.update(referringDoctors).set(values).where(and(eq(referringDoctors.id, input.id), eq(referringDoctors.labId, user.labId)));
@@ -117,6 +122,7 @@ export async function saveDoctor(input: { id?: string; name: string; qualificati
     }
     await audit(user, "doctor.save", { entity: "referring_doctor", summary: `Saved referring doctor ${name}` });
     revalidatePath("/settings/doctors");
+    revalidatePath("/accounts/doctors");
     return ok(undefined, "Saved");
   });
 }

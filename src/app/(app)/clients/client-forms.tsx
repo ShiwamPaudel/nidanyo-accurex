@@ -178,7 +178,7 @@ export function ClientPaymentButton({ clientId, outstanding, invoices }: { clien
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
   const [amount, setAmount] = useState<number>(0);
-  const [mode, setMode] = useState("Bank transfer");
+  const [mode, setMode] = useState<"Cash" | "Bank">("Bank");
   const [reference, setReference] = useState("");
   const [invoiceId, setInvoiceId] = useState("");
 
@@ -230,12 +230,10 @@ export function ClientPaymentButton({ clientId, outstanding, invoices }: { clien
           <Field label="Amount received" required hint={`Outstanding: ${outstanding.toLocaleString("en-IN")}`}>
             <Input type="number" min={0} value={amount || ""} onChange={(e) => setAmount(Number(e.target.value))} autoFocus />
           </Field>
-          <Field label="Mode">
-            <Select value={mode} onChange={(e) => setMode(e.target.value)}>
-              <option>Bank transfer</option>
-              <option>Cheque</option>
-              <option>Cash</option>
-              <option>eSewa / QR</option>
+          <Field label="Received into">
+            <Select value={mode} onChange={(e) => setMode(e.target.value as "Cash" | "Bank")}>
+              <option value="Bank">Bank (transfer, cheque, Fonepay / QR)</option>
+              <option value="Cash">Cash</option>
             </Select>
           </Field>
           <Field label="Reference"><Input value={reference} onChange={(e) => setReference(e.target.value)} placeholder="Cheque / transaction no." /></Field>

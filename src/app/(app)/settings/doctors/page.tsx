@@ -13,7 +13,7 @@ export default async function DoctorsPage() {
   return (
     <MastersManager
       kind="doctor"
-      items={rows.map((r) => ({ id: r.id, name: r.name, isActive: r.isActive, qualification: r.qualification, clinic: r.clinic, phone: r.phone, commissionPercent: r.commissionPercent }))}
+      items={rows.map((r) => ({ id: r.id, name: r.name, isActive: r.isActive, qualification: r.qualification, clinic: r.clinic, phone: r.phone, commissionPercent: r.commissionPercent, payoutCycle: r.payoutCycle }))}
     />
   );
 }

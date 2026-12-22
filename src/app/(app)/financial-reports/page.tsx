@@ -1,7 +1,9 @@
 import { FileText, Download, TrendingUp, Wallet } from "lucide-react";
 import { requirePermission, hasPermission } from "@/lib/auth/guard";
 import { PERMISSIONS } from "@/lib/rbac/permissions";
-import { getEodSummary, getTestRevenue, getOutstandingDuesTotal } from "@/lib/queries/finance";
+import Link from "next/link";
+import { getEodSummary, getTestRevenue, getOutstandingDuesTotal, getReferrerSummary } from "@/lib/queries/finance";
+import { getExpensesByCategory, getPayoutTotals } from "@/lib/queries/accounts";
 import { getLab } from "@/lib/queries/lab";
 import { PageHeader } from "@/components/ui/page";
 import { DateRangeFilter } from "@/components/ui/date-range";
@@ -20,11 +22,15 @@ export default async function FinancialReportsPage({ searchParams }: { searchPar
   const sp = await searchParams;
   const from = typeof sp.from === "string" ? sp.from : undefined;
   const to = typeof sp.to === "string" ? sp.to : undefined;
-  const [eod, testRev, outstanding, { settings }] = await Promise.all([
+  const seeAccounts = hasPermission(user, PERMISSIONS.ACCOUNTS_VIEW);
+  const [eod, testRev, outstanding, { settings }, referrers, paidOut, expenses] = await Promise.all([
     getEodSummary(user.labId, from, to),
     getTestRevenue(user.labId, from, to),
     getOutstandingDuesTotal(user.labId),
     getLab(user.labId),
+    getReferrerSummary(user.labId, from, to),
+    seeAccounts ? getPayoutTotals(user.labId, from, to) : null,
+    seeAccounts ? getExpensesByCategory(user.labId, from, to) : [],
   ]);
   const currency = settings?.currency ?? "NPR";
   const canExport = hasPermission(user, PERMISSIONS.FINANCE_EXPORT);
@@ -60,8 +66,7 @@ export default async function FinancialReportsPage({ searchParams }: { searchPar
           <CardHeader><CardTitle>EOD breakdown</CardTitle></CardHeader>
           <CardContent className="space-y-2 text-sm">
             <Row label="Cash collected" value={money(eod.cash)} />
-            <Row label="Digital / QR / wallet" value={money(eod.digital)} />
-            <Row label="Card" value={money(eod.card)} />
+            <Row label="Fonepay / QR (bank)" value={money(eod.bank)} />
             <Row label="Discounts given" value={money(eod.discount)} />
             <Row label="Refunds" value={money(eod.refunded)} />
             <Row label="Cancelled bills" value={`${eod.cancelledCount} · ${money(eod.cancelledAmount)}`} />
@@ -130,6 +135,46 @@ export default async function FinancialReportsPage({ searchParams }: { searchPar
             <p className="mt-1 text-sm text-muted-foreground">{outstanding.count} unpaid / partially paid bills (all time)</p>
           </CardContent>
         </Card>
+      </div>
+
+      <div className="mt-4 grid gap-4 lg:grid-cols-3">
+        <Card className="lg:col-span-2">
+          <CardHeader><CardTitle>By referrer</CardTitle></CardHeader>
+          <CardContent>
+            {referrers.length === 0 ? <EmptyState title="No bills" description="No bills raised in this range." /> : (
+              <TableWrap>
+                <Table>
+                  <THead><TR><TH>Referred by</TH><TH className="text-right">Visits</TH><TH className="text-right">Net billed</TH>{seeAccounts && <TH className="text-right">Commission</TH>}</TR></THead>
+                  <TBody>
+                    {referrers.map((r) => (
+                      <TR key={r.name}>
+                        <TD className="font-medium">{r.doctorId ? <Link href={`/transactions?view=visits&doctor=${r.doctorId}${from ? `&from=${from}` : ""}${to ? `&to=${to}` : ""}`} className="text-info hover:underline">{r.name}</Link> : r.name}</TD>
+                        <TD className="text-right tabular">{r.visits}</TD>
+                        <TD className="text-right tabular">{money(r.net)}</TD>
+                        {seeAccounts && <TD className="text-right tabular">{r.commission > 0 ? money(r.commission) : "—"}</TD>}
+                      </TR>
+                    ))}
+                  </TBody>
+                </Table>
+              </TableWrap>
+            )}
+          </CardContent>
+        </Card>
+
+        {paidOut && (
+          <Card>
+            <CardHeader><CardTitle>Money paid out</CardTitle></CardHeader>
+            <CardContent className="space-y-2 text-sm">
+              <Row label="Doctor commissions" value={money(paidOut.doctors)} />
+              <Row label="Suppliers" value={money(paidOut.suppliers)} />
+              <Row label="Expenses" value={money(paidOut.expenses)} />
+              {expenses.map((x) => <div key={x.category} className="flex items-center justify-between pl-3 text-xs"><span className="text-muted-foreground">{x.category}</span><span className="tabular">{money(x.total)}</span></div>)}
+              <Row label="Refunds on cancelled bills" value={money(paidOut.refunds)} />
+              {paidOut.income > 0 && <Row label="Other income" value={money(paidOut.income)} />}
+              <Link href="/accounts" className="block pt-1 text-right text-sm font-medium text-info hover:underline">Cash & Bank →</Link>
+            </CardContent>
+          </Card>
+        )}
       </div>
     </>
   );

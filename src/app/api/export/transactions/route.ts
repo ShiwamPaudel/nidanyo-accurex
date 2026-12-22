@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/guard";
 import { PERMISSIONS } from "@/lib/rbac/permissions";
-import { listTransactions, getTestRevenue, getEodSummary, getSalesInRange } from "@/lib/queries/finance";
+import { listTransactions, getTestRevenue, getEodSummary, getSalesInRange, referrerFilterLabel } from "@/lib/queries/finance";
 import { getLab } from "@/lib/queries/lab";
 import { fmtDateTime, fmtDate } from "@/lib/datetime";
 
@@ -23,11 +23,12 @@ export async function GET(req: NextRequest) {
     to: sp.get("to") ?? undefined,
     mode: sp.get("mode") ?? undefined,
     q: sp.get("q") ?? undefined,
+    doctor: sp.get("doctor") ?? undefined,
   };
 
   const [{ dueRows, dueTotal }, sales, testRev, eod, { lab }] = await Promise.all([
     listTransactions(user.labId, filters),
-    getSalesInRange(user.labId, filters.from, filters.to),
+    getSalesInRange(user.labId, filters.from, filters.to, filters.doctor),
     getTestRevenue(user.labId, filters.from, filters.to),
     getEodSummary(user.labId, filters.from, filters.to),
     getLab(user.labId),
@@ -39,6 +40,8 @@ export async function GET(req: NextRequest) {
   // Report metadata
   lines.push(csvRow([lab?.name ?? "Laboratory", "— Transactions Report"]));
   lines.push(csvRow(["Date range", rangeLabel]));
+  const referrer = await referrerFilterLabel(user.labId, filters.doctor);
+  if (referrer) lines.push(csvRow(["Referred by", referrer]));
   lines.push(csvRow(["Printed by", user.name]));
   lines.push(csvRow(["Printed at", fmtDateTime(new Date())]));
   lines.push("");

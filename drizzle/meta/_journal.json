@@ -162,6 +162,13 @@
       "when": 1797489558952,
       "tag": "0022_ranges_and_lab_lists",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "6",
+      "when": 1797922414578,
+      "tag": "0023_accounts",
+      "breakpoints": true
     }
   ]
 }

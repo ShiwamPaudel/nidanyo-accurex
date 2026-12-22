@@ -11,6 +11,7 @@ import { ActionResult, ok, fail, run } from "@/lib/action";
 import { audit, activity } from "@/lib/audit";
 import { nextCode } from "@/lib/numbering";
 import { recomputeBill, round2 } from "@/lib/billing-engine";
+import { postCash } from "@/lib/accounts";
 import { labDayBounds, labYmd } from "@/lib/datetime";
 
 const clientSchema = z.object({
@@ -134,7 +135,7 @@ export async function currentLabMonth() {
 const clientPaymentSchema = z.object({
   clientId: z.string().min(1),
   amount: z.coerce.number().positive("Enter the amount received"),
-  mode: z.string().trim().min(1).max(40).default("Bank"),
+  mode: z.enum(["Cash", "Bank"]).default("Bank"),
   reference: z.string().trim().max(120).optional().nullable(),
   invoiceId: z.string().optional().nullable(),
 });
@@ -191,7 +192,7 @@ export async function receiveClientPayment(input: z.input<typeof clientPaymentSc
       allocated = round2(allocated + take);
     }
 
-    await db.insert(clientPayments).values({
+    const [cp] = await db.insert(clientPayments).values({
       labId: user.labId,
       clientId: client.id,
       invoiceId: d.invoiceId ?? null,
@@ -201,7 +202,9 @@ export async function receiveClientPayment(input: z.input<typeof clientPaymentSc
       reference: d.reference ?? null,
       receivedBy: user.id,
       receivedByName: user.name,
-    });
+    }).returning({ id: clientPayments.id });
+    // The whole amount lands in Cash or Bank once; the per-bill rows above only spread it over bills.
+    await postCash(user, [{ account: d.mode === "Cash" ? "cash" : "bank", type: "client_payment", amount: d.amount, party: client.name, note: d.reference ? `Ref ${d.reference}` : null, refType: "client_payment", refId: cp.id }]);
     await audit(user, "client.payment", { entity: "client", entityId: client.id, summary: `Received ${d.amount} from ${client.name}`, meta: { allocated } });
     await activity(user, "client_payment", `Received payment of ${d.amount} from ${client.name}`, { entity: "client", entityId: client.id });
     revalidatePath("/clients");

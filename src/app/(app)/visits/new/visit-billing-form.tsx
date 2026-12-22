@@ -3,11 +3,12 @@
 import { useMemo, useState, useTransition, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Search, Plus, X, Trash2, Receipt, UserRound, UserPlus, Layers, FlaskConical, ArrowLeft, Gift, Bike, Tags } from "lucide-react";
+import { Search, Plus, X, Trash2, Receipt, UserRound, UserPlus, Layers, FlaskConical, ArrowLeft, Gift, Bike, Tags, Banknote, Percent, QrCode, Eye, Stethoscope, CircleCheck, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, Select, Textarea, Field } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Modal } from "@/components/ui/modal";
 import { cn, money, ageLabel } from "@/lib/utils";
 import { searchPatientsSuggest } from "@/lib/actions/patient-actions";
 import { createVisitWithBill } from "@/lib/actions/billing-actions";
@@ -26,7 +27,7 @@ function defaultSlot() {
   const p = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
 }
-type Mode = { id: string; name: string };
+type Mode = { id: string; name: string; category?: string };
 type Doctor = { id: string; name: string };
 type SelPatient = { id: string; code: string; fullName: string; phone: string | null; gender: string; ageValue: number | null; ageUnit: string | null };
 type NewPatient = { fullName: string; gender: "male" | "female" | "other"; ageValue: number | null; ageUnit: "years" | "months" | "days"; phone: string; email: string; address: string };
@@ -34,6 +35,18 @@ type NewPatient = { fullName: string; gender: "male" | "female" | "other"; ageVa
 type Selected = { key: string; kind: "test" | "group"; refId: string; label: string; price: number; catalogPrice: number; isPackage?: boolean };
 
 const emptyNewPatient = (): NewPatient => ({ fullName: "", gender: "male", ageValue: null, ageUnit: "years", phone: "", email: "", address: "" });
+
+/** What was typed in the patient search, carried into the new-patient form: a number goes to Phone, anything else to Full name. */
+function newPatientFrom(typed: string): NewPatient {
+  const t = typed.trim();
+  const np = emptyNewPatient();
+  if (/^[+\d][\d\s-]{5,}$/.test(t)) np.phone = t.replace(/\s+/g, "");
+  else np.fullName = t;
+  return np;
+}
+
+const WALK_IN = "walkin";
+const NO_REFERRER = "none";
 
 export function VisitBillingForm({
   catalog,
@@ -45,7 +58,9 @@ export function VisitBillingForm({
   currency,
   taxPercent,
   preselectedPatient,
+  labName,
 }: {
+  labName?: string;
   clients?: { id: string; name: string; discountPercent: number; priceListName: string | null }[];
   collectors?: Collector[];
   autoPrintLabels?: boolean;
@@ -65,7 +80,11 @@ export function VisitBillingForm({
 
   const [selected, setSelected] = useState<Selected[]>([]);
   const [search, setSearch] = useState("");
-  const [referredBy, setReferredBy] = useState("Self / Walk-in");
+  // A doctor's id, WALK_IN or NO_REFERRER when the list is in use; otherwise the typed name.
+  const [referrer, setReferrer] = useState(doctors.length > 0 ? WALK_IN : "Self / Walk-in");
+  const doctor = doctors.find((d) => d.id === referrer) ?? null;
+  const referredBy = doctors.length === 0 ? referrer.trim() : referrer === WALK_IN ? "Self / Walk-in" : doctor?.name ?? "";
+  const [confirm, setConfirm] = useState<null | "confirm" | "preview">(null);
   const [discountType, setDiscountType] = useState<"amount" | "percent">("amount");
   const [discountValue, setDiscountValue] = useState(0);
   const [discountReason, setDiscountReason] = useState("");
@@ -136,6 +155,16 @@ export function VisitBillingForm({
 
   const hasPatient = !!patient || (!!newPatient && newPatient.fullName.trim().length >= 2);
 
+  /** Check the form, then show the bill for the front desk to confirm with the patient. */
+  function review(kind: "confirm" | "preview") {
+    if (kind === "confirm") {
+      if (!hasPatient) return toast.error("Select an existing patient or enter new patient details");
+      if (selected.length === 0) return toast.error("Add at least one test or profile");
+      if (home && !home.collectorId) return toast.error("Choose the collector for the home collection");
+    }
+    setConfirm(kind);
+  }
+
   function submit() {
     if (!hasPatient) return toast.error("Select an existing patient or enter new patient details");
     if (selected.length === 0) return toast.error("Add at least one test or profile");
@@ -145,6 +174,7 @@ export function VisitBillingForm({
         patientId: patient?.id ?? null,
         newPatient: !patient && newPatient ? { ...newPatient, email: newPatient.email || null, phone: newPatient.phone || null, address: newPatient.address || null } : null,
         referredBy: referredBy || null,
+        referringDoctorId: doctor?.id ?? null,
         clientId: clientId || null,
         items: selected.map((s) => ({ kind: s.kind, refId: s.refId, priceOverride: s.price })),
         discountAmount: Math.round(disc * 100) / 100,
@@ -165,6 +195,7 @@ export function VisitBillingForm({
           : null,
       });
       if (res.ok) {
+        setConfirm(null);
         toast.success(res.message ?? "Saved");
         router.push(`/visits/${res.data.visitId}${autoPrintLabels ? "?labels=1" : ""}`);
         router.refresh();
@@ -179,7 +210,7 @@ export function VisitBillingForm({
           patient={patient}
           newPatient={newPatient}
           onSelectExisting={(p) => { setPatient(p); setNewPatient(null); }}
-          onStartNew={() => { setPatient(null); setNewPatient(emptyNewPatient()); }}
+          onStartNew={(typed) => { setPatient(null); setNewPatient(typed ? newPatientFrom(typed) : emptyNewPatient()); }}
           onChangeNew={setNewPatient}
           onClear={() => { setPatient(null); setNewPatient(null); }}
         />
@@ -258,60 +289,63 @@ export function VisitBillingForm({
             )}
             <Field label="Referred by">
               {doctors.length > 0 ? (
-                <Select value={referredBy} onChange={(e) => setReferredBy(e.target.value)}>
-                  <option value="Self / Walk-in">Self / Walk-in</option>
-                  {doctors.map((doc) => <option key={doc.id} value={doc.name}>{doc.name}</option>)}
-                  <option value="">— None —</option>
-                </Select>
+                <div className="relative">
+                  <Stethoscope className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                  <Select value={referrer} onChange={(e) => setReferrer(e.target.value)} className="pl-9">
+                    <option value={WALK_IN}>Self / Walk-in</option>
+                    {doctors.map((doc) => <option key={doc.id} value={doc.id}>{doc.name}</option>)}
+                    <option value={NO_REFERRER}>— None —</option>
+                  </Select>
+                </div>
               ) : (
-                <Input value={referredBy} onChange={(e) => setReferredBy(e.target.value)} placeholder="Doctor / clinic name" />
+                <Input value={referrer} onChange={(e) => setReferrer(e.target.value)} placeholder="Doctor / clinic name" />
               )}
             </Field>
 
             {selected.length === 0 ? (
-              <p className="rounded-lg bg-surface p-3 text-sm text-muted-foreground">No tests added yet.</p>
+              <p className="rounded-lg border border-dashed border-border p-4 text-center text-sm text-muted-foreground">No tests added yet. Pick them on the left.</p>
             ) : (
-              <ul className="scroll-thin max-h-40 space-y-1.5 overflow-y-auto">
+              <ul className="scroll-thin max-h-48 divide-y divide-border overflow-y-auto rounded-lg border border-border">
                 {selected.map((s) => (
-                  <li key={s.key} className="flex items-center justify-between gap-2 text-sm">
-                    <span className="flex min-w-0 items-center gap-1.5">{s.isPackage ? <Gift className="size-3 shrink-0 text-brand-700" /> : s.kind === "group" && <Layers className="size-3 shrink-0 text-info" />}<span className="truncate">{s.label}</span>{card && s.price !== s.catalogPrice && <span className="shrink-0 text-[10px] text-muted-foreground line-through tabular">{money(s.catalogPrice)}</span>}</span>
-                    <span className="flex items-center gap-2">
+                  <li key={s.key} className="flex items-center justify-between gap-2 px-2.5 py-1.5 text-sm">
+                    <span className="flex min-w-0 items-center gap-1.5">{s.isPackage ? <Gift className="size-3 shrink-0 text-brand-700" /> : s.kind === "group" && <Layers className="size-3 shrink-0 text-info" />}<span className="truncate" title={s.label}>{s.label}</span>{card && s.price !== s.catalogPrice && <span className="shrink-0 text-[10px] text-muted-foreground line-through tabular">{money(s.catalogPrice)}</span>}</span>
+                    <span className="flex shrink-0 items-center gap-1.5">
                       <Input
                         type="number"
                         min={0}
                         value={s.price || ""}
                         onChange={(e) => setItemPrice(s.key, Number(e.target.value))}
-                        className="h-7 w-24 text-right tabular"
+                        className="h-8 w-24 text-right tabular max-sm:h-9"
                         aria-label={`Rate for ${s.label}`}
                         title="Edit this item's rate for this bill only"
                       />
-                      <button onClick={() => removeItem(s.key)} className="text-muted-foreground hover:text-destructive" aria-label="Remove"><X className="size-3.5" /></button>
+                      <button type="button" onClick={() => removeItem(s.key)} className="rounded p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive" aria-label={`Remove ${s.label}`}><X className="size-3.5" /></button>
                     </span>
                   </li>
                 ))}
               </ul>
             )}
 
-            <div className="space-y-2 border-t border-border pt-3 text-sm">
+            <div className="space-y-2.5 text-sm">
               <Row label="Subtotal" value={money(subtotal)} />
               <div className="flex items-center justify-between gap-2">
                 <span className="text-muted-foreground">Discount</span>
-                <div className="flex items-center gap-1">
-                  <Input type="number" min={0} value={discountValue || ""} onChange={(e) => setDiscountValue(Number(e.target.value))} className="h-8 w-20 text-right" placeholder="0" />
-                  <Select value={discountType} onChange={(e) => setDiscountType(e.target.value as "amount" | "percent")} className="h-8 w-16 px-2">
-                    <option value="amount">{currency}</option>
-                    <option value="percent">%</option>
-                  </Select>
+                <div className="flex items-center gap-1.5">
+                  <Input type="number" min={0} value={discountValue || ""} onChange={(e) => setDiscountValue(Number(e.target.value))} className="h-9 w-24 text-right tabular max-sm:h-9" placeholder="0" aria-label={discountType === "percent" ? "Discount in percent" : `Discount in ${currency}`} />
+                  <div role="group" aria-label="Discount type" className="flex h-9 shrink-0 overflow-hidden rounded-lg border border-input">
+                    <SegButton active={discountType === "amount"} onClick={() => setDiscountType("amount")} label={`Discount in ${currency}`}><Banknote className="size-4" /></SegButton>
+                    <SegButton active={discountType === "percent"} onClick={() => setDiscountType("percent")} label="Discount in percent"><Percent className="size-4" /></SegButton>
+                  </div>
                 </div>
               </div>
               {disc > 0 && (
                 <>
-                  <div className="flex justify-between text-xs text-muted-foreground"><span>Discount applied</span><span className="tabular">- {money(disc)}</span></div>
-                  <Input value={discountReason} onChange={(e) => setDiscountReason(e.target.value)} placeholder="Discount reason" className="h-8 text-xs" />
+                  <div className="flex justify-between text-xs text-muted-foreground"><span>Discount applied{discountType === "percent" ? ` (${discountValue}%)` : ""}</span><span className="tabular">− {money(disc)}</span></div>
+                  <Input value={discountReason} onChange={(e) => setDiscountReason(e.target.value)} placeholder="Discount reason" className="h-9 text-sm" />
                 </>
               )}
               {taxPercent > 0 && <Row label={`Tax (${taxPercent}%)`} value={money(tax)} />}
-              <div className="flex items-center justify-between border-t border-border pt-2 text-base font-semibold"><span>Grand total</span><span className="tabular">{money(grand)}</span></div>
+              <div className="flex items-center justify-between rounded-lg bg-brand-50 px-3 py-2.5 text-base font-semibold text-brand-700"><span>Grand total</span><span className="tabular">{currencySign(currency)} {money(grand)}</span></div>
             </div>
 
             {client ? (
@@ -320,22 +354,73 @@ export function VisitBillingForm({
                 Billed on credit to <span className="font-semibold">{client.name}</span>.
               </div>
             ) : (
-            <div className="space-y-2 border-t border-border pt-3">
-              <div className="grid grid-cols-2 gap-2">
-                <Field label="Paying now"><Input type="number" min={0} value={payAmount || ""} onChange={(e) => setPayAmount(Number(e.target.value))} placeholder="0" /></Field>
-                <Field label="Mode"><Select value={payModeId} onChange={(e) => setPayModeId(e.target.value)} disabled={!payAmount}>{modes.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</Select></Field>
+            <div className="space-y-2.5 border-t border-border pt-3">
+              <div className="flex items-end gap-2">
+                <Field label="Paying now" className="flex-1"><Input type="number" min={0} value={payAmount || ""} onChange={(e) => setPayAmount(Number(e.target.value))} placeholder="0" className="tabular" /></Field>
+                <Button type="button" variant="outline" onClick={() => setPayAmount(grand)} disabled={grand <= 0} title="The patient pays the full amount">Full</Button>
               </div>
-              {payAmount > 0 && <Input value={payRef} onChange={(e) => setPayRef(e.target.value)} placeholder="Payment reference (optional)" className="h-9 text-sm" />}
+              {modes.length > 0 && modes.length <= 3 ? (
+                <div role="group" aria-label="Payment mode" className={cn("grid gap-1.5", modes.length === 1 ? "grid-cols-1" : modes.length === 2 ? "grid-cols-2" : "grid-cols-3")}>
+                  {modes.map((m) => {
+                    const Icon = m.category === "cash" ? Banknote : QrCode;
+                    const on = payModeId === m.id;
+                    return (
+                      <button key={m.id} type="button" onClick={() => setPayModeId(m.id)} aria-pressed={on}
+                        className={cn("flex h-10 items-center justify-center gap-1.5 rounded-lg border px-2 text-sm font-medium transition-colors", on ? "border-brand-600 bg-brand-50 text-brand-700" : "border-border text-muted-foreground hover:border-brand-600 hover:text-foreground")}>
+                        <Icon className="size-4 shrink-0" /><span className="truncate">{m.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <Field label="Mode"><Select value={payModeId} onChange={(e) => setPayModeId(e.target.value)}>{modes.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</Select></Field>
+              )}
+              {payAmount > 0 && modes.find((m) => m.id === payModeId)?.category !== "cash" && <Input value={payRef} onChange={(e) => setPayRef(e.target.value)} placeholder="Transaction reference (optional)" className="h-9 text-sm" />}
               <div className="flex items-center justify-between rounded-lg bg-surface px-3 py-2 text-sm"><span className="text-muted-foreground">Due after payment</span><span className={cn("font-semibold tabular", due > 0 ? "text-destructive" : "text-brand-700")}>{money(due)}</span></div>
-              <button onClick={() => setPayAmount(grand)} className="text-xs font-medium text-info hover:underline" type="button">Mark full payment ({currency} {money(grand)})</button>
             </div>
             )}
 
             <Textarea value={remarks} onChange={(e) => setRemarks(e.target.value)} placeholder="Remarks (optional)" className="min-h-[56px] text-sm" />
-            <Button className="w-full" size="lg" onClick={submit} loading={pending} disabled={!hasPatient || selected.length === 0}><Plus className="size-4" /> Create visit & bill</Button>
+            <div className="space-y-2">
+              <Button className="w-full" size="lg" onClick={() => review("confirm")} loading={pending} disabled={!hasPatient || selected.length === 0}><Plus className="size-4" /> Create visit & bill</Button>
+              <Button type="button" variant="outline" className="w-full" onClick={() => review("preview")} disabled={selected.length === 0} title="See the bill before issuing it"><Eye className="size-4" /> Preview bill</Button>
+            </div>
           </CardContent>
         </Card>
       </div>
+
+      <Modal
+        open={!!confirm}
+        onClose={() => !pending && setConfirm(null)}
+        title={confirm === "preview" ? "Bill preview" : "Confirm before billing"}
+        description={confirm === "preview" ? "Nothing is saved yet." : "Read the tests and prices to the patient, then issue the bill."}
+        size="md"
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setConfirm(null)} disabled={pending}>{confirm === "preview" ? "Close" : "Cancel"}</Button>
+            {hasPatient && selected.length > 0 && <Button onClick={submit} loading={pending}><CircleCheck className="size-4" /> Confirm & issue bill</Button>}
+          </>
+        }
+      >
+        <BillPreview
+          labName={labName}
+          currency={currency}
+          patient={patient ? { name: patient.fullName, sub: [patient.code, patient.gender, ageLabel(patient.ageValue, patient.ageUnit), patient.phone].filter(Boolean).join(" · ") } : newPatient && newPatient.fullName.trim() ? { name: newPatient.fullName.trim(), sub: ["New patient", newPatient.gender, newPatient.ageValue != null ? ageLabel(newPatient.ageValue, newPatient.ageUnit) : null, newPatient.phone || null].filter(Boolean).join(" · ") } : null}
+          referredBy={referredBy || "—"}
+          billTo={client?.name ?? null}
+          items={selected.map((s) => ({ label: s.label, price: s.price, kind: s.kind, isPackage: s.isPackage }))}
+          subtotal={subtotal}
+          discount={disc}
+          discountReason={discountReason}
+          taxPercent={taxPercent}
+          tax={tax}
+          grand={grand}
+          paying={client ? 0 : Math.min(payAmount || 0, grand)}
+          payMode={client ? null : modes.find((m) => m.id === payModeId)?.name ?? null}
+          due={client ? grand : due}
+          credit={!!client}
+        />
+      </Modal>
     </div>
   );
 }
@@ -353,6 +438,88 @@ function Row({ label, value }: { label: string; value: string }) {
   return <div className="flex items-center justify-between"><span className="text-muted-foreground">{label}</span><span className="tabular">{value}</span></div>;
 }
 
+/** "Rs." for Nepali rupees, else the currency code. */
+function currencySign(currency: string) {
+  return currency === "NPR" ? "Rs." : currency;
+}
+
+function SegButton({ active, onClick, label, children }: { active: boolean; onClick: () => void; label: string; children: React.ReactNode }) {
+  return (
+    <button type="button" onClick={onClick} aria-pressed={active} aria-label={label} title={label}
+      className={cn("flex w-9 items-center justify-center transition-colors first:border-r first:border-input", active ? "bg-brand-700 text-white" : "bg-card text-muted-foreground hover:text-foreground")}>
+      {children}
+    </button>
+  );
+}
+
+/** The bill as it will be issued, for the front desk to read out before saving. */
+function BillPreview({
+  labName, currency, patient, referredBy, billTo, items, subtotal, discount, discountReason, taxPercent, tax, grand, paying, payMode, due, credit,
+}: {
+  labName?: string;
+  currency: string;
+  patient: { name: string; sub: string } | null;
+  referredBy: string;
+  billTo: string | null;
+  items: { label: string; price: number; kind: "test" | "group"; isPackage?: boolean }[];
+  subtotal: number;
+  discount: number;
+  discountReason: string;
+  taxPercent: number;
+  tax: number;
+  grand: number;
+  paying: number;
+  payMode: string | null;
+  due: number;
+  credit: boolean;
+}) {
+  const cur = currencySign(currency);
+  return (
+    <div className="space-y-4 text-sm">
+      {labName && <p className="text-center text-xs font-semibold uppercase tracking-wide text-muted-foreground">{labName}</p>}
+      <div className="flex flex-wrap items-start justify-between gap-3 rounded-lg bg-surface px-3 py-2.5">
+        <div className="min-w-0">
+          <p className="text-xs text-muted-foreground">Patient</p>
+          {patient ? <><p className="font-semibold">{patient.name}</p><p className="text-xs capitalize text-muted-foreground">{patient.sub}</p></> : <p className="font-medium text-destructive">Not chosen yet</p>}
+        </div>
+        <div className="text-right">
+          <p className="text-xs text-muted-foreground">Referred by</p>
+          <p className="font-medium">{referredBy}</p>
+          {billTo && <p className="text-xs text-info">Credit: {billTo}</p>}
+        </div>
+      </div>
+      <table className="w-full">
+        <thead>
+          <tr className="border-b border-border text-xs text-muted-foreground"><th className="w-8 py-1.5 text-left font-medium">#</th><th className="py-1.5 text-left font-medium">Test</th><th className="py-1.5 text-right font-medium">Amount ({cur})</th></tr>
+        </thead>
+        <tbody>
+          {items.map((it, i) => (
+            <tr key={i} className="border-b border-border/60">
+              <td className="py-1.5 align-top text-muted-foreground tabular">{i + 1}</td>
+              <td className="py-1.5 pr-2">{it.label}{it.isPackage ? <span className="ml-1.5 text-xs text-brand-700">Package</span> : it.kind === "group" ? <span className="ml-1.5 text-xs text-info">Profile</span> : null}</td>
+              <td className="py-1.5 text-right font-medium tabular">{money(it.price)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div className="ml-auto max-w-xs space-y-1.5">
+        <Row label="Subtotal" value={money(subtotal)} />
+        {discount > 0 && <Row label={discountReason ? `Discount (${discountReason})` : "Discount"} value={`− ${money(discount)}`} />}
+        {taxPercent > 0 && <Row label={`Tax (${taxPercent}%)`} value={money(tax)} />}
+        <div className="flex items-center justify-between border-t border-border pt-1.5 text-base font-semibold"><span>Grand total</span><span className="tabular">{cur} {money(grand)}</span></div>
+        {credit ? (
+          <p className="text-xs text-info">Billed on credit, nothing collected now.</p>
+        ) : (
+          <>
+            <Row label={paying > 0 && payMode ? `Paying now · ${payMode}` : "Paying now"} value={money(paying)} />
+            <div className={cn("flex items-center justify-between font-semibold", due > 0 ? "text-destructive" : "text-brand-700")}><span>{due > 0 ? "Due" : "Fully paid"}</span><span className="tabular">{money(due)}</span></div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
 /** Patient section: search existing, or register a new patient inline. */
 function PatientSection({
   patient, newPatient, onSelectExisting, onStartNew, onChangeNew, onClear,
@@ -360,21 +527,24 @@ function PatientSection({
   patient: SelPatient | null;
   newPatient: NewPatient | null;
   onSelectExisting: (p: SelPatient) => void;
-  onStartNew: () => void;
+  /** Gets what was typed in the search, if anything, to start the form with. */
+  onStartNew: (typed?: string) => void;
   onChangeNew: (p: NewPatient) => void;
   onClear: () => void;
 }) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SelPatient[]>([]);
   const [open, setOpen] = useState(false);
+  // The search the current results belong to, so "no match" shows only once it has run.
+  const [searched, setSearched] = useState("");
 
   useEffect(() => {
     if (patient || newPatient) return;
     const q = query.trim();
-    if (q.length < 2) { setResults([]); return; }
+    if (q.length < 2) { setResults([]); setSearched(""); return; }
     const t = setTimeout(async () => {
       const res = await searchPatientsSuggest(q);
-      if (res.ok) { setResults(res.data as SelPatient[]); setOpen(true); }
+      if (res.ok) { setResults(res.data as SelPatient[]); setSearched(q); setOpen(true); }
     }, 300);
     return () => clearTimeout(t);
   }, [query, patient, newPatient]);
@@ -424,13 +594,15 @@ function PatientSection({
   }
 
   // Search / choose
+  const typed = query.trim();
+  const noMatch = open && typed.length >= 2 && searched === typed && results.length === 0;
   return (
     <Card>
-      <CardHeader className="flex-row items-center justify-between"><CardTitle>Patient</CardTitle><Button variant="subtle" size="sm" onClick={onStartNew}><UserPlus className="size-4" /> New patient</Button></CardHeader>
+      <CardHeader className="flex-row items-center justify-between"><CardTitle>Patient</CardTitle><Button variant="subtle" size="sm" onClick={() => onStartNew(typed)} title={typed ? `New patient, starting with “${typed}”` : undefined}><UserPlus className="size-4" /> New patient</Button></CardHeader>
       <CardContent>
         <div className="relative">
           <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input className="pl-9" placeholder="Search existing patient by name or phone…" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <Input className="pl-9" placeholder="Search existing patient by name or phone…" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && noMatch) onStartNew(typed); }} />
           {open && results.length > 0 && (
             <ul className="absolute z-20 mt-1 w-full overflow-hidden rounded-lg border border-border bg-card shadow-lift">
               {results.map((r) => (
@@ -443,8 +615,16 @@ function PatientSection({
               ))}
             </ul>
           )}
+          {noMatch && (
+            <div className="absolute z-20 mt-1 w-full overflow-hidden rounded-lg border border-border bg-card shadow-lift">
+              <button type="button" onClick={() => onStartNew(typed)} className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm hover:bg-brand-50">
+                <UserPlus className="size-4 shrink-0 text-brand-700" />
+                <span>No patient found. <span className="font-medium text-brand-700">Add “{typed}” as a new patient</span></span>
+              </button>
+            </div>
+          )}
         </div>
-        <p className="mt-2 text-xs text-muted-foreground">Not found? Click <span className="font-medium text-brand-700">New patient</span>.</p>
+        <p className="mt-2 text-xs text-muted-foreground">Not found? <span className="font-medium text-brand-700">New patient</span> keeps what you typed.</p>
       </CardContent>
     </Card>
   );

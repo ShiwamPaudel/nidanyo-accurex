@@ -17,7 +17,7 @@ export const metadata = { title: "New visit" };
 export default async function NewVisitPage({ searchParams }: { searchParams: Promise<{ patient?: string }> }) {
   const user = await requirePermission(PERMISSIONS.VISIT_CREATE);
   const sp = await searchParams;
-  const [catalog, modes, { settings }, doctors, clientList, collectors, labelCfg] = await Promise.all([
+  const [catalog, modes, { lab, settings }, doctors, clientList, collectors, labelCfg] = await Promise.all([
     getOrderableCatalog(user.labId),
     getPaymentModes(user.labId),
     getLab(user.labId),
@@ -33,7 +33,8 @@ export default async function NewVisitPage({ searchParams }: { searchParams: Pro
       <PageHeader title="New patient & visit" />
       <VisitBillingForm
         catalog={catalog}
-        modes={modes.map((m) => ({ id: m.id, name: m.name }))}
+        modes={modes.map((m) => ({ id: m.id, name: m.name, category: m.category }))}
+        labName={lab?.name}
         doctors={doctors.map((d) => ({ id: d.id, name: d.name }))}
         clients={clientList.map((c) => ({ id: c.id, name: c.name, discountPercent: c.discountPercent, priceListName: c.priceListName }))}
         collectors={collectors.map((c) => ({ id: c.id, name: c.name }))}

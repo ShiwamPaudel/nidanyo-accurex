@@ -493,6 +493,8 @@ export const purchases = sqliteTable(
     discount: real("discount").notNull().default(0),
     vat: real("vat").notNull().default(0),
     total: real("total").notNull().default(0),
+    /** Paid to the supplier so far (supplier_payments). Owed = total − credited GNR − paid. */
+    paidAmount: real("paid_amount").notNull().default(0),
     /** short = billed goods are still missing. */
     status: text("status", { enum: ["complete", "short", "cancelled"] }).notNull().default("complete"),
     notes: text("notes"),

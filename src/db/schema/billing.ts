@@ -19,6 +19,8 @@ export const visits = sqliteTable(
       .notNull()
       .references(() => patients.id),
     referredBy: text("referred_by"),
+    /** The referring doctor from Settings → Doctors; null = self / walk-in or a typed name. */
+    referringDoctorId: text("referring_doctor_id"),
     /** Client account billed for this visit (null = walk-in / self-pay). */
     clientId: text("client_id"),
     priority: text("priority", { enum: ["normal", "urgent"] })
@@ -146,10 +148,16 @@ export const bills = sqliteTable(
       .default("active"),
     cancelledReason: text("cancelled_reason"),
     remarks: text("remarks"),
+    /** Referring doctor and their commission % on the day of billing. Commission = (subtotal − discount) × % ÷ 100. */
+    doctorId: text("doctor_id"),
+    commissionPercent: real("commission_percent").notNull().default(0),
+    /** The doctor payout that settled this bill's commission; null = not paid yet. One payout per bill. */
+    commissionPayoutId: text("commission_payout_id"),
     ...timestamps,
     ...actorColumns,
   },
   (t) => ({
+    doctorPayoutIdx: index("bills_doctor_payout_idx").on(t.doctorId, t.commissionPayoutId),
     labCodeIdx: index("bills_lab_code_idx").on(t.labId, t.code),
     visitIdx: index("bills_visit_idx").on(t.visitId),
     // Outstanding dues (sidebar, Dues page) and the day's bills (dashboard, finance).

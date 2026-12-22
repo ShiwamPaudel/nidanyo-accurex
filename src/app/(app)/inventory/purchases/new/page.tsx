@@ -1,4 +1,4 @@
-import { requirePermission } from "@/lib/auth/guard";
+import { requirePermission, hasPermission } from "@/lib/auth/guard";
 import { PERMISSIONS } from "@/lib/rbac/permissions";
 import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/db/client";
@@ -34,6 +34,7 @@ export default async function NewPurchasePage() {
       today={`${t.y}-${String(t.m).padStart(2, "0")}-${String(t.d).padStart(2, "0")}`}
       cal={(settings?.calendarSystem as "AD" | "BS") ?? "AD"}
       currency={settings?.currency ?? "NPR"}
+      canPay={hasPermission(user, PERMISSIONS.ACCOUNTS_MANAGE)}
     />
     </>
   );

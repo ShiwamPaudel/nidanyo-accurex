@@ -31,6 +31,9 @@ export default async function PurchasePage({ params }: { params: Promise<{ id: s
   const open = notices.find((n) => n.status === "open") ?? null;
   const pending = lines.filter((l) => l.missing > 0).map((l) => ({ id: l.id, itemName: l.itemName, unit: l.unit, missing: l.missing }));
   const showMissing = p.status !== "cancelled" && lines.some((l) => l.billedQty > l.receivedQty);
+  const credited = notices.filter((n) => n.status === "credited").reduce((s, n) => s + n.amount, 0);
+  const owed = Math.max(0, Math.round((p.total - credited - p.paidAmount) * 100) / 100);
+  const canAccounts = hasPermission(user, PERMISSIONS.ACCOUNTS_VIEW);
 
   return (
     <>
@@ -40,7 +43,7 @@ export default async function PurchasePage({ params }: { params: Promise<{ id: s
         <PurchaseStatus status={p.status} notice={open ?? notices.find((n) => n.status === "credited") ?? null} />
         {canManage && (
           <div className="ml-auto flex flex-wrap gap-2">
-            {p.status !== "cancelled" && data.untouched && <CancelPurchaseButton id={p.id} code={p.code} />}
+            {p.status !== "cancelled" && data.untouched && p.paidAmount <= 0 && <CancelPurchaseButton id={p.id} code={p.code} />}
             {p.status === "short" && !open && <IssueNoticeButton purchaseId={p.id} />}
           </div>
         )}
@@ -121,6 +124,14 @@ export default async function PurchasePage({ params }: { params: Promise<{ id: s
             <div className="flex justify-between"><span className="text-muted-foreground">Discount</span><span className="tabular">{money(p.discount)}</span></div>
             <div className="flex justify-between"><span className="text-muted-foreground">VAT</span><span className="tabular">{money(p.vat)}</span></div>
             <div className="flex justify-between border-t border-border pt-2 text-base font-bold"><span>Bill total</span><span className="tabular">{settings?.currency ?? "NPR"} {money(p.total)}</span></div>
+            {p.status !== "cancelled" && (
+              <>
+                {credited > 0 && <div className="flex justify-between"><span className="text-muted-foreground">Credit notes</span><span className="tabular">− {money(credited)}</span></div>}
+                <div className="flex justify-between"><span className="text-muted-foreground">Paid to supplier</span><span className="tabular">{money(p.paidAmount)}</span></div>
+                <div className={`flex justify-between font-semibold ${owed > 0 ? "text-destructive" : "text-brand-700"}`}><span>{owed > 0 ? "Owed" : "Fully paid"}</span><span className="tabular">{money(owed)}</span></div>
+                {canAccounts && owed > 0 && <Link href={`/accounts/suppliers/${supplier.id}`} className="block pt-1 text-right text-sm font-medium text-info hover:underline">Pay in Accounts →</Link>}
+              </>
+            )}
           </CardContent>
         </Card>
       </div>

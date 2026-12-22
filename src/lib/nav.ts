@@ -24,6 +24,7 @@ import {
   Bike,
   Cpu,
   Cable,
+  Landmark,
   type LucideIcon,
 } from "lucide-react";
 import { PERMISSIONS, type PermissionKey } from "@/lib/rbac/permissions";
@@ -101,6 +102,7 @@ export const NAV: NavSection[] = [
     items: [
       { label: "Transactions", href: "/transactions", icon: Banknote, permissions: [PERMISSIONS.TRANSACTIONS_VIEW] },
       { label: "Financial Reports", href: "/financial-reports", icon: BarChart3, permissions: [PERMISSIONS.FINANCE_REPORTS_VIEW] },
+      { label: "Accounts", href: "/accounts", icon: Landmark, permissions: [PERMISSIONS.ACCOUNTS_VIEW] },
     ],
   },
   {

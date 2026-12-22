@@ -1,7 +1,8 @@
 import "server-only";
 import { db } from "@/db/client";
-import { payments, bills, visits, patients, visitTests } from "@/db/schema";
-import { and, desc, eq, gte, lte, sql, ne, like, or } from "drizzle-orm";
+import { payments, bills, visits, patients, visitTests, paymentModes, referringDoctors } from "@/db/schema";
+import { and, desc, eq, gte, lte, sql, ne, like, or, isNull, inArray, type SQL } from "drizzle-orm";
+import { round2 } from "@/lib/billing-engine";
 import { labYmd, labDayBounds, parseLabYmd } from "@/lib/datetime";
 
 /**
@@ -22,8 +23,18 @@ function dayRange(from?: string, to?: string) {
   return { s: Math.floor(start.getTime() / 1000), e: Math.floor(end.getTime() / 1000), start, end };
 }
 
+/**
+ * The "Referred by" filter: a doctor's id, "walkin" for visits with no doctor
+ * from the list (self / walk-in, or a typed name), or nothing for all.
+ */
+export function referrerCond(doctor?: string): SQL | undefined {
+  if (!doctor || doctor === "all") return undefined;
+  if (doctor === "walkin") return isNull(visits.referringDoctorId);
+  return eq(visits.referringDoctorId, doctor);
+}
+
 /** Transactions (payments) within a date range, with optional filters. */
-export async function listTransactions(labId: string, opts: { from?: string; to?: string; mode?: string; q?: string } = {}) {
+export async function listTransactions(labId: string, opts: { from?: string; to?: string; mode?: string; q?: string; doctor?: string } = {}) {
   const { s, e } = dayRange(opts.from, opts.to);
   const term = opts.q?.trim() ? `%${opts.q.trim()}%` : null;
   // Cancelled bills (and cancelled visits, whose bill is marked cancelled too)
@@ -31,6 +42,8 @@ export async function listTransactions(labId: string, opts: { from?: string; to?
   const conds = [eq(payments.labId, labId), ne(bills.status, "cancelled"), sql`${payments.paidAt} >= ${s}`, sql`${payments.paidAt} <= ${e}`];
   if (opts.mode && opts.mode !== "all") conds.push(eq(payments.mode, opts.mode));
   if (term) conds.push(or(like(payments.code, term), like(bills.code, term), like(visits.code, term), like(patients.fullName, term))!);
+  const ref = referrerCond(opts.doctor);
+  if (ref) conds.push(ref);
 
   const rows = await db
     .select({
@@ -109,7 +122,7 @@ export async function listTransactions(labId: string, opts: { from?: string; to?
  *
  * Barring refunds, Collected + Settled later + Due = Net sales for every row.
  */
-export async function getSalesInRange(labId: string, from?: string, to?: string) {
+export async function getSalesInRange(labId: string, from?: string, to?: string, doctor?: string) {
   const { s, e, start, end } = dayRange(from, to);
   // Money received against a bill (refunds subtracted). Looked up per bill: as a
   // grouped join it read the whole payments table. `collected` is what came in
@@ -140,7 +153,7 @@ export async function getSalesInRange(labId: string, from?: string, to?: string)
     .from(bills)
     .innerJoin(visits, eq(bills.visitId, visits.id))
     .innerJoin(patients, eq(bills.patientId, patients.id))
-    .where(and(eq(bills.labId, labId), eq(bills.status, "active"), gte(bills.createdAt, start), lte(bills.createdAt, end)))
+    .where(and(eq(bills.labId, labId), eq(bills.status, "active"), gte(bills.createdAt, start), lte(bills.createdAt, end), referrerCond(doctor)))
     .orderBy(desc(bills.createdAt))
     .limit(2000);
 
@@ -215,9 +228,14 @@ export async function getEodSummary(labId: string, from?: string, to?: string) {
     .from(bills)
     .where(and(eq(bills.labId, labId), eq(bills.status, "cancelled"), gte(bills.createdAt, start), lte(bills.createdAt, end)));
 
-  const cash = byMode.find((m) => /cash/i.test(m.mode))?.total ?? 0;
-  const digital = byMode.filter((m) => !/cash|card/i.test(m.mode)).reduce((s2, m) => s2 + Number(m.total), 0);
-  const card = byMode.find((m) => /card/i.test(m.mode))?.total ?? 0;
+  // Cash went to the drawer; every other mode (Fonepay / QR, transfers) to the bank.
+  const modeCats = await db.select({ name: paymentModes.name, category: paymentModes.category }).from(paymentModes).where(eq(paymentModes.labId, labId));
+  const isCash = (mode: string) => {
+    const m = modeCats.find((c) => c.name === mode);
+    return m ? m.category === "cash" : /cash/i.test(mode);
+  };
+  const cash = byMode.filter((m) => isCash(m.mode)).reduce((s2, m) => s2 + Number(m.total), 0);
+  const bank = byMode.filter((m) => !isCash(m.mode)).reduce((s2, m) => s2 + Number(m.total), 0);
 
   return {
     range: { start, end },
@@ -231,8 +249,7 @@ export async function getEodSummary(labId: string, from?: string, to?: string) {
     cancelledCount: Number(cancelledAgg[0]?.count ?? 0),
     cancelledAmount: Number(cancelledAgg[0]?.amount ?? 0),
     cash: Number(cash),
-    digital: Number(digital),
-    card: Number(card),
+    bank: Number(bank),
     net: Number(collectAgg[0]?.collected ?? 0) - Number(collectAgg[0]?.refunded ?? 0),
     byMode: byMode.map((m) => ({ mode: m.mode, total: Number(m.total) })),
     byUser: byUser.map((u) => ({ user: u.user ?? "—", total: Number(u.total), count: Number(u.count) })),
@@ -278,4 +295,103 @@ export async function getOutstandingDuesTotal(labId: string) {
     .from(bills)
     .where(and(eq(bills.labId, labId), eq(bills.status, "active"), sql`${bills.dueAmount} > 0`));
   return { total: Number(r[0]?.total ?? 0), count: Number(r[0]?.count ?? 0) };
+}
+
+/**
+ * Visits performed in a range, with their tests and bill: what the lab did,
+ * for whom, and who referred them. Cancelled visits are left out.
+ */
+export async function getVisitsPerformed(labId: string, opts: { from?: string; to?: string; doctor?: string; q?: string } = {}) {
+  const { start, end } = dayRange(opts.from, opts.to);
+  const term = opts.q?.trim() ? `%${opts.q.trim()}%` : null;
+  const conds = [eq(visits.labId, labId), ne(visits.status, "cancelled"), gte(visits.visitDate, start), lte(visits.visitDate, end)];
+  const ref = referrerCond(opts.doctor);
+  if (ref) conds.push(ref);
+  if (term) conds.push(or(like(visits.code, term), like(patients.fullName, term), like(bills.code, term))!);
+  const rows = await db
+    .select({
+      visitId: visits.id,
+      visitCode: visits.code,
+      visitDate: visits.visitDate,
+      patientName: patients.fullName,
+      referredBy: visits.referredBy,
+      doctorName: referringDoctors.name,
+      billCode: bills.code,
+      subtotal: bills.subtotal,
+      discount: bills.discountAmount,
+      grandTotal: bills.grandTotal,
+      due: bills.dueAmount,
+      commissionPercent: bills.commissionPercent,
+      commissionPaid: sql<number>`${bills.commissionPayoutId} is not null`,
+    })
+    .from(visits)
+    .innerJoin(patients, eq(visits.patientId, patients.id))
+    .leftJoin(bills, eq(bills.visitId, visits.id))
+    .leftJoin(referringDoctors, eq(visits.referringDoctorId, referringDoctors.id))
+    .where(and(...conds))
+    .orderBy(desc(visits.visitDate))
+    .limit(1000);
+  const ids = rows.map((r) => r.visitId);
+  const tests = ids.length
+    ? await db
+        .select({ visitId: visitTests.visitId, name: sql<string>`coalesce(${visitTests.groupName}, ${visitTests.testName})` })
+        .from(visitTests)
+        .where(and(inArray(visitTests.visitId, ids), ne(visitTests.status, "cancelled")))
+    : [];
+  const byVisit = new Map<string, string[]>();
+  for (const t of tests) {
+    const list = byVisit.get(t.visitId) ?? [];
+    if (!list.includes(t.name)) list.push(t.name);
+    byVisit.set(t.visitId, list);
+  }
+  const shaped = rows.map((r) => {
+    const net = round2((r.subtotal ?? 0) - (r.discount ?? 0));
+    return {
+      ...r,
+      referrer: r.doctorName ?? (r.referredBy?.trim() || "Self / walk-in"),
+      tests: byVisit.get(r.visitId) ?? [],
+      net,
+      commission: round2((net * (r.commissionPercent ?? 0)) / 100),
+      commissionPaid: Boolean(Number(r.commissionPaid)),
+    };
+  });
+  return {
+    rows: shaped,
+    totals: {
+      visits: shaped.length,
+      tests: shaped.reduce((s, r) => s + r.tests.length, 0),
+      net: round2(shaped.reduce((s, r) => s + r.net, 0)),
+      due: round2(shaped.reduce((s, r) => s + (r.due ?? 0), 0)),
+      commission: round2(shaped.reduce((s, r) => s + r.commission, 0)),
+    },
+  };
+}
+
+/** Business by referrer for a range: visits, net billed and commission earned. */
+export async function getReferrerSummary(labId: string, from?: string, to?: string) {
+  const { start, end } = dayRange(from, to);
+  const rows = await db
+    .select({
+      doctorId: visits.referringDoctorId,
+      name: sql<string>`coalesce(${referringDoctors.name}, nullif(trim(${visits.referredBy}), ''), 'Self / walk-in')`,
+      visits: sql<number>`count(*)`,
+      net: sql<number>`coalesce(sum(${bills.subtotal} - ${bills.discountAmount}), 0)`,
+      commission: sql<number>`coalesce(sum(round((${bills.subtotal} - ${bills.discountAmount}) * ${bills.commissionPercent} / 100.0, 2)), 0)`,
+    })
+    .from(bills)
+    .innerJoin(visits, eq(bills.visitId, visits.id))
+    .leftJoin(referringDoctors, eq(visits.referringDoctorId, referringDoctors.id))
+    .where(and(eq(bills.labId, labId), eq(bills.status, "active"), gte(bills.createdAt, start), lte(bills.createdAt, end)))
+    .groupBy(sql`coalesce(${referringDoctors.name}, nullif(trim(${visits.referredBy}), ''), 'Self / walk-in')`)
+    .orderBy(desc(sql`sum(${bills.subtotal} - ${bills.discountAmount})`))
+    .limit(100);
+  return rows.map((r) => ({ doctorId: r.doctorId, name: r.name, visits: Number(r.visits), net: round2(Number(r.net)), commission: round2(Number(r.commission)) }));
+}
+
+/** The "Referred by" filter as words, for report headers. Null when not filtered. */
+export async function referrerFilterLabel(labId: string, doctor?: string | null) {
+  if (!doctor || doctor === "all") return null;
+  if (doctor === "walkin") return "Self / walk-in";
+  const d = (await db.select({ name: referringDoctors.name }).from(referringDoctors).where(and(eq(referringDoctors.id, doctor), eq(referringDoctors.labId, labId)))).at(0);
+  return d?.name ?? null;
 }

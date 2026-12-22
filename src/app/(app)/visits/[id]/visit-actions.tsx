@@ -105,7 +105,8 @@ export function ReceivePaymentButton({
   );
 }
 
-export function CancelVisitButton({ visitId, visitCode }: { visitId: string; visitCode: string }) {
+/** `paid` is what the patient has paid on a self-pay bill: it is recorded as handed back. */
+export function CancelVisitButton({ visitId, visitCode, paid = 0 }: { visitId: string; visitCode: string; paid?: number }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
@@ -146,6 +147,11 @@ export function CancelVisitButton({ visitId, visitCode }: { visitId: string; vis
         <Field label="Reason for cancellation" required>
           <Textarea value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Patient declined tests" autoFocus />
         </Field>
+        {paid > 0 && (
+          <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-700">
+            The patient paid <span className="font-semibold tabular">{money(paid)}</span>. It will be recorded as handed back, out of Cash or Bank as it was paid.
+          </p>
+        )}
       </Modal>
     </>
   );

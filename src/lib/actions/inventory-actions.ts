@@ -6,7 +6,8 @@ import { z } from "zod";
 import { db } from "@/db/client";
 import { analyzers, departments, goodsNotices, inventoryItems, inventoryLots, inventoryTxns, purchaseItems, purchases, suppliers, ITEM_CATEGORIES, SHORT_REASONS, type NoticeLine } from "@/db/schema";
 import { newId } from "@/db/schema/_shared";
-import { authorize } from "@/lib/auth/guard";
+import { authorize, hasPermission } from "@/lib/auth/guard";
+import { ACCOUNT_LABEL, getBalances, writeSupplierPayment } from "@/lib/accounts";
 import type { SessionUser } from "@/lib/auth/session";
 import { PERMISSIONS } from "@/lib/rbac/permissions";
 import { ActionResult, ok, fail, run } from "@/lib/action";
@@ -185,6 +186,15 @@ const purchaseSchema = z.object({
   notes: optionalText(300),
   lines: z.array(purchaseLineSchema).min(1, "Add at least one item").max(100, "A purchase can have at most 100 lines"),
   issueNotice: z.boolean().default(false),
+  /** Paid to the supplier on the spot, from Cash or Bank. */
+  payNow: z
+    .object({
+      account: z.enum(["cash", "bank"]),
+      amount: z.coerce.number({ message: "Enter the amount paid" }).positive("Enter the amount paid"),
+      reference: optionalText(120),
+    })
+    .optional()
+    .nullable(),
 });
 export type PurchaseInput = z.input<typeof purchaseSchema>;
 
@@ -228,6 +238,13 @@ export async function recordPurchase(input: PurchaseInput): Promise<ActionResult
     if (dup) return fail(`Bill ${d.billNo} from ${supplier.name} is already recorded as ${dup.code}.`);
     const subtotal = roundMoney(d.lines.reduce((s, l) => s + l.billedQty * l.rate, 0));
     if (d.discount > subtotal) return fail("The discount is more than the bill amount.");
+    const total = roundMoney(subtotal - d.discount + d.vat);
+    if (d.payNow) {
+      if (d.payNow.amount > total) return fail(`The bill is ${total.toLocaleString("en-IN")}; you can't pay more than that.`);
+      if (!hasPermission(user, PERMISSIONS.ACCOUNTS_MANAGE)) return fail("You can save the purchase, but paying suppliers needs the Accounts permission.");
+      const bal = (await getBalances(user.labId))[d.payNow.account];
+      if (roundMoney(bal - d.payNow.amount) < 0) return fail(`${ACCOUNT_LABEL[d.payNow.account]} has only ${bal.toLocaleString("en-IN")}.`);
+    }
 
     const id = newId();
     const code = await nextCode(user.labId, "purchase");
@@ -269,7 +286,7 @@ export async function recordPurchase(input: PurchaseInput): Promise<ActionResult
         subtotal,
         discount: d.discount,
         vat: d.vat,
-        total: roundMoney(subtotal - d.discount + d.vat),
+        total,
         status: isShort ? "short" : "complete",
         notes: d.notes || null,
         receivedByName: user.name,
@@ -283,6 +300,11 @@ export async function recordPurchase(input: PurchaseInput): Promise<ActionResult
       ...(notice ? [db.insert(goodsNotices).values(notice)] : []),
     ]);
     await audit(user, "purchase.create", { entity: "purchase", entityId: id, summary: `Recorded ${code}: bill ${d.billNo} from ${supplier.name}` });
+    if (d.payNow) {
+      const payCode = await writeSupplierPayment(user, supplier, [{ id, billNo: d.billNo, amount: roundMoney(d.payNow.amount) }], { account: d.payNow.account, reference: d.payNow.reference });
+      await audit(user, "supplier.payment", { entity: "supplier", entityId: supplier.id, summary: `Paid ${supplier.name} ${d.payNow.amount} (${payCode}) from ${ACCOUNT_LABEL[d.payNow.account]} with ${code}` });
+      revalidatePath("/accounts", "layout");
+    }
     if (notice) await audit(user, "gnr.issue", { entity: "goods_notice", entityId: notice.id, summary: `Issued ${notice.code} to ${supplier.name} for bill ${d.billNo}` });
     refresh();
     return ok({ id, noticeId: notice?.id ?? null }, notice ? `${code} saved and ${notice.code} issued` : `${code} saved`);
@@ -298,6 +320,7 @@ export async function cancelPurchase(input: { id: string; reason: string }): Pro
     const pur = (await db.select().from(purchases).where(and(eq(purchases.id, input.id), eq(purchases.labId, user.labId)))).at(0);
     if (!pur) return fail("Purchase not found.");
     if (pur.status === "cancelled") return fail("This purchase is already cancelled.");
+    if (pur.paidAmount > 0) return fail("This bill has payments to the supplier. Cancel those in Accounts → Suppliers first.");
     const lots = await db.select().from(inventoryLots).where(eq(inventoryLots.purchaseId, pur.id));
     if (lots.some((l) => l.qtyRemaining !== l.qtyReceived)) return fail("Some of these goods have been used, so this purchase can't be cancelled.");
     await db.batch([
