@@ -146,6 +146,20 @@ export function ReportSheet({
   watermark,
   pendingNote,
 }: ReportSheetProps) {
+  // Signatures (when on every page), bottom text and the footer band.
+  const bottomBand = (
+    <>
+      <div style={{ padding: `0 ${marginXMm}mm` }}>
+        <ReportPageBottom layout={layout} signatories={signatories} />
+      </div>
+      {/* Reserve the BOTTOM margin here — this used to reuse marginTopMm,
+          so the configured bottom margin never had any effect. */}
+      <div style={{ minHeight: `${marginBottomMm}mm` }}>
+        {showFooter ? <PrintFooter footerUrl={footerUrl} lab={lab} /> : null}
+      </div>
+    </>
+  );
+
   return (
     <div className="a4-sheet relative shadow-card print-sheet print-fit" style={{ padding: 0 }}>
       {watermark && (
@@ -177,16 +191,19 @@ export function ReportSheet({
             </td>
           </tr>
         </thead>
+        {/*
+          The tfoot is only a spacer: an invisible copy of the bottom band, so
+          every page keeps room for it. The visible band is the copy below the
+          table, pinned to the bottom edge — of the sheet on screen, and of
+          every page in print (position: fixed repeats on each printed page).
+          A tfoot on its own sits right under the last row, so a report that
+          ended mid-page printed its footer mid-page too.
+        */}
         <tfoot className="table-footer-group">
           <tr>
             <td style={{ padding: 0 }}>
-              <div style={{ padding: `0 ${marginXMm}mm` }}>
-                <ReportPageBottom layout={layout} signatories={signatories} />
-              </div>
-              {/* Reserve the BOTTOM margin here — this used to reuse marginTopMm,
-                  so the configured bottom margin never had any effect. */}
-              <div style={{ minHeight: `${marginBottomMm}mm` }}>
-                {showFooter ? <PrintFooter footerUrl={footerUrl} lab={lab} /> : null}
+              <div className="invisible" aria-hidden>
+                {bottomBand}
               </div>
             </td>
           </tr>
@@ -207,6 +224,7 @@ export function ReportSheet({
           ))}
         </tbody>
       </table>
+      <div className="absolute inset-x-0 bottom-0 print:fixed">{bottomBand}</div>
     </div>
   );
 }

@@ -148,6 +148,10 @@ export function ReportPrintView(props: ReportSheetProps) {
       <style>{`
         .report-paged .pagedjs_page { background:#fff; margin:0 auto 16px; box-shadow:0 1px 8px rgba(0,0,0,.12); }
         @media print { .report-paged .pagedjs_page { box-shadow:none; margin:0; } }
+        /* paged.js centres a margin box's content vertically, so a bottom margin
+           taller than the footer left a gap under it. Sit the footer on the
+           bottom edge of every page instead. */
+        .report-paged .pagedjs_pagebox .pagedjs_margin-bottom-center { align-items:flex-end; }
       `}</style>
 
       {/* Hidden source that paged.js paginates (running letterhead + content). */}
