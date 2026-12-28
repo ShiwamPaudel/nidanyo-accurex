@@ -6,6 +6,7 @@ export type RoleKey =
   | "reception"
   | "sample_collection"
   | "lab_technician"
+  | "lab_technologist"
   | "pathologist"
   | "accounts"
   | "dispatch"
@@ -104,6 +105,38 @@ export const DEFAULT_ROLES: RoleSeed[] = [
       P.HISTO_VIEW,
       P.SAMPLE_RECEIVE,
       P.LABEL_PRINT,
+    ],
+  },
+  {
+    key: "lab_technologist",
+    name: "Lab Technologist",
+    description: "Runs the bench: samples, results, quality control and approval.",
+    isSystem: true,
+    permissions: [
+      P.DASHBOARD_VIEW,
+      P.PATIENT_VIEW,
+      P.VISIT_VIEW,
+      P.SAMPLE_VIEW,
+      P.SAMPLE_MANAGE,
+      P.SAMPLE_RECEIVE,
+      P.LABEL_PRINT,
+      P.WORKLIST_VIEW,
+      P.ANALYZER_MANAGE,
+      P.RESULT_VIEW,
+      P.RESULT_ENTER,
+      P.APPROVAL_VIEW,
+      P.APPROVAL_ACT,
+      P.REPORT_VIEW,
+      P.HISTO_VIEW,
+      P.SENDOUT_VIEW,
+      P.SENDOUT_MANAGE,
+      P.QC_VIEW,
+      P.QC_ENTER,
+      P.QC_MANAGE,
+      P.TAT_VIEW,
+      P.CRITICAL_LOG,
+      P.INVENTORY_VIEW,
+      P.INVENTORY_MANAGE,
     ],
   },
   {

@@ -176,6 +176,13 @@
       "when": 1797938415407,
       "tag": "0024_billing_controls",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "6",
+      "when": 1798450478978,
+      "tag": "0025_lab_technologist_role",
+      "breakpoints": true
     }
   ]
 }
