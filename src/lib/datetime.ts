@@ -1,5 +1,5 @@
 import { formatDistanceToNow } from "date-fns";
-import { formatBsDate } from "./nepali-date";
+import { adToBs, formatBsDate } from "./nepali-date";
 
 export type CalendarSystem = "AD" | "BS";
 
@@ -92,6 +92,16 @@ export function fmtDateTime(d?: Date | number | null, cal?: CalendarSystem) {
     if (bs) return `${bs}, ${timeFmt.format(date)}`;
   }
   return `${dateFmt.format(date)}, ${timeFmt.format(date)}`;
+}
+
+/** Date and time on the patient's report: a Nepali date prints in numbers, 13/09/2083. */
+export function fmtReportDateTime(d?: Date | number | null, cal?: CalendarSystem) {
+  if (!d) return "—";
+  const date = new Date(d);
+  const bs = resolve(cal) === "BS" ? adToBs(labCivilDate(date)) : null;
+  if (!bs) return fmtDateTime(date, cal);
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${two(bs.day)}/${two(bs.month)}/${bs.year}, ${timeFmt.format(date)}`;
 }
 
 export function fmtTime(d?: Date | number | null) {
