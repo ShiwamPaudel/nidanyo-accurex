@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, isNotNull } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { labLists, testParameters, tests } from "@/db/schema";
@@ -10,11 +10,11 @@ import { PERMISSIONS } from "@/lib/rbac/permissions";
 import { ActionResult, ok, fail, run } from "@/lib/action";
 import { audit } from "@/lib/audit";
 import { sameName, type LabListKind, type NameListKind } from "@/lib/lab-lists";
-import { COMMON_LISTS } from "@/lib/special-results";
+import { COMMON_LISTS, COMMON_RESULTS } from "@/lib/special-results";
 
 const nameSchema = z.string().trim().min(1, "Type a name.").max(120, "That name is too long.");
 const namesSchema = z.array(nameSchema).min(1, "Type at least one name.").max(200, "Add at most 200 at a time.");
-const nameKind = z.enum(["unit", "method", "antibiotic", "organism"]);
+const nameKind = z.enum(["unit", "method", "antibiotic", "organism", "result"]);
 
 const namesOf = (labId: string, kind: LabListKind) =>
   db.select({ id: labLists.id, name: labLists.name }).from(labLists).where(and(eq(labLists.labId, labId), eq(labLists.kind, kind)));
@@ -23,6 +23,7 @@ const ownRow = async (labId: string, id: string) => (await db.select().from(labL
 function refresh() {
   revalidatePath("/settings/units-methods");
   revalidatePath("/settings/microbiology");
+  revalidatePath("/settings/result-master");
   revalidatePath("/tests");
 }
 
@@ -34,6 +35,18 @@ async function testsUsing(labId: string, kind: "unit" | "method", name: string) 
       ? await db.select({ id: testParameters.id, testId: testParameters.testId }).from(testParameters).innerJoin(tests, eq(testParameters.testId, tests.id)).where(and(eq(tests.labId, labId), eq(testParameters.unit, name)))
       : [];
   return { own: own.map((t) => t.id), params: params.map((p) => p.id), count: new Set([...own.map((t) => t.id), ...params.map((p) => p.testId)]).size };
+}
+
+/** Tests and parameters of this lab that offer `name` as a dropdown result. */
+async function choicesUsing(labId: string, name: string) {
+  const [own, params] = await Promise.all([
+    db.select({ id: tests.id, options: tests.selectOptions }).from(tests).where(and(eq(tests.labId, labId), isNotNull(tests.selectOptions))),
+    db.select({ id: testParameters.id, testId: testParameters.testId, options: testParameters.selectOptions }).from(testParameters).innerJoin(tests, eq(testParameters.testId, tests.id)).where(and(eq(tests.labId, labId), isNotNull(testParameters.selectOptions))),
+  ]);
+  const has = (r: { options: string[] | null }) => !!r.options?.includes(name);
+  const usedOwn = own.filter(has);
+  const usedParams = params.filter(has);
+  return { own: usedOwn, params: usedParams, count: new Set([...usedOwn.map((t) => t.id), ...usedParams.map((p) => p.testId)]).size };
 }
 
 /** Add several names at once; ones already there are skipped. */
@@ -54,13 +67,15 @@ export async function addListNames(kind: NameListKind, names: string[]): Promise
 }
 
 /** Start from the common list instead of typing it. Antibiotics bring their panels. */
-export async function loadCommonList(kind: "antibiotic" | "organism"): Promise<ActionResult> {
+export async function loadCommonList(kind: "antibiotic" | "organism" | "result"): Promise<ActionResult> {
   return run(async () => {
     const user = await authorize(PERMISSIONS.SETTINGS_MANAGE);
     if ((await namesOf(user.labId, kind)).length) return fail("The list already has names in it.");
+    const k = z.enum(["antibiotic", "organism", "result"]).parse(kind);
+    const names = { antibiotic: COMMON_LISTS.antibiotics, organism: COMMON_LISTS.organisms, result: COMMON_RESULTS }[k];
     const rows = await db
       .insert(labLists)
-      .values((kind === "organism" ? COMMON_LISTS.organisms : COMMON_LISTS.antibiotics).map((n) => ({ labId: user.labId, kind: kind === "organism" ? ("organism" as const) : ("antibiotic" as const), name: n })))
+      .values(names.map((n) => ({ labId: user.labId, kind: k, name: n })))
       .returning({ id: labLists.id, name: labLists.name });
     if (kind === "antibiotic") {
       const idByName = new Map(rows.map((r) => [r.name, r.id]));
@@ -77,7 +92,7 @@ export async function loadCommonList(kind: "antibiotic" | "organism"): Promise<A
 }
 
 /**
- * Rename one entry. Tests using a unit or method follow the new name, and
+ * Rename one entry. Tests using a unit, method or result follow the new name, and
  * renaming it to one already listed merges the two ("mg/dl" into "mg/dL").
  * Reports already made change only through Sync, like any edit to a test.
  */
@@ -91,6 +106,20 @@ export async function renameListName(id: string, newName: string): Promise<Actio
     if (row.name === parsed.data) return ok(undefined, "Saved");
     const others = (await namesOf(user.labId, row.kind)).filter((e) => e.id !== id);
     const clash = others.find((e) => e.name === parsed.data) ?? others.find((e) => sameName(e.name, parsed.data) && !sameName(e.name, row.name));
+
+    if (row.kind === "result") {
+      const name = clash?.name ?? parsed.data;
+      const used = await choicesUsing(user.labId, row.name);
+      const swap = (options: string[] | null) => [...new Set((options ?? []).map((o) => (o === row.name ? name : o)))];
+      await db.batch([
+        clash ? db.delete(labLists).where(eq(labLists.id, id)) : db.update(labLists).set({ name }).where(eq(labLists.id, id)),
+        ...used.own.map((t) => db.update(tests).set({ selectOptions: swap(t.options) }).where(eq(tests.id, t.id))),
+        ...used.params.map((p) => db.update(testParameters).set({ selectOptions: swap(p.options) }).where(eq(testParameters.id, p.id))),
+      ]);
+      await audit(user, "list.rename", { entity: "lab_list", entityId: id, summary: `${clash ? "Merged" : "Renamed"} result ${row.name} ${clash ? "into" : "to"} ${name} (${used.count} test${used.count === 1 ? "" : "s"})` });
+      refresh();
+      return ok(undefined, `${clash ? `Merged into ${name}` : "Saved"}${used.count ? ` · ${used.count} test${used.count === 1 ? "" : "s"} updated` : ""}`);
+    }
 
     if (row.kind !== "unit" && row.kind !== "method") {
       if (clash) return fail("Already in the list.");
@@ -135,7 +164,7 @@ export async function savePanel(input: { id?: string; name: string; itemIds: str
   });
 }
 
-/** Units and methods in use stay. Culture results keep their names, so those lists can shrink freely. */
+/** Units, methods and results in use stay. Culture results keep their names, so those lists can shrink freely. */
 export async function removeListName(id: string): Promise<ActionResult> {
   return run(async () => {
     const user = await authorize(PERMISSIONS.SETTINGS_MANAGE);
@@ -144,6 +173,10 @@ export async function removeListName(id: string): Promise<ActionResult> {
     if (row.kind === "unit" || row.kind === "method") {
       const { count } = await testsUsing(user.labId, row.kind, row.name);
       if (count) return fail(`${count} test${count === 1 ? " uses" : "s use"} this ${row.kind}. Rename it to another one to merge them.`);
+    }
+    if (row.kind === "result") {
+      const { count } = await choicesUsing(user.labId, row.name);
+      if (count) return fail(`${count} test${count === 1 ? " uses" : "s use"} this result. Take it off the test first, or rename it to another one to merge them.`);
     }
     await db.delete(labLists).where(eq(labLists.id, id));
     await audit(user, "list.remove", { entity: "lab_list", entityId: id, summary: `Removed ${row.kind} ${row.name}` });

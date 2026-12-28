@@ -51,7 +51,7 @@ export const sampleTypes = sqliteTable("sample_types", {
 
 /**
  * lab_lists — short lists of names the lab keeps in Settings and picks from:
- * units and methods (test form), antibiotics, organisms and antibiotic panels
+ * units, methods and dropdown results (test form), antibiotics, organisms and antibiotic panels
  * (culture results). Tests and results store the name itself, so a report
  * never changes because a list did.
  */
@@ -60,7 +60,7 @@ export const labLists = sqliteTable("lab_lists", {
   labId: text("lab_id")
     .notNull()
     .references(() => labs.id),
-  kind: text("kind", { enum: ["unit", "method", "antibiotic", "organism", "panel"] }).notNull(),
+  kind: text("kind", { enum: ["unit", "method", "antibiotic", "organism", "panel", "result"] }).notNull(),
   name: text("name").notNull(),
   /** Panels only: antibiotic ids, in print order. */
   itemIds: text("item_ids", { mode: "json" }).$type<string[]>(),

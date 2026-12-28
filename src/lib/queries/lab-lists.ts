@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import { labLists, testParameters, tests } from "@/db/schema";
 import type { LabListKind } from "@/lib/lab-lists";
@@ -13,11 +13,11 @@ export async function getLabLists(labId: string, kinds: LabListKind[]) {
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/** Choices for the unit and method boxes on the test form. */
-export async function getUnitsAndMethods(labId: string) {
-  const rows = await getLabLists(labId, ["unit", "method"]);
+/** Choices for the unit, method and dropdown result boxes on the test form. */
+export async function getTestFormLists(labId: string) {
+  const rows = await getLabLists(labId, ["unit", "method", "result"]);
   const names = (kind: LabListKind) => rows.filter((r) => r.kind === kind).map((r) => r.name);
-  return { units: names("unit"), methods: names("method") };
+  return { units: names("unit"), methods: names("method"), results: names("result") };
 }
 
 /** How many tests use each unit and method, by name. */
@@ -34,6 +34,17 @@ export async function getUnitAndMethodUse(labId: string) {
     return out;
   };
   return { unit: sum([...units, ...paramUnits]), method: sum(methods) };
+}
+
+/** How many tests offer each dropdown result, by name. */
+export async function getResultUse(labId: string) {
+  const [own, params] = await Promise.all([
+    db.select({ testId: tests.id, options: tests.selectOptions }).from(tests).where(and(eq(tests.labId, labId), isNotNull(tests.selectOptions))),
+    db.select({ testId: testParameters.testId, options: testParameters.selectOptions }).from(testParameters).where(isNotNull(testParameters.selectOptions)),
+  ]);
+  const testsOf = new Map<string, Set<string>>();
+  for (const r of [...own, ...params]) for (const name of r.options ?? []) testsOf.set(name, (testsOf.get(name) ?? new Set()).add(r.testId));
+  return Object.fromEntries([...testsOf].map(([name, ids]) => [name, ids.size]));
 }
 
 /** What the culture screen offers: the lab's own lists, or the common ones until it has some. */

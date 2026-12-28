@@ -294,7 +294,8 @@ function ParamRow({
         {row.resultType === "select" && row.options ? (
           <Select value={row.value} onChange={(e) => onChange(e.target.value)} disabled={disabled} className="h-9 w-36">
             <option value="">—</option>
-            {row.options.map((o) => <option key={o} value={o}>{o}</option>)}
+            {/* A saved result stays visible after its choice was renamed or taken off the test. */}
+            {(row.value && !row.options.includes(row.value) ? [row.value, ...row.options] : row.options).map((o) => <option key={o} value={o}>{o}</option>)}
           </Select>
         ) : row.resultType === "pos_neg" ? (
           <Select value={row.value} onChange={(e) => onChange(e.target.value)} disabled={disabled} className="h-9 w-36">

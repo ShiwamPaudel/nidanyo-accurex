@@ -12,11 +12,12 @@ import { saveTest, setTestActive, loadTestForEdit } from "@/lib/actions/catalog-
 import { cn } from "@/lib/utils";
 import { parseRange } from "@/lib/ref-ranges";
 import type { TestInput } from "@/lib/validators/catalog";
+import { ChoicesPicker } from "./choices-picker";
 import { NameSelect } from "./name-select";
 import { RangeRowsEditor } from "./range-rows-editor";
 
 type Option = { id: string; name: string };
-type Lists = { units: string[]; methods: string[] };
+type Lists = { units: string[]; methods: string[]; results: string[] };
 type Param = NonNullable<TestInput["parameters"]>[number];
 
 const blank = (): TestInput & { id?: string } => ({
@@ -86,34 +87,6 @@ export function ToggleTestButton({ testId, active }: { testId: string; active: b
     >
       {active ? "Deactivate" : "Activate"}
     </Button>
-  );
-}
-
-/** Dropdown choices are edited as one comma-separated line. */
-const optionsToText = (o: string[] | null | undefined) => (o ?? []).join(", ");
-const textToOptions = (t: string) => {
-  const parts = t.split(",").map((x) => x.trim()).filter(Boolean);
-  return parts.length ? parts : null;
-};
-
-/**
- * The Choices box. It keeps the text exactly as typed: rebuilding it from the
- * parsed list on each key would eat every space and comma before the next word.
- */
-function ChoicesInput({ value, onChange, ...props }: { value: string[] | null | undefined; onChange: (v: string[] | null) => void; placeholder?: string; className?: string }) {
-  const [text, setText] = useState(optionsToText(value));
-  // The list changed from outside (e.g. the row above was removed): show the new one.
-  const stale = optionsToText(textToOptions(text)) !== optionsToText(value);
-  if (stale) setText(optionsToText(value));
-  return (
-    <Input
-      {...props}
-      value={stale ? optionsToText(value) : text}
-      onChange={(e) => {
-        setText(e.target.value);
-        onChange(textToOptions(e.target.value));
-      }}
-    />
   );
 }
 
@@ -239,8 +212,8 @@ function TestFormModal({ departments, sampleTypes, lists, initial, onClose }: { 
             <div className="grid gap-3 sm:grid-cols-3">
               <Field label="Result type"><Select value={form.resultType} onChange={(e) => set("resultType", e.target.value as TestInput["resultType"])}><option value="numeric">Numeric</option><option value="text">Text</option><option value="select">Dropdown</option><option value="pos_neg">Positive/Negative</option><option value="culture">Culture &amp; sensitivity</option><option value="histopathology">Histopathology report</option></Select></Field>
               {form.resultType === "select" && (
-                <Field label="Choices" hint="Separate with commas">
-                  <ChoicesInput value={form.selectOptions} onChange={(v) => set("selectOptions", v)} placeholder="e.g. Reactive, Non-reactive" />
+                <Field label="Choices" hint="From Settings → Result Master" className="sm:col-span-2">
+                  <ChoicesPicker options={lists.results} value={form.selectOptions} onChange={(v) => set("selectOptions", v)} />
                 </Field>
               )}
               <Field label="Unit"><NameSelect noun="unit" options={lists.units} value={form.unit} onChange={(v) => set("unit", v)} /></Field>
@@ -297,8 +270,8 @@ function TestFormModal({ departments, sampleTypes, lists, initial, onClose }: { 
                   {p.resultType === "select" && (
                     <>
                       <div className="col-span-12 sm:col-span-4">
-                        <Field label="Choices" hint="Separate with commas">
-                          <ChoicesInput value={p.selectOptions} onChange={(v) => updateParam(i, { selectOptions: v })} placeholder="e.g. Pale yellow, Yellow, Amber, Red" className="h-9" />
+                        <Field label="Choices">
+                          <ChoicesPicker options={lists.results} value={p.selectOptions} onChange={(v) => updateParam(i, { selectOptions: v })} />
                         </Field>
                       </div>
                       <div className="col-span-11 sm:col-span-2"><Field label="Reference range"><Textarea rows={1} value={p.refRangeText ?? ""} onChange={(e) => updateParam(i, { refRangeText: e.target.value || null })} placeholder="e.g. Pale yellow" className="min-h-9 resize-y py-1.5 leading-tight" /></Field></div>

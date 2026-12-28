@@ -11,7 +11,7 @@ import { Modal } from "@/components/ui/modal";
 import type { ActionResult } from "@/lib/action";
 import { addListNames, loadCommonList, removeListName, renameListName } from "@/lib/actions/lab-list-actions";
 
-type Kind = "unit" | "method" | "antibiotic" | "organism";
+type Kind = "unit" | "method" | "antibiotic" | "organism" | "result";
 export interface ListEntry {
   id: string;
   kind: Kind | "panel";
@@ -23,6 +23,7 @@ const TEXT: Record<Kind, { title: string; example: string; editHint: string }> =
   unit: { title: "Units", example: "mg/dL\nU/L\n%", editHint: "Tests using it change too. An existing name merges the two." },
   method: { title: "Methods", example: "ECLIA\nSpectrophotometry", editHint: "Tests using it change too. An existing name merges the two." },
   antibiotic: { title: "Antibiotics", example: "Amikacin (AK)\nAmpicillin (AMP)\nCiprofloxacin (CIP)", editHint: "Results already entered keep the old name." },
+  result: { title: "Results", example: "Reactive\nNon Reactive\nPale Yellow", editHint: "Tests using it change too. Results already entered keep the old name." },
   organism: { title: "Organisms", example: "Escherichia coli\nKlebsiella pneumoniae", editHint: "Results already entered keep the old name." },
 };
 
@@ -59,9 +60,9 @@ export function NameListCard({ kind, entries, use }: { kind: Kind; entries: List
         </div>
         {rows.length === 0 ? (
           <div className="rounded-lg border border-dashed border-border p-4 text-center text-sm text-muted-foreground">
-            {kind === "antibiotic" || kind === "organism" ? (
+            {kind === "antibiotic" || kind === "organism" || kind === "result" ? (
               <>
-                <p>Result entry offers a common list until you add your own.</p>
+                <p>{kind === "result" ? "Nothing added yet" : "Result entry offers a common list until you add your own."}</p>
                 <Button size="sm" variant="outline" className="mt-3" loading={pending} onClick={() => submit(() => loadCommonList(kind))}>Start with the common list</Button>
               </>
             ) : (

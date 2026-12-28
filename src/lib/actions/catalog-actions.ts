@@ -9,7 +9,7 @@ import { authorize } from "@/lib/auth/guard";
 import { PERMISSIONS } from "@/lib/rbac/permissions";
 import { ActionResult, ok, fail, run } from "@/lib/action";
 import { audit } from "@/lib/audit";
-import { addUnitsAndMethods } from "@/lib/lab-lists";
+import { addTestNames } from "@/lib/lab-lists";
 import { testSchema, groupSchema, type TestInput, type GroupInput } from "@/lib/validators/catalog";
 
 function fieldErrors(issues: { path: (string | number)[]; message: string }[]) {
@@ -25,7 +25,8 @@ export async function saveTest(input: TestInput & { id?: string }): Promise<Acti
     if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Please check the form.", fieldErrors(parsed.error.issues));
     const d = parsed.data;
     const isMulti = d.parameters.length > 0;
-    await addUnitsAndMethods(user.labId, [d.unit, ...d.parameters.map((p) => p.unit)], [d.method]);
+    const choices = (isMulti ? d.parameters : [d]).flatMap((x) => (x.resultType === "select" ? (x.selectOptions ?? []) : []));
+    await addTestNames(user.labId, [d.unit, ...d.parameters.map((p) => p.unit)], [d.method], choices);
 
     if (input.id) {
       const existing = (await db.select().from(tests).where(and(eq(tests.id, input.id), eq(tests.labId, user.labId)))).at(0);

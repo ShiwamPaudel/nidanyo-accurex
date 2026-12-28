@@ -5,7 +5,7 @@ import { listTestsAdmin, TESTS_PER_PAGE } from "@/lib/queries/catalog-admin";
 import { getSyncState } from "@/lib/catalog-sync";
 import { getDepartments, getSampleTypes } from "@/lib/queries/catalog";
 import { getLab } from "@/lib/queries/lab";
-import { getUnitsAndMethods } from "@/lib/queries/lab-lists";
+import { getTestFormLists } from "@/lib/queries/lab-lists";
 import { PageHeader } from "@/components/ui/page";
 import { SearchBar } from "@/components/ui/search-bar";
 import { UrlSelect } from "@/components/ui/url-select";
@@ -33,7 +33,7 @@ export default async function TestsPage({ searchParams }: { searchParams: Promis
     getSampleTypes(user.labId),
     getLab(user.labId),
     canSync ? getSyncState(user.labId) : null,
-    getUnitsAndMethods(user.labId),
+    getTestFormLists(user.labId),
   ]);
   const deptOpts = departments.map((d) => ({ id: d.id, name: d.name }));
   const sampleOpts = sampleTypes.map((s) => ({ id: s.id, name: s.name }));

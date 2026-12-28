@@ -58,6 +58,13 @@ export const COMMON_LISTS: CultureLists = {
   panels: Object.entries(COMMON_PANELS).map(([name, items]) => ({ name, items })),
 };
 
+/** A start for the lab's Result Master. */
+export const COMMON_RESULTS = [
+  "Reactive", "Non Reactive", "Positive", "Negative", "Weakly Positive", "Detected", "Not Detected", "Present", "Absent",
+  "Nil", "Trace", "+", "++", "+++", "++++", "Few", "Moderate", "Plenty", "Normal", "Abnormal",
+  "Pale Yellow", "Yellow", "Amber", "Red", "Brown", "Clear", "Slightly Turbid", "Turbid", "Acidic", "Alkaline", "Neutral",
+];
+
 const SENS = "sensitivity";
 
 const CULTURE_LABELS = { specimen: "Specimen", result: "Culture result", organism: "Organism isolated", colonyCount: "Colony count", incubation: "Incubation", comment: "Comment" } as const;
