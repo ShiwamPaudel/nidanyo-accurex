@@ -9,7 +9,7 @@ import { qrDataUrl } from "@/lib/qr";
 import { PrintToolbar } from "@/components/print/print-sheet";
 import { PrintHeader } from "@/components/print/letterhead";
 import { money, ageLabel, genderLabel } from "@/lib/utils";
-import { fmtDateTime } from "@/lib/datetime";
+import { fmtPrintDateTime } from "@/lib/datetime";
 import { amountInWords } from "@/lib/money-words";
 import { BillPrintMark } from "@/components/print/bill-print-mark";
 import { eq } from "drizzle-orm";
@@ -90,7 +90,7 @@ export default async function BillPrintPage({ params }: { params: Promise<{ visi
             <div className="space-y-0.5 text-right">
               <Line label="Bill No" value={bill.code} align="right" bold />
               <Line label="Visit No" value={visit.code} align="right" />
-              <Line label="Date" value={fmtDateTime(bill.createdAt)} align="right" />
+              <Line label="Date" value={fmtPrintDateTime(bill.createdAt)} align="right" />
               <Line label="Referred by" value={visit.referredBy ?? "—"} align="right" />
               {headerAsset?.url && settings?.panVat && <Line label="PAN" value={settings.panVat} align="right" />}
             </div>
@@ -137,7 +137,7 @@ export default async function BillPrintPage({ params }: { params: Promise<{ visi
             <p><span className="text-[#647067]">In words: </span><span className="font-medium">{amountInWords(bill.grandTotal)}</span></p>
             {paidBy && <p><span className="text-[#647067]">{refunded > 0 ? "Received" : "Paid by"}: </span>{paidBy}</p>}
             {removedCount > 0 && <p className="text-[#647067]">{removedCount} item{removedCount === 1 ? " was" : "s were"} taken off this bill after it was issued.</p>}
-            <p className="text-[#647067]">Billed by {billedBy ?? "—"} · Printed {fmtDateTime(new Date())}</p>
+            <p className="text-[#647067]">Billed by {billedBy ?? "—"} · Printed {fmtPrintDateTime(new Date())}</p>
           </div>
 
           {/* QR + status — omitted entirely for billing-only visits (dental,

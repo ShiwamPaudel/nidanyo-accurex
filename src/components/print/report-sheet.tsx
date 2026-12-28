@@ -5,7 +5,7 @@ import { RangeText } from "@/components/range-text";
 import { flagSymbol, type ResultFlag } from "@/lib/result-flags";
 import { isRangeTable } from "@/lib/ref-ranges";
 import { ageLabel, genderLabel } from "@/lib/utils";
-import { fmtReportDateTime, type CalendarSystem } from "@/lib/datetime";
+import { fmtPrintDateTime, type CalendarSystem } from "@/lib/datetime";
 import { splitCultureRows } from "@/lib/special-results";
 import { cn } from "@/lib/utils";
 import type { ReportLayout } from "@/lib/report-layout";
@@ -281,9 +281,9 @@ export function ReportBody({ cal, patient, visit, entries, images = [], signator
           <Line label="Visit No" value={visit.code} align="right" bold />
           <Line label="Referred by" value={visit.referredBy ?? patient.referredBy ?? "—"} align="right" />
           {!!visit.collectedOn?.length && (
-            <Line label="Sample Collected" value={visit.collectedOn.map((d) => fmtReportDateTime(d, cal)).join(" to ")} align="right" />
+            <Line label="Sample Collected" value={visit.collectedOn.map((d) => fmtPrintDateTime(d, cal)).join(" to ")} align="right" />
           )}
-          <Line label="Report date" value={fmtReportDateTime(reportMeta?.approvedAt ?? visit.visitDate, cal)} align="right" />
+          <Line label="Report date" value={fmtPrintDateTime(reportMeta?.approvedAt ?? visit.visitDate, cal)} align="right" />
         </div>
       </div>
 

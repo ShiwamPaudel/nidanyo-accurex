@@ -94,14 +94,21 @@ export function fmtDateTime(d?: Date | number | null, cal?: CalendarSystem) {
   return `${dateFmt.format(date)}, ${timeFmt.format(date)}`;
 }
 
-/** Date and time on the patient's report: a Nepali date prints in numbers, 13/09/2083. */
-export function fmtReportDateTime(d?: Date | number | null, cal?: CalendarSystem) {
+/**
+ * Dates on what patients and clients are handed (report, bill, invoice): a
+ * Nepali date prints in numbers, 13/09/2083. Screens keep the month name.
+ */
+export function fmtPrintDate(d?: Date | number | null, cal?: CalendarSystem) {
   if (!d) return "—";
   const date = new Date(d);
   const bs = resolve(cal) === "BS" ? adToBs(labCivilDate(date)) : null;
-  if (!bs) return fmtDateTime(date, cal);
+  if (!bs) return fmtDate(date, cal);
   const two = (n: number) => String(n).padStart(2, "0");
-  return `${two(bs.day)}/${two(bs.month)}/${bs.year}, ${timeFmt.format(date)}`;
+  return `${two(bs.day)}/${two(bs.month)}/${bs.year}`;
+}
+
+export function fmtPrintDateTime(d?: Date | number | null, cal?: CalendarSystem) {
+  return d ? `${fmtPrintDate(d, cal)}, ${timeFmt.format(new Date(d))}` : "—";
 }
 
 export function fmtTime(d?: Date | number | null) {

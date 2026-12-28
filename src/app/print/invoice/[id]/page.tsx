@@ -5,7 +5,7 @@ import { getInvoice, CLIENT_TYPE_LABEL } from "@/lib/queries/clients";
 import { getLab } from "@/lib/queries/lab";
 import { SimplePrintPage } from "@/components/print/simple-print";
 import { formatMoney, money } from "@/lib/utils";
-import { fmtDate } from "@/lib/datetime";
+import { fmtPrintDate } from "@/lib/datetime";
 
 export const metadata = { title: "Invoice" };
 
@@ -22,7 +22,7 @@ export default async function InvoicePrintPage({ params }: { params: Promise<{ i
   const disc = lines.reduce((s, l) => s + l.discount, 0);
 
   return (
-    <SimplePrintPage labId={user.labId} title="Client Invoice" subtitle={`${inv.code} · ${fmtDate(inv.periodStart)} – ${fmtDate(inv.periodEnd)}`}>
+    <SimplePrintPage labId={user.labId} title="Client Invoice" subtitle={`${inv.code} · ${fmtPrintDate(inv.periodStart)} – ${fmtPrintDate(inv.periodEnd)}`}>
       <div className="grid grid-cols-2 gap-4 border-y border-[#0E1B14]/12 py-2 text-[13px]">
         <div>
           <p className="text-[#647067]">Bill to</p>
@@ -32,8 +32,8 @@ export default async function InvoicePrintPage({ params }: { params: Promise<{ i
         </div>
         <div className="text-right">
           <p><span className="text-[#647067]">Invoice no: </span><span className="font-semibold">{inv.code}</span></p>
-          <p><span className="text-[#647067]">Issued: </span>{fmtDate(inv.createdAt)}</p>
-          <p><span className="text-[#647067]">Due date: </span><span className="font-semibold">{fmtDate(inv.dueDate)}</span></p>
+          <p><span className="text-[#647067]">Issued: </span>{fmtPrintDate(inv.createdAt)}</p>
+          <p><span className="text-[#647067]">Due date: </span><span className="font-semibold">{fmtPrintDate(inv.dueDate)}</span></p>
           <p><span className="text-[#647067]">Price list: </span>{client?.priceListName ?? "Standard"}</p>
         </div>
       </div>
@@ -48,7 +48,7 @@ export default async function InvoicePrintPage({ params }: { params: Promise<{ i
           {lines.map((l, i) => (
             <tr key={l.billCode} className="border-b border-[#F0F2F0]">
               <td className="py-0.5">{i + 1}</td>
-              <td className="py-0.5">{fmtDate(l.createdAt)}</td>
+              <td className="py-0.5">{fmtPrintDate(l.createdAt)}</td>
               <td className="py-0.5">{l.visitCode} · {l.billCode}</td>
               <td className="py-0.5">{l.patientName}</td>
               <td className="py-0.5 text-right tabular">{money(l.subtotal)}</td>
