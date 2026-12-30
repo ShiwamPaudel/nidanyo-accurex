@@ -183,6 +183,13 @@
       "when": 1798450478978,
       "tag": "0025_lab_technologist_role",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "6",
+      "when": 1798621212851,
+      "tag": "0026_result_defaults_bold",
+      "breakpoints": true
     }
   ]
 }

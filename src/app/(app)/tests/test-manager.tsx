@@ -12,7 +12,7 @@ import { saveTest, setTestActive, loadTestForEdit } from "@/lib/actions/catalog-
 import { cn } from "@/lib/utils";
 import { parseRange } from "@/lib/ref-ranges";
 import type { TestInput } from "@/lib/validators/catalog";
-import { ChoicesPicker } from "./choices-picker";
+import { ChoiceSettings, ChoicesPicker } from "./choices-picker";
 import { NameSelect } from "./name-select";
 import { RangeRowsEditor } from "./range-rows-editor";
 
@@ -216,6 +216,9 @@ function TestFormModal({ departments, sampleTypes, lists, initial, onClose }: { 
                   <ChoicesPicker options={lists.results} value={form.selectOptions} onChange={(v) => set("selectOptions", v)} />
                 </Field>
               )}
+              {(form.resultType === "select" || form.resultType === "pos_neg") && (
+                <div className="sm:col-span-3"><ChoiceSettings value={form} onChange={(patch) => setForm((f) => ({ ...f, ...patch }))} /></div>
+              )}
               <Field label="Unit"><NameSelect noun="unit" options={lists.units} value={form.unit} onChange={(v) => set("unit", v)} /></Field>
               <Field label="Critical high"><Input type="number" value={num(form.criticalHigh)} onChange={(e) => set("criticalHigh", e.target.value === "" ? null : Number(e.target.value))} /></Field>
               <Field label="Ref low"><Input type="number" value={num(form.refLow)} onChange={(e) => setRefBound("refLow", e.target.value === "" ? null : Number(e.target.value))} /></Field>
@@ -278,11 +281,18 @@ function TestFormModal({ departments, sampleTypes, lists, initial, onClose }: { 
                     </>
                   )}
 
+                  {p.resultType === "text" && (
+                    <div className="col-span-6 sm:col-span-2"><Field label="Unit"><NameSelect noun="unit" options={lists.units} value={p.unit} onChange={(v) => updateParam(i, { unit: v })} className="h-9" /></Field></div>
+                  )}
+
                   {(p.resultType === "text" || p.resultType === "pos_neg") && (
-                    <div className="col-span-11 sm:col-span-6"><Field label="Reference range"><Textarea rows={1} value={p.refRangeText ?? ""} onChange={(e) => updateParam(i, { refRangeText: e.target.value || null })} placeholder={p.resultType === "pos_neg" ? "e.g. Negative" : "e.g. Clear"} className="min-h-9 resize-y py-1.5 leading-tight" /></Field></div>
+                    <div className={cn("col-span-11", p.resultType === "text" ? "sm:col-span-4" : "sm:col-span-6")}><Field label="Reference range"><Textarea rows={1} value={p.refRangeText ?? ""} onChange={(e) => updateParam(i, { refRangeText: e.target.value || null })} placeholder={p.resultType === "pos_neg" ? "e.g. Negative" : "e.g. Clear"} className="min-h-9 resize-y py-1.5 leading-tight" /></Field></div>
                   )}
 
                   <div className="col-span-1"><Button variant="ghost" size="icon-sm" onClick={() => removeParam(i)} className="text-destructive" aria-label="Remove"><Trash2 className="size-4" /></Button></div>
+                  {(p.resultType === "select" || p.resultType === "pos_neg") && (
+                    <div className="col-span-12"><ChoiceSettings value={p} onChange={(patch) => updateParam(i, patch)} /></div>
+                  )}
                   <div className="col-span-12">
                     <RangeRowsEditor
                       rows={p.refOverrides ?? []}

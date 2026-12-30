@@ -10,6 +10,7 @@ import { PERMISSIONS } from "@/lib/rbac/permissions";
 import { ActionResult, ok, fail, run } from "@/lib/action";
 import { audit } from "@/lib/audit";
 import { sameName, type LabListKind, type NameListKind } from "@/lib/lab-lists";
+import { splitResultNames } from "@/lib/result-choices";
 import { COMMON_LISTS, COMMON_RESULTS } from "@/lib/special-results";
 
 const nameSchema = z.string().trim().min(1, "Type a name.").max(120, "That name is too long.");
@@ -40,8 +41,8 @@ async function testsUsing(labId: string, kind: "unit" | "method", name: string) 
 /** Tests and parameters of this lab that offer `name` as a dropdown result. */
 async function choicesUsing(labId: string, name: string) {
   const [own, params] = await Promise.all([
-    db.select({ id: tests.id, options: tests.selectOptions }).from(tests).where(and(eq(tests.labId, labId), isNotNull(tests.selectOptions))),
-    db.select({ id: testParameters.id, testId: testParameters.testId, options: testParameters.selectOptions }).from(testParameters).innerJoin(tests, eq(testParameters.testId, tests.id)).where(and(eq(tests.labId, labId), isNotNull(testParameters.selectOptions))),
+    db.select({ id: tests.id, options: tests.selectOptions, defaultValue: tests.defaultValue, bold: tests.boldOptions }).from(tests).where(and(eq(tests.labId, labId), isNotNull(tests.selectOptions))),
+    db.select({ id: testParameters.id, testId: testParameters.testId, options: testParameters.selectOptions, defaultValue: testParameters.defaultValue, bold: testParameters.boldOptions }).from(testParameters).innerJoin(tests, eq(testParameters.testId, tests.id)).where(and(eq(tests.labId, labId), isNotNull(testParameters.selectOptions))),
   ]);
   const has = (r: { options: string[] | null }) => !!r.options?.includes(name);
   const usedOwn = own.filter(has);
@@ -54,7 +55,7 @@ export async function addListNames(kind: NameListKind, names: string[]): Promise
   return run(async () => {
     const user = await authorize(PERMISSIONS.SETTINGS_MANAGE);
     const k = nameKind.parse(kind);
-    const parsed = namesSchema.safeParse(names);
+    const parsed = namesSchema.safeParse(k === "result" ? names.flatMap(splitResultNames) : names);
     if (!parsed.success) return fail(parsed.error.issues[0].message);
     const existing = await namesOf(user.labId, k);
     const fresh = parsed.data.filter((n, i, all) => !existing.some((e) => sameName(e.name, n)) && all.findIndex((x) => sameName(x, n)) === i);
@@ -108,13 +109,19 @@ export async function renameListName(id: string, newName: string): Promise<Actio
     const clash = others.find((e) => e.name === parsed.data) ?? others.find((e) => sameName(e.name, parsed.data) && !sameName(e.name, row.name));
 
     if (row.kind === "result") {
+      if (splitResultNames(parsed.data).length !== 1) return fail("One result only. Use Add for several.");
       const name = clash?.name ?? parsed.data;
       const used = await choicesUsing(user.labId, row.name);
-      const swap = (options: string[] | null) => [...new Set((options ?? []).map((o) => (o === row.name ? name : o)))];
+      const swap = (options: string[]) => [...new Set(options.map((o) => (o === row.name ? name : o)))];
+      const renamed = (t: (typeof used.own)[number]) => ({
+        selectOptions: swap(t.options ?? []),
+        defaultValue: t.defaultValue === row.name ? name : t.defaultValue,
+        boldOptions: t.bold && swap(t.bold),
+      });
       await db.batch([
         clash ? db.delete(labLists).where(eq(labLists.id, id)) : db.update(labLists).set({ name }).where(eq(labLists.id, id)),
-        ...used.own.map((t) => db.update(tests).set({ selectOptions: swap(t.options) }).where(eq(tests.id, t.id))),
-        ...used.params.map((p) => db.update(testParameters).set({ selectOptions: swap(p.options) }).where(eq(testParameters.id, p.id))),
+        ...used.own.map((t) => db.update(tests).set(renamed(t)).where(eq(tests.id, t.id))),
+        ...used.params.map((p) => db.update(testParameters).set(renamed(p)).where(eq(testParameters.id, p.id))),
       ]);
       await audit(user, "list.rename", { entity: "lab_list", entityId: id, summary: `${clash ? "Merged" : "Renamed"} result ${row.name} ${clash ? "into" : "to"} ${name} (${used.count} test${used.count === 1 ? "" : "s"})` });
       refresh();

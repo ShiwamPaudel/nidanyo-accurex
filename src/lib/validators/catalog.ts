@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { splitResultNames } from "@/lib/result-choices";
 import { isMatchedGroup, rangeRowsProblem } from "@/lib/ref-ranges";
 
 const numOpt = z.coerce.number().optional().nullable();
@@ -14,7 +15,7 @@ const selectOptionsOpt = z
   .nullable()
   .transform((v) => {
     if (!v) return null;
-    const cleaned = v.map((o) => o.trim()).filter(Boolean);
+    const cleaned = [...new Set(v.flatMap(splitResultNames))];
     return cleaned.length ? cleaned : null;
   });
 
@@ -45,6 +46,8 @@ export const testParameterSchema = z.object({
   unit: z.string().trim().optional().nullable(),
   resultType: z.enum(["numeric", "text", "select", "pos_neg"]).default("numeric"),
   selectOptions: selectOptionsOpt,
+  defaultValue: z.string().optional().nullable(),
+  boldOptions: z.array(z.string()).optional().nullable(),
   refLow: numOpt,
   refHigh: numOpt,
   refRangeText: z.string().trim().optional().nullable(),
@@ -65,6 +68,8 @@ export const testSchema = z.object({
   description: z.string().trim().max(5000).optional().nullable(),
   resultType: z.enum(["numeric", "text", "select", "pos_neg", "multi", "culture", "histopathology"]).default("numeric"),
   selectOptions: selectOptionsOpt,
+  defaultValue: z.string().optional().nullable(),
+  boldOptions: z.array(z.string()).optional().nullable(),
   refLow: numOpt,
   refHigh: numOpt,
   refRangeText: z.string().trim().optional().nullable(),

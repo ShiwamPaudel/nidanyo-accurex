@@ -6,10 +6,12 @@ import { toast } from "sonner";
 import { Save, Send, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/input";
+import { Modal } from "@/components/ui/modal";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { RangeText } from "@/components/range-text";
 import { cn } from "@/lib/utils";
+import { isOtherOption } from "@/lib/result-choices";
 import { computeFlag, flagSymbol, type ResultFlag } from "@/lib/result-flags";
 import { saveResults, type ResultEntryInput } from "@/lib/actions/result-actions";
 import { cultureToValues, histoToValues, type CultureData, type CultureLists, type HistoData } from "@/lib/special-results";
@@ -40,6 +42,8 @@ export interface EntryDef {
   correctionNote: string | null;
   technicianRemarks: string;
   rows: RowDef[];
+  /** Holds only the default results nobody has looked at yet. */
+  untouchedDefault?: boolean;
   /** Microbiology culture / histopathology: a structured editor instead of rows. */
   special?: { kind: "culture"; culture: CultureData } | { kind: "histopathology"; histo: HistoData; caseNo: string | null };
 }
@@ -65,6 +69,8 @@ export function ResultEntryForm({ visitId, initialEntries, histoTemplates = [], 
   const router = useRouter();
   const [pending, start] = useTransition();
   const [entries, setEntries] = useState<EntryDef[]>(initialEntries);
+  // Tests to ask about before submitting, because only their defaults are filled in.
+  const [asking, setAsking] = useState<EntryDef[] | null>(null);
   const formRef = useRef<HTMLDivElement>(null);
 
   // Pressing Enter in a result field jumps to the next field, just like Tab —
@@ -91,14 +97,15 @@ export function ResultEntryForm({ visitId, initialEntries, histoTemplates = [], 
     setEntries((prev) => {
       const next = structuredClone(prev);
       next[ei].rows[ri].value = value;
+      next[ei].untouchedDefault = false;
       return next;
     });
   }
-  function payload(): { visitId: string; entries: ResultEntryInput[] } {
+  function payload(withDefaults: boolean): { visitId: string; entries: ResultEntryInput[] } {
     return {
       visitId,
       entries: entries
-        .filter((e) => !e.locked)
+        .filter((e) => !e.locked && (withDefaults || !e.untouchedDefault))
         // technicianRemarks is no longer entered by technicians (the input was
         // removed). Any value already stored is passed straight back through so a
         // re-save never wipes an existing remark; no new one can be added.
@@ -112,13 +119,24 @@ export function ResultEntryForm({ visitId, initialEntries, histoTemplates = [], 
     };
   }
 
-  function save(mode: "draft" | "submit") {
+  /**
+   * A test showing only its default is not a result yet: a draft leaves it out,
+   * and a submit with other tests on the visit asks first, so a "Negative"
+   * nobody read is never sent along with them.
+   */
+  function save(mode: "draft" | "submit", defaults?: "send" | "leave") {
+    const unread = entries.filter((e) => !e.locked && e.untouchedDefault);
+    const alone = entries.filter((e) => !e.locked).length === 1;
+    if (mode === "submit" && !defaults && unread.length > 0 && !alone) return setAsking(unread);
+    setAsking(null);
+    const withDefaults = mode === "submit" && defaults !== "leave";
     if (mode === "submit") {
       // Only the tests that have a value are submitted; the rest stay draft. So
       // we just need at least one test filled in overall — not every test.
       const anyFilled = entries.some(
         (e) =>
           !e.locked &&
+          (withDefaults || !e.untouchedDefault) &&
           (e.special
             ? e.special.kind === "culture" ? !!e.special.culture.result : !!e.special.histo.diagnosis.trim()
             : e.rows.some((r) => r.value.trim())),
@@ -126,12 +144,12 @@ export function ResultEntryForm({ visitId, initialEntries, histoTemplates = [], 
       if (!anyFilled) return toast.error("Enter values for at least one test before submitting.");
     }
     start(async () => {
-      const res = await saveResults({ ...payload(), mode });
+      const res = await saveResults({ ...payload(withDefaults), mode });
       if (res.ok) {
         toast.success(res.message ?? "Saved");
         // A full submit returns to the queue; a partial submit (some tests left
         // as draft) keeps you on the visit to finish the remaining tests.
-        if (mode === "submit" && res.data.drafted === 0) router.push("/results");
+        if (mode === "submit" && res.data.drafted === 0 && (withDefaults || unread.length === 0)) router.push("/results");
         router.refresh();
       } else toast.error(res.error);
     });
@@ -263,6 +281,29 @@ export function ResultEntryForm({ visitId, initialEntries, histoTemplates = [], 
           <Send className="size-4" /> Submit for approval
         </Button>
       </div>
+      {asking && (
+        <Modal
+          open
+          onClose={() => setAsking(null)}
+          size="sm"
+          title="Send the default results too?"
+          footer={
+            <>
+              <Button variant="outline" onClick={() => save("submit", "leave")}>Leave them out</Button>
+              <Button onClick={() => save("submit", "send")}>Send all</Button>
+            </>
+          }
+        >
+          <p className="text-sm text-muted-foreground">Nothing was changed in these tests:</p>
+          <ul className="mt-2 space-y-1 text-sm">
+            {asking.map((e) => (
+              <li key={e.entryId}>
+                <span className="font-medium">{e.testName}</span>: {e.rows.filter((r) => r.value).map((r) => (e.rows.length > 1 ? `${r.label} ${r.value}` : r.value)).join(", ")}
+              </li>
+            ))}
+          </ul>
+        </Modal>
+      )}
     </div>
   );
 }
@@ -291,18 +332,8 @@ function ParamRow({
     <tr className="border-b border-border/60">
       <td className={cn("py-2 pr-3", indent ? "pl-6 text-muted-foreground" : "font-medium")}>{label}</td>
       <td className="py-2 pr-3">
-        {row.resultType === "select" && row.options ? (
-          <Select value={row.value} onChange={(e) => onChange(e.target.value)} disabled={disabled} className="h-9 w-36">
-            <option value="">—</option>
-            {/* A saved result stays visible after its choice was renamed or taken off the test. */}
-            {(row.value && !row.options.includes(row.value) ? [row.value, ...row.options] : row.options).map((o) => <option key={o} value={o}>{o}</option>)}
-          </Select>
-        ) : row.resultType === "pos_neg" ? (
-          <Select value={row.value} onChange={(e) => onChange(e.target.value)} disabled={disabled} className="h-9 w-36">
-            <option value="">—</option>
-            <option value="Negative">Negative</option>
-            <option value="Positive">Positive</option>
-          </Select>
+        {row.options ? (
+          <ChoiceInput label={row.label} options={row.options} value={row.value} onChange={onChange} disabled={disabled} />
         ) : (
           <Input
             value={row.value}
@@ -332,5 +363,34 @@ function ParamRow({
         )}
       </td>
     </tr>
+  );
+}
+
+/** A dropdown result. Choosing "Others" opens a box beside it to type the result in. */
+function ChoiceInput({ label, options, value, onChange, disabled }: { label: string; options: string[]; value: string; onChange: (value: string) => void; disabled: boolean }) {
+  const [picked, setPicked] = useState(false); // "Others" chosen here
+  const other = options.find(isOtherOption);
+  const unlisted = value !== "" && (!options.includes(value) || isOtherOption(value));
+  // A result that is not in the list was typed under "Others".
+  const typing = !!other && (picked || unlisted);
+  return (
+    <div className="flex items-center gap-2 max-sm:!h-auto max-sm:flex-col">
+      <Select
+        aria-label={label}
+        value={typing ? other : value}
+        onChange={(e) => {
+          const isOther = isOtherOption(e.target.value);
+          setPicked(isOther);
+          onChange(isOther ? "" : e.target.value);
+        }}
+        disabled={disabled}
+        className="h-9 w-36 shrink-0 max-sm:h-11 max-sm:w-full"
+      >
+        <option value="">—</option>
+        {/* A saved result stays visible after its choice was renamed or taken off the test. */}
+        {(unlisted && !other ? [value, ...options] : options).map((o) => <option key={o} value={o}>{o}</option>)}
+      </Select>
+      {typing && <Input autoFocus={picked} aria-label={`${label}, other`} value={value} onChange={(e) => onChange(e.target.value)} disabled={disabled} placeholder="Type the result" className="h-9 w-44 max-sm:w-full" />}
+    </div>
   );
 }

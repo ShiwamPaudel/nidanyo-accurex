@@ -11,6 +11,7 @@ import {
   reportSignatories,
   departments,
   tests,
+  testParameters,
   visitTests,
   testGroupItems,
   reportImages,
@@ -19,6 +20,7 @@ import {
 } from "@/db/schema";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { getLab, getLabAsset } from "@/lib/queries/lab";
+import { printsBold } from "@/lib/result-choices";
 import { compareEntries, type OrderableEntry } from "@/lib/report-order";
 import { pickReportSignatories } from "@/lib/report-signatories";
 import { reportImageUrl } from "@/lib/report-images";
@@ -63,6 +65,8 @@ export async function getReportData(labId: string, visitId: string, onlyEntryIds
   // Department names for grouping
   const testIds = [...new Set(entries.map((e) => e.testId))];
   const testRows = testIds.length ? await db.select().from(tests).where(inArray(tests.id, testIds)) : [];
+  const paramRows = testIds.length ? await db.select().from(testParameters).where(inArray(testParameters.testId, testIds)) : [];
+  const paramById = new Map(paramRows.map((p) => [p.id, p]));
   const deptRows = await db.select().from(departments).where(eq(departments.labId, labId));
   const deptRowById = new Map(deptRows.map((d) => [d.id, d]));
   const deptById = new Map(deptRows.map((d) => [d.id, d.name]));
@@ -165,7 +169,7 @@ export async function getReportData(labId: string, visitId: string, onlyEntryIds
     images,
     entries: entries.map((e) => ({
       entry: e,
-      values: valuesByEntry.get(e.id) ?? [],
+      values: (valuesByEntry.get(e.id) ?? []).map((v) => ({ ...v, bold: printsBold(v.valueText, v.parameterId ? paramById.get(v.parameterId) : testById.get(e.testId)) })),
       department: deptByTest.get(e.testId) ?? null,
       showUnit: deptColsByTest.get(e.testId)?.showUnit ?? true,
       showRefRange: deptColsByTest.get(e.testId)?.showRefRange ?? true,

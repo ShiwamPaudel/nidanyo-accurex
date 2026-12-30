@@ -2,8 +2,10 @@
 
 import { useState } from "react";
 import { Plus, X } from "lucide-react";
+import { choicesOf, isOtherOption, keptBold, keptDefault, splitResultNames } from "@/lib/result-choices";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { Input, Select } from "@/components/ui/input";
+import { Field, Input, Select } from "@/components/ui/input";
 
 const NEW = "\u0000new";
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -19,12 +21,15 @@ export function ChoicesPicker({ options, value, onChange }: { options: string[];
   const picked = value ?? [];
   const left = options.filter((o) => !picked.includes(o));
 
-  function add(name: string) {
-    const clean = name.trim();
-    if (!clean) return;
-    // "reactive" typed by hand is the listed "Reactive".
-    const listed = options.find((o) => o === clean) ?? options.find((o) => same(o, clean)) ?? clean;
-    if (!picked.some((p) => same(p, listed))) onChange([...picked, listed]);
+  /** "Positive, Negative" adds both. */
+  function add(typed: string) {
+    const next = [...picked];
+    for (const name of splitResultNames(typed)) {
+      // "reactive" typed by hand is the listed "Reactive".
+      const listed = options.find((o) => o === name) ?? options.find((o) => same(o, name)) ?? name;
+      if (!next.some((p) => same(p, listed))) next.push(listed);
+    }
+    if (next.length > picked.length) onChange(next);
   }
   function addTyped() {
     add(text);
@@ -71,6 +76,43 @@ export function ChoicesPicker({ options, value, onChange }: { options: string[];
           <option value={NEW}>+ Add new…</option>
         </Select>
       )}
+    </div>
+  );
+}
+
+interface ChoiceFields {
+  resultType: string;
+  selectOptions?: string[] | null;
+  defaultValue?: string | null;
+  boldOptions?: string[] | null;
+}
+
+/** For a dropdown: the result a new entry starts with, and which ones print bold. */
+export function ChoiceSettings({ value, onChange }: { value: ChoiceFields; onChange: (patch: Pick<ChoiceFields, "defaultValue" | "boldOptions">) => void }) {
+  const choices = choicesOf(value.resultType, value.selectOptions);
+  if (!choices?.length) return null;
+  const bold = keptBold(value) ?? [];
+  return (
+    <div className="flex flex-wrap items-start gap-x-6 gap-y-3">
+      <Field label="Default result" className="w-44">
+        <Select aria-label="Default result" className="h-9" value={keptDefault(value) ?? ""} onChange={(e) => onChange({ defaultValue: e.target.value || null })}>
+          <option value="">None</option>
+          {choices.filter((o) => !isOtherOption(o)).map((o) => <option key={o} value={o}>{o}</option>)}
+        </Select>
+      </Field>
+      <Field label="Bold on the report" className="min-w-0 flex-1">
+        <div className="flex flex-wrap gap-1.5">
+          {choices.map((o) => {
+            const on = bold.includes(o);
+            return (
+              <label key={o} className={cn("inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-lg border px-2.5 text-sm", on ? "border-brand-600 bg-brand-50 font-bold" : "border-border bg-card")}>
+                <input type="checkbox" checked={on} onChange={() => onChange({ boldOptions: on ? bold.filter((x) => x !== o) : [...bold, o] })} />
+                {o}
+              </label>
+            );
+          })}
+        </div>
+      </Field>
     </div>
   );
 }

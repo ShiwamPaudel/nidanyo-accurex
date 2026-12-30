@@ -130,6 +130,9 @@ export const tests = sqliteTable(
       .notNull()
       .default("numeric"),
     selectOptions: text("select_options", { mode: "json" }).$type<string[]>(),
+    /** Dropdown results: the choice a new entry starts with, and the ones that print bold. */
+    defaultValue: text("default_value"),
+    boldOptions: text("bold_options", { mode: "json" }).$type<string[]>(),
     refRangeText: text("ref_range_text"), // free-text reference (when not numeric)
     refLow: real("ref_low"),
     refHigh: real("ref_high"),
@@ -171,6 +174,9 @@ export const testParameters = sqliteTable(
       .notNull()
       .default("numeric"),
     selectOptions: text("select_options", { mode: "json" }).$type<string[]>(),
+    /** Dropdown results: the choice a new entry starts with, and the ones that print bold. */
+    defaultValue: text("default_value"),
+    boldOptions: text("bold_options", { mode: "json" }).$type<string[]>(),
     refRangeText: text("ref_range_text"),
     refLow: real("ref_low"),
     refHigh: real("ref_high"),

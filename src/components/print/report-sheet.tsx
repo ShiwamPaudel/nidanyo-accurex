@@ -17,6 +17,8 @@ export interface ReportValue {
   unit: string | null;
   refText: string | null;
   flag: string;
+  /** A dropdown result the lab ticked to print bold. */
+  bold?: boolean;
 }
 export interface ReportEntry {
   entry: {
@@ -303,7 +305,10 @@ export function ReportBody({ cal, patient, visit, entries, images = [], signator
         const showUnit = list.some((e) => e.showUnit !== false);
         const showRef = list.some((e) => e.showRefRange !== false);
         const cols = 2 + (showUnit ? 1 : 0) + (showRef ? 1 : 0);
-        const w = columnWidths(showUnit, showRef, list.some((e) => e.values.some((v) => isRangeTable(v.refText))));
+        // Short ranges get a column just wide enough for them, so it ends at the
+        // right edge of the page instead of leaving a blank strip there.
+        const fitRef = list.every((e) => e.kind || e.values.every((v) => longestLine(v.refText) <= FIT_REF_CHARS));
+        const w = columnWidths(showUnit, showRef, list.some((e) => e.values.some((v) => isRangeTable(v.refText))), fitRef);
         return (
         // Departments FLOW: a section starts right after the previous one and
         // splits across the page boundary when it has to. It used to carry
@@ -319,7 +324,7 @@ export function ReportBody({ cal, patient, visit, entries, images = [], signator
                 <th className="py-1" style={{ width: w.name }}>Investigation</th>
                 <th className="py-1" style={{ width: w.result }}>Result</th>
                 {showUnit && <th className="py-1" style={{ width: w.unit }}>Unit</th>}
-                {showRef && <th className="py-1" style={{ width: w.ref }}>Reference Range</th>}
+                {showRef && <th className="whitespace-nowrap py-1" style={{ width: w.ref }}>Reference Range</th>}
               </tr>
             </thead>
             <tbody>
@@ -352,7 +357,7 @@ export function ReportBody({ cal, patient, visit, entries, images = [], signator
                     return (
                       <Fragment key={e.entry.id}>
                         {oneLiner ? (
-                          <ValueRow value={only!} label={e.entry.testName} method={e.method} indent={inGroup ? 1 : 0} showUnit={showUnit} showRef={showRef} />
+                          <ValueRow value={only!} label={e.entry.testName} method={e.method} indent={inGroup ? 1 : 0} showUnit={showUnit} showRef={showRef} fitRef={fitRef} />
                         ) : (
                           <>
                             <tr className="break-inside-avoid">
@@ -361,7 +366,7 @@ export function ReportBody({ cal, patient, visit, entries, images = [], signator
                               </td>
                             </tr>
                             {e.values.map((v) => (
-                              <ValueRow key={v.id} value={v} label={v.label} indent={inGroup ? 2 : 1} showUnit={showUnit} showRef={showRef} />
+                              <ValueRow key={v.id} value={v} label={v.label} indent={inGroup ? 2 : 1} showUnit={showUnit} showRef={showRef} fitRef={fitRef} />
                             ))}
                             {e.method && (
                               <tr>
@@ -540,12 +545,18 @@ function profileSections(list: ReportEntry[]) {
   return sections;
 }
 
+/** Ranges up to this long print on one line. */
+const FIT_REF_CHARS = 34;
+const longestLine = (text: string | null) => Math.max(0, ...(text ?? "").split("\n").map((l) => l.replace(/\t/g, "   ").length));
+
 /**
  * Column widths for a department's result table. Whatever a hidden Unit or
  * Reference Range column gives up is handed back to the columns that remain,
  * so a two-column section fills the page instead of huddling on the left.
  */
-function columnWidths(showUnit: boolean, showRef: boolean, rangeTable: boolean) {
+function columnWidths(showUnit: boolean, showRef: boolean, rangeTable: boolean, fitRef: boolean) {
+  // 1% with unwrapped text = as wide as the longest range, and no wider.
+  if (showRef && fitRef) return showUnit ? { name: "46%", result: "25%", unit: "28%", ref: "1%" } : { name: "58%", result: "41%", unit: "0", ref: "1%" };
   // A range printed as a table (gender, age, range) needs the room.
   if (showRef && rangeTable) return showUnit ? { name: "32%", result: "17%", unit: "13%", ref: "38%" } : { name: "38%", result: "21%", unit: "0", ref: "41%" };
   if (showUnit && showRef) return { name: "38%", result: "20%", unit: "14%", ref: "28%" };
@@ -570,6 +581,7 @@ function ValueRow({
   method,
   showUnit = true,
   showRef = true,
+  fitRef = false,
 }: {
   value: ReportValue;
   label: string;
@@ -577,6 +589,7 @@ function ValueRow({
   method?: string | null;
   showUnit?: boolean;
   showRef?: boolean;
+  fitRef?: boolean;
 }) {
   const flag = v.flag as ResultFlag;
   const critical = flag === "critical_low" || flag === "critical_high";
@@ -592,14 +605,15 @@ function ValueRow({
       </td>
       <td
         // Every value is semibold; High/Low go extra-bold so they still stand
-        // out when the report is printed in black and white.
-        className={`py-0.5 align-top tabular ${abnormal ? "font-extrabold" : "font-semibold"}`}
+        // out when the report is printed in black and white. So do dropdown
+        // results the lab ticked.
+        className={`py-0.5 align-top tabular ${abnormal || v.bold ? "font-extrabold" : "font-semibold"}`}
         style={{ color: critical ? "#FF3131" : abnormal ? "#B45309" : "#0E1B14" }}
       >
         {v.valueText ?? "—"} {abnormal && <span className="text-[10px]">{flagSymbol(flag)}</span>}
       </td>
       {showUnit && <td className="py-0.5 align-top text-[#475467]">{v.unit ?? ""}</td>}
-      {showRef && <td className="py-0.5 align-top text-[#475467]"><RangeText text={v.refText} className={isRangeTable(v.refText) ? "text-[11px]" : undefined} /></td>}
+      {showRef && <td className={cn("py-0.5 align-top text-[#475467]", fitRef && "whitespace-nowrap")}><RangeText text={v.refText} className={isRangeTable(v.refText) ? "text-[11px]" : fitRef ? "whitespace-pre" : undefined} /></td>}
     </tr>
   );
 }

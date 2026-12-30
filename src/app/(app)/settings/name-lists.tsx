@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Field, Input, Textarea } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
+import { splitResultNames } from "@/lib/result-choices";
 import type { ActionResult } from "@/lib/action";
 import { addListNames, loadCommonList, removeListName, renameListName } from "@/lib/actions/lab-list-actions";
 
@@ -91,7 +92,7 @@ export function NameListCard({ kind, entries, use }: { kind: Kind; entries: List
 function AddForm({ kind, onClose }: { kind: Kind; onClose: () => void }) {
   const { pending, submit } = useSubmit(onClose);
   const [text, setText] = useState("");
-  const names = text.split("\n").map((n) => n.trim()).filter(Boolean);
+  const names = kind === "result" ? splitResultNames(text) : text.split("\n").map((n) => n.trim()).filter(Boolean);
   return (
     <Modal
       open
@@ -100,7 +101,7 @@ function AddForm({ kind, onClose }: { kind: Kind; onClose: () => void }) {
       title={`Add ${TEXT[kind].title.toLowerCase()}`}
       footer={<><Button variant="outline" onClick={onClose} disabled={pending}>Cancel</Button><Button loading={pending} disabled={names.length === 0} onClick={() => submit(() => addListNames(kind, names))}>Add</Button></>}
     >
-      <Field label="Names" hint="One on each line, written as they should print">
+      <Field label="Names" hint={kind === "result" ? "One on each line, or separated by commas" : "One on each line, written as they should print"}>
         <Textarea autoFocus rows={6} value={text} onChange={(e) => setText(e.target.value)} placeholder={TEXT[kind].example} />
       </Field>
     </Modal>

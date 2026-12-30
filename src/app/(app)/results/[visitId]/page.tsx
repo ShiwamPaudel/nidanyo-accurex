@@ -12,6 +12,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/feedback";
 import { ageLabel, genderLabel } from "@/lib/utils";
+import { choicesOf, keptDefault } from "@/lib/result-choices";
 import { resolveRange } from "@/lib/ref-ranges";
 import { getPreviousResults, prevKey } from "@/lib/queries/previous-results";
 import { previousLabel } from "@/lib/previous-label";
@@ -75,6 +76,9 @@ export default async function ResultEntryPage({ params }: { params: Promise<{ vi
     }
     const valueByKey = new Map(values.map((v) => [v.parameterId ?? "single", v.valueText ?? ""]));
 
+    // A result never saved starts with the test's default; once saved, what was saved stands, even empty.
+    const startValue = (src: Parameters<typeof keptDefault>[0] | undefined, key: string) => valueByKey.get(key) ?? (src && !locked ? keptDefault(src) : null) ?? "";
+
     let rows: RowDef[];
     if (paramRows.length > 0) {
       rows = paramRows.map((p) => ({
@@ -83,8 +87,8 @@ export default async function ResultEntryPage({ params }: { params: Promise<{ vi
         unit: p.unit ?? null,
         ...rangeFor(p),
         resultType: (p.resultType as RowDef["resultType"]) ?? "numeric",
-        options: (p.selectOptions as string[] | null) ?? null,
-        value: valueByKey.get(p.id) ?? "",
+        options: choicesOf(p.resultType, p.selectOptions),
+        value: startValue(p, p.id),
         previous: previousLabel(previous.get(prevKey(entry.testId, p.id))),
       }));
     } else {
@@ -95,8 +99,8 @@ export default async function ResultEntryPage({ params }: { params: Promise<{ vi
           unit: test?.unit ?? null,
           ...rangeFor(test),
           resultType: (test?.resultType as RowDef["resultType"]) ?? "numeric",
-          options: (test?.selectOptions as string[] | null) ?? null,
-          value: valueByKey.get("single") ?? "",
+          options: test ? choicesOf(test.resultType, test.selectOptions) : null,
+          value: startValue(test, "single"),
           previous: previousLabel(previous.get(prevKey(entry.testId, null))),
         },
       ];
@@ -111,6 +115,7 @@ export default async function ResultEntryPage({ params }: { params: Promise<{ vi
       correctionNote: entry.correctionNote ?? null,
       technicianRemarks: entry.technicianRemarks ?? "",
       rows,
+      untouchedDefault: values.length === 0 && rows.some((r) => r.value !== ""),
     };
   });
 

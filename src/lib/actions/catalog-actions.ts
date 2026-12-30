@@ -10,6 +10,7 @@ import { PERMISSIONS } from "@/lib/rbac/permissions";
 import { ActionResult, ok, fail, run } from "@/lib/action";
 import { audit } from "@/lib/audit";
 import { addTestNames } from "@/lib/lab-lists";
+import { keptBold, keptDefault } from "@/lib/result-choices";
 import { testSchema, groupSchema, type TestInput, type GroupInput } from "@/lib/validators/catalog";
 
 function fieldErrors(issues: { path: (string | number)[]; message: string }[]) {
@@ -44,6 +45,8 @@ export async function saveTest(input: TestInput & { id?: string }): Promise<Acti
           description: d.description || null,
           resultType: isMulti ? "multi" : d.resultType,
           selectOptions: !isMulti && d.resultType === "select" ? d.selectOptions : null,
+          defaultValue: isMulti ? null : keptDefault(d),
+          boldOptions: isMulti ? null : keptBold(d),
           refLow: d.refLow ?? null,
           refHigh: d.refHigh ?? null,
           refRangeText: d.refRangeText || null,
@@ -75,6 +78,8 @@ export async function saveTest(input: TestInput & { id?: string }): Promise<Acti
         description: d.description || null,
         resultType: isMulti ? "multi" : d.resultType,
         selectOptions: !isMulti && d.resultType === "select" ? d.selectOptions : null,
+        defaultValue: isMulti ? null : keptDefault(d),
+        boldOptions: isMulti ? null : keptBold(d),
         refLow: d.refLow ?? null,
         refHigh: d.refHigh ?? null,
         refRangeText: d.refRangeText || null,
@@ -108,6 +113,8 @@ async function saveParams(testId: string, params: TestInput["parameters"]) {
       unit: p.unit || null,
       resultType: p.resultType,
       selectOptions: p.resultType === "select" ? p.selectOptions : null,
+      defaultValue: keptDefault(p),
+      boldOptions: keptBold(p),
       refLow: p.refLow ?? null,
       refHigh: p.refHigh ?? null,
       refRangeText: p.refRangeText || null,
@@ -198,6 +205,8 @@ export async function loadTestForEdit(id: string): Promise<ActionResult<TestInpu
       description: test.description,
       resultType: test.resultType,
       selectOptions: test.selectOptions,
+      defaultValue: test.defaultValue,
+      boldOptions: test.boldOptions,
       refLow: test.refLow,
       refHigh: test.refHigh,
       refRangeText: test.refRangeText,
@@ -208,7 +217,7 @@ export async function loadTestForEdit(id: string): Promise<ActionResult<TestInpu
       tatHours: test.tatHours,
       parameters: params
         .sort((a, b) => a.displayOrder - b.displayOrder)
-        .map((p) => ({ id: p.id, name: p.name, unit: p.unit, resultType: p.resultType, selectOptions: p.selectOptions, refLow: p.refLow, refHigh: p.refHigh, refRangeText: p.refRangeText, criticalLow: p.criticalLow, criticalHigh: p.criticalHigh, refOverrides: p.refOverrides, refShowTable: p.refShowTable })),
+        .map((p) => ({ id: p.id, name: p.name, unit: p.unit, resultType: p.resultType, selectOptions: p.selectOptions, defaultValue: p.defaultValue, boldOptions: p.boldOptions, refLow: p.refLow, refHigh: p.refHigh, refRangeText: p.refRangeText, criticalLow: p.criticalLow, criticalHigh: p.criticalHigh, refOverrides: p.refOverrides, refShowTable: p.refShowTable })),
     } as TestInput & { id: string });
   });
 }
