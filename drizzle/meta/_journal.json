@@ -190,6 +190,13 @@
       "when": 1798621212851,
       "tag": "0026_result_defaults_bold",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "6",
+      "when": 1798731669161,
+      "tag": "0027_profile_package_note",
+      "breakpoints": true
     }
   ]
 }

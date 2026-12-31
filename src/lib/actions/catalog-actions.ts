@@ -161,10 +161,10 @@ export async function saveGroup(input: GroupInput & { id?: string }): Promise<Ac
     if (groupId) {
       const existing = (await db.select().from(testGroups).where(and(eq(testGroups.id, groupId), eq(testGroups.labId, user.labId)))).at(0);
       if (!existing) return fail("Group not found.");
-      await db.update(testGroups).set({ name: d.name, shortCode: d.shortCode || null, departmentId: d.departmentId || null, pricingMode: d.pricingMode, groupPrice: d.groupPrice, kind: d.kind, childGroupIds: childIds, updatedBy: user.id }).where(eq(testGroups.id, groupId));
+      await db.update(testGroups).set({ name: d.name, shortCode: d.shortCode || null, departmentId: d.departmentId || null, pricingMode: d.pricingMode, groupPrice: d.groupPrice, description: d.description || null, kind: d.kind, childGroupIds: childIds, updatedBy: user.id }).where(eq(testGroups.id, groupId));
       await db.delete(testGroupItems).where(eq(testGroupItems.groupId, groupId));
     } else {
-      const [row] = await db.insert(testGroups).values({ labId: user.labId, name: d.name, shortCode: d.shortCode || null, departmentId: d.departmentId || null, pricingMode: d.pricingMode, groupPrice: d.groupPrice, kind: d.kind, childGroupIds: childIds, createdBy: user.id }).returning({ id: testGroups.id });
+      const [row] = await db.insert(testGroups).values({ labId: user.labId, name: d.name, shortCode: d.shortCode || null, departmentId: d.departmentId || null, pricingMode: d.pricingMode, groupPrice: d.groupPrice, description: d.description || null, kind: d.kind, childGroupIds: childIds, createdBy: user.id }).returning({ id: testGroups.id });
       groupId = row.id;
     }
     for (let i = 0; i < d.testIds.length; i++) {
@@ -243,6 +243,7 @@ export async function loadGroupForEdit(id: string): Promise<ActionResult<GroupIn
       departmentId: group.departmentId,
       pricingMode: group.pricingMode,
       groupPrice: group.groupPrice,
+      description: group.description,
       kind: group.kind,
       childGroupIds: group.childGroupIds ?? [],
       testIds: items.map((i) => i.testId),

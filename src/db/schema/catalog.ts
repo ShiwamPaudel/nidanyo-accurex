@@ -218,6 +218,8 @@ export const testGroups = sqliteTable("test_groups", {
     .notNull()
     .default("fixed"),
   groupPrice: real("group_price").notNull().default(0),
+  /** Free-text note printed on the report: a profile's after its tests, a package's after all results. */
+  description: text("description"),
   isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
   ...timestamps,
   ...actorColumns,

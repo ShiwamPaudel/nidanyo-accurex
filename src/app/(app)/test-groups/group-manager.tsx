@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Plus, Pencil, Search, ChevronUp, ChevronDown, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input, Select, Field } from "@/components/ui/input";
+import { Input, Select, Textarea, Field } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import { Badge } from "@/components/ui/badge";
 import { cn, money } from "@/lib/utils";
@@ -16,7 +16,7 @@ type Option = { id: string; name: string };
 type TestOption = { id: string; name: string; price: number; shortCode: string };
 type ProfileOption = { id: string; name: string; price: number; testCount: number };
 
-const blank = (kind: "profile" | "package"): GroupInput & { id?: string } => ({ name: "", shortCode: null, departmentId: null, pricingMode: kind === "package" ? "fixed" : "fixed", groupPrice: 0, kind, childGroupIds: [], testIds: [] });
+const blank = (kind: "profile" | "package"): GroupInput & { id?: string } => ({ name: "", shortCode: null, departmentId: null, pricingMode: kind === "package" ? "fixed" : "fixed", groupPrice: 0, description: null, kind, childGroupIds: [], testIds: [] });
 
 export function NewGroupButton({ departments, tests, profiles = [] }: { departments: Option[]; tests: TestOption[]; profiles?: ProfileOption[] }) {
   const [open, setOpen] = useState<null | "profile" | "package">(null);
@@ -110,6 +110,10 @@ function GroupFormModal({ departments, tests, profiles, initial, onClose }: { de
             <Input type="number" min={0} value={form.groupPrice} onChange={(e) => set("groupPrice", Number(e.target.value))} disabled={form.pricingMode === "sum"} />
           </Field>
         </div>
+
+        <Field label="Report note / description" hint={isPackage ? "Printed after all results on the report" : "Printed after this profile's tests on the report"}>
+          <Textarea value={form.description ?? ""} onChange={(e) => set("description", e.target.value || null)} className="min-h-[60px]" />
+        </Field>
 
         {isPackage && (
           <div>

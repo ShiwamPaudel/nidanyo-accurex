@@ -35,6 +35,8 @@ export interface ReportEntry {
   method?: string | null;
   /** Profile/panel the test was ordered under (e.g. "Complete Blood Count (CBC)"). */
   groupName?: string | null;
+  /** That profile's own note. */
+  groupNote?: string | null;
   /**
    * Report columns this test's department prints (Settings → Departments).
    * A department like Parasitology, whose results are pure text, switches the
@@ -102,6 +104,8 @@ export interface ReportSheetProps {
   entries: ReportEntry[];
   /** Printed after the results, starting on a new page. */
   images?: ReportImage[];
+  /** Notes of the packages ordered, printed after the results. */
+  packageNotes?: { id: string; name: string; note: string }[];
   signatories?: ReportSignatory[];
   /** The admin's own text, and whether signatures print on every page or at the end. */
   layout?: ReportLayout;
@@ -140,6 +144,7 @@ export function ReportSheet({
   visit,
   entries,
   images = [],
+  packageNotes,
   signatories = [],
   layout = DEFAULT_LAYOUT,
   idBarcodeUrl,
@@ -213,7 +218,7 @@ export function ReportSheet({
         <tbody>
           <tr>
             <td style={{ padding: `3mm ${marginXMm}mm` }}>
-              <ReportBody cal={cal} patient={patient} visit={visit} entries={entries} images={images} signatories={signatories} layout={layout} idBarcodeUrl={idBarcodeUrl} qrDataUrl={qrDataUrl} publicUrl={publicUrl} pendingNote={pendingNote} />
+              <ReportBody cal={cal} patient={patient} visit={visit} entries={entries} images={images} packageNotes={packageNotes} signatories={signatories} layout={layout} idBarcodeUrl={idBarcodeUrl} qrDataUrl={qrDataUrl} publicUrl={publicUrl} pendingNote={pendingNote} />
             </td>
           </tr>
           {images.map((img, i) => (
@@ -231,14 +236,14 @@ export function ReportSheet({
   );
 }
 
-export type ReportBodyProps = Pick<ReportSheetProps, "cal" | "patient" | "visit" | "entries" | "images" | "signatories" | "layout" | "idBarcodeUrl" | "qrDataUrl" | "publicUrl" | "pendingNote">;
+export type ReportBodyProps = Pick<ReportSheetProps, "cal" | "patient" | "visit" | "entries" | "images" | "packageNotes" | "signatories" | "layout" | "idBarcodeUrl" | "qrDataUrl" | "publicUrl" | "pendingNote">;
 
 /**
  * The printable content of a report (everything between the letterhead header
  * and footer). Shared by the table-based ReportSheet and the paged.js print
  * view so both render identical content.
  */
-export function ReportBody({ cal, patient, visit, entries, images = [], signatories = [], layout = DEFAULT_LAYOUT, idBarcodeUrl, qrDataUrl, publicUrl, pendingNote }: ReportBodyProps) {
+export function ReportBody({ cal, patient, visit, entries, images = [], packageNotes = [], signatories = [], layout = DEFAULT_LAYOUT, idBarcodeUrl, qrDataUrl, publicUrl, pendingNote }: ReportBodyProps) {
   // Group entries by department for clean sectioning.
   const byDept = new Map<string, ReportEntry[]>();
   for (const e of entries) {
@@ -247,6 +252,10 @@ export function ReportBody({ cal, patient, visit, entries, images = [], signator
     arr.push(e);
     byDept.set(key, arr);
   }
+
+  // A profile's tests can sit in several departments; its note prints once,
+  // after the last of them.
+  const lastDeptOfGroup = new Map(entries.filter((e) => e.groupName).map((e) => [e.groupName!, e.department ?? "Investigations"]));
 
   // Report date is taken from the (first) approved entry. Signatures no longer
   // depend on the approver — they come from the admin-managed signatory list.
@@ -308,6 +317,12 @@ export function ReportBody({ cal, patient, visit, entries, images = [], signator
         // Short ranges get a column just wide enough for them, so it ends at the
         // right edge of the page instead of leaving a blank strip there.
         const fitRef = list.every((e) => e.kind || e.values.every((v) => longestLine(v.refText) <= FIT_REF_CHARS));
+        const notes = [
+          ...list.map((e) => ({ key: e.entry.id, name: e.entry.testName, text: e.note?.trim() })),
+          ...profileSections(list)
+            .filter((s) => s.groupName && lastDeptOfGroup.get(s.items[0].groupName!) === dept)
+            .map((s) => ({ key: s.key, name: s.groupName!, text: s.items[0].groupNote?.trim() })),
+        ].filter((n) => n.text);
         const w = columnWidths(showUnit, showRef, list.some((e) => e.values.some((v) => isRangeTable(v.refText))), fitRef);
         return (
         // Departments FLOW: a section starts right after the previous one and
@@ -383,25 +398,34 @@ export function ReportBody({ cal, patient, visit, entries, images = [], signator
             </tbody>
           </table>
 
-          {/* Per-test "Report note / description" for THIS department — printed
-              right after the department's tests (before the next department),
+          {/* "Report note / description" of the tests and profiles of THIS department —
+              printed right after the department's tests (before the next department),
               not pooled at the end of the report. A blank-line gap separates
-              notes when more than one test in the department has one. */}
-          {list.some((e) => e.note && e.note.trim()) && (
+              notes when there is more than one. */}
+          {notes.length > 0 && (
             <div className="mt-1.5 text-[10.5px] italic leading-snug text-[#647067]">
-              {list
-                .filter((e) => e.note && e.note.trim())
-                .map((e, idx) => (
-                  <p key={e.entry.id} className={idx > 0 ? "mt-2" : ""}>
-                    <span className="font-medium not-italic text-[#0E1B14]">{e.entry.testName}: </span>
-                    {e.note!.trim()}
-                  </p>
-                ))}
+              {notes.map((n, idx) => (
+                <p key={n.key} className={idx > 0 ? "mt-2" : ""}>
+                  <span className="font-medium not-italic text-[#0E1B14]">{n.name}: </span>
+                  {n.text}
+                </p>
+              ))}
             </div>
           )}
         </div>
         );
       })}
+
+      {packageNotes.length > 0 && (
+        <div className="mt-3 text-[10.5px] italic leading-snug text-[#647067]">
+          {packageNotes.map((p, idx) => (
+            <p key={p.id} className={idx > 0 ? "mt-2" : ""}>
+              <span className="font-medium not-italic text-[#0E1B14]">{p.name}: </span>
+              {p.note}
+            </p>
+          ))}
+        </div>
+      )}
 
       {/* Interpretation */}
       {interpretations.length > 0 && (

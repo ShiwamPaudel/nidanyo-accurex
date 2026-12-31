@@ -172,7 +172,7 @@ export function ReportPrintView(props: ReportSheetProps) {
           {showFooter && <PrintFooter footerUrl={props.footerUrl} lab={props.lab} />}
         </div>
         <div className="rpt-content">
-          <ReportBody cal={props.cal} patient={props.patient} visit={props.visit} entries={props.entries} images={props.images} signatories={props.signatories} layout={props.layout} idBarcodeUrl={props.idBarcodeUrl} qrDataUrl={props.qrDataUrl} publicUrl={props.publicUrl} />
+          <ReportBody cal={props.cal} patient={props.patient} visit={props.visit} entries={props.entries} images={props.images} packageNotes={props.packageNotes} signatories={props.signatories} layout={props.layout} idBarcodeUrl={props.idBarcodeUrl} qrDataUrl={props.qrDataUrl} publicUrl={props.publicUrl} />
         </div>
         {!!props.images?.length && (
           <div className="rpt-images">

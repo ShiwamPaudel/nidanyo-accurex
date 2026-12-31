@@ -13,7 +13,9 @@ import {
   tests,
   testParameters,
   visitTests,
+  testGroups,
   testGroupItems,
+  billItems,
   reportImages,
   resultApprovals,
   samples,
@@ -95,6 +97,28 @@ export async function getReportData(labId: string, visitId: string, onlyEntryIds
     for (const it of items) itemOrder.set(`${it.groupId}|${it.testId}`, it.displayOrder);
   }
 
+  // Notes of the profiles and packages. A package leaves no tag on the visit's
+  // tests, so it is found through its line on the bill.
+  const packageIds = bill
+    ? (await db.select({ refId: billItems.refId }).from(billItems).where(and(eq(billItems.billId, bill.id), eq(billItems.kind, "group"), eq(billItems.status, "active")))).flatMap((l) => l.refId ?? [])
+    : [];
+  const orderedIds = [...new Set([...groupIds, ...packageIds])];
+  const groupRows = orderedIds.length ? await db.select().from(testGroups).where(and(eq(testGroups.labId, labId), inArray(testGroups.id, orderedIds))) : [];
+  const groupNote = new Map(groupRows.map((g) => [g.id, g.description]));
+  const notedPackages = groupRows.filter((g) => g.kind === "package" && g.description?.trim());
+  const packageItems = notedPackages.length
+    ? await db.select().from(testGroupItems).where(inArray(testGroupItems.groupId, notedPackages.map((g) => g.id)))
+    : [];
+  // Only when a test of the package is on this report (it may be a selection).
+  const packageNotes = notedPackages
+    .filter((g) =>
+      entries.some((e) => {
+        const from = vtById.get(e.visitTestId)?.groupId;
+        return from ? g.childGroupIds?.includes(from) : packageItems.some((it) => it.groupId === g.id && it.testId === e.testId);
+      }),
+    )
+    .map((g) => ({ id: g.id, name: g.name, note: g.description!.trim() }));
+
   const orderKey = (e: (typeof entries)[number]): OrderableEntry => {
     const t = testById.get(e.testId);
     const dept = t?.departmentId ? deptRowById.get(t.departmentId) ?? null : null;
@@ -167,6 +191,7 @@ export async function getReportData(labId: string, visitId: string, onlyEntryIds
     link,
     dispatches,
     images,
+    packageNotes,
     entries: entries.map((e) => ({
       entry: e,
       values: (valuesByEntry.get(e.id) ?? []).map((v) => ({ ...v, bold: printsBold(v.valueText, v.parameterId ? paramById.get(v.parameterId) : testById.get(e.testId)) })),
@@ -178,6 +203,7 @@ export async function getReportData(labId: string, visitId: string, onlyEntryIds
       // Profile/panel this test was ordered under (snapshot on the visit test),
       // so the report can print "Complete Blood Count (CBC)" above its tests.
       groupName: vtById.get(e.visitTestId)?.groupName ?? null,
+      groupNote: groupNote.get(vtById.get(e.visitTestId)?.groupId ?? "") ?? null,
       // Culture / histopathology print in their own layout.
       kind: (() => {
         const rt = testById.get(e.testId)?.resultType;

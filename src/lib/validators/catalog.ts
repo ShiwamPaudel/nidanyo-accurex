@@ -90,6 +90,7 @@ export const groupSchema = z.object({
   departmentId: z.string().optional().nullable(),
   pricingMode: z.enum(["fixed", "sum"]).default("fixed"),
   groupPrice: z.coerce.number().min(0).default(0),
+  description: z.string().trim().max(5000).optional().nullable(),
   /** profile = panel of tests; package = health checkup of profiles + tests. */
   kind: z.enum(["profile", "package"]).default("profile"),
   /** Package only: the profiles it includes. */

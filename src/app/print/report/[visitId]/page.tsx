@@ -80,6 +80,7 @@ export default async function ReportPrintPage({
       visit={{ code: data.visit.code, referredBy: data.visit.referredBy, visitDate: data.visit.visitDate, collectedOn: data.collectedOn }}
       entries={data.entries as unknown as ReportEntry[]}
       images={data.images}
+      packageNotes={data.packageNotes}
       signatories={data.signatories}
       layout={reportLayout(data.settings)}
       idBarcodeUrl={idBarcode}
